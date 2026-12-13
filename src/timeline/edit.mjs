@@ -774,6 +774,17 @@ export function setTimelineClipKeyframes(timeline, trackId, clipId, keyframes) {
   return validateTimeline(next);
 }
 
+export function setTimelineClipRegionEffects(timeline, trackId, clipId, regionEffects) {
+  if (regionEffects !== null && !Array.isArray(regionEffects))
+    throw new TypeError('regionEffects must be an array or null.');
+  const next = structuredClone(timeline);
+  const { track, clip } = findClipEntry(next, trackId, clipId);
+  if (track.kind !== 'video') throw new TypeError(`Region effects are supported on video tracks, not ${track.kind}.`);
+  if (regionEffects === null || regionEffects.length === 0) delete clip.regionEffects;
+  else clip.regionEffects = structuredClone(regionEffects);
+  return validateTimeline(next);
+}
+
 export function setTimelineClipFraming(timeline, trackId, clipId, framing) {
   if (!framing || typeof framing !== 'object' || Array.isArray(framing))
     throw new TypeError('framing must be an object.');
@@ -995,6 +1006,8 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-video-state') return setTimelineClipVideoState(timeline, trackId, clipId, operation.state);
   if (type === 'set-clip-state') return setTimelineClipState(timeline, trackId, clipId, operation.state);
   if (type === 'set-keyframes') return setTimelineClipKeyframes(timeline, trackId, clipId, operation.keyframes);
+  if (type === 'set-region-effects')
+    return setTimelineClipRegionEffects(timeline, trackId, clipId, operation.regionEffects);
   if (type === 'set-framing') return setTimelineClipFraming(timeline, trackId, clipId, operation.framing);
   if (type === 'set-track-state') return setTimelineTrackState(timeline, trackId, operation.state);
   if (type === 'set-track-audio-effects')
@@ -1004,7 +1017,7 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-project-state') return setTimelineProjectState(timeline, operation.state);
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-framing, set-track-state, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-region-effects, set-framing, set-track-state, or set-overlay.',
   );
 }
 

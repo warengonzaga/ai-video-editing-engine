@@ -154,6 +154,11 @@ will be checked into docs only after the validator and CLI/API land.
   normalized `circle`, `ellipse`, and `rect` shapes; `maskProgress` keyframes
   animate the configured shape between closed and full bounds. Shape fields are
   validated and compiled to CSS; raw CSS strings are not accepted.
+- `regionEffects`: optional ordered blur and pixelation effects on video clips.
+  Each effect uses one validated normalized mask; the effect appears only inside
+  that region. Blur strength and pixel block size are bounded timeline values.
+  Effects remain editable with `set-region-effects` and do not modify source
+  media.
 - `blendMode`: optional allowlisted CSS compositing mode on video and overlay
   clips. Modes blend the clip against lower visual layers within an isolated
   project canvas; arbitrary CSS and audio-track use are rejected.

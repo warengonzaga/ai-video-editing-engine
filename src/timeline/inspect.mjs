@@ -138,6 +138,7 @@ function inspectClip(track, clip, asset) {
     'blendMode',
     'keyframes',
     'effects',
+    'regionEffects',
     'mask',
     'sourceFit',
   ]) {

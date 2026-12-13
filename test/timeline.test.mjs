@@ -21,6 +21,7 @@ import {
   removeTimelineTrack,
   reorderTimelineTrack,
   rippleDeleteTimelineClip,
+  setTimelineClipRegionEffects,
   setTimelineOverlay,
   setTimelineTransition,
   slipTimelineClip,
@@ -969,6 +970,69 @@ test('validates reusable visual masks on video and overlay clips', () => {
     outOfRange.tracks[0].clips[0].keyframes[1].properties.maskProgress = progress;
     assert.throws(() => validateTimeline(outOfRange), /maskProgress must be between 0 and 1/);
   }
+});
+
+test('validates and reviewably edits masked blur and pixelation effects', () => {
+  const effects = [
+    {
+      type: 'blur',
+      mask: { type: 'rect', x: 0.2, y: 0.3, width: 0.25, height: 0.18 },
+      blurPixels: 18,
+    },
+    {
+      type: 'pixelate',
+      mask: { type: 'ellipse', centerX: 0.65, centerY: 0.5, radiusX: 0.12, radiusY: 0.08 },
+      blockSizePixels: 12,
+    },
+  ];
+  const edited = setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', effects);
+  assert.deepEqual(edited.tracks[0].clips[0].regionEffects, effects);
+  assert.equal(Object.hasOwn(valid.tracks[0].clips[0], 'regionEffects'), false);
+  assert.deepEqual(
+    editTimeline(valid, {
+      type: 'set-region-effects',
+      trackId: 'video-main',
+      clipId: 'clip-one',
+      regionEffects: effects,
+    }).tracks[0].clips[0].regionEffects,
+    effects,
+  );
+  assert.deepEqual(inspectTimeline(edited).tracks[0].clips[0].regionEffects, effects);
+  assert.equal(
+    Object.hasOwn(
+      setTimelineClipRegionEffects(edited, 'video-main', 'clip-one', null).tracks[0].clips[0],
+      'regionEffects',
+    ),
+    false,
+  );
+  assert.equal(
+    Object.hasOwn(
+      setTimelineClipRegionEffects(edited, 'video-main', 'clip-one', []).tracks[0].clips[0],
+      'regionEffects',
+    ),
+    false,
+  );
+
+  for (const effect of [
+    { type: 'mosaic', mask: effects[0].mask, blockSizePixels: 12 },
+    { type: 'blur', mask: effects[0].mask, blurPixels: 0 },
+    { type: 'blur', mask: effects[0].mask, blurPixels: 101 },
+    { type: 'pixelate', mask: effects[1].mask, blockSizePixels: 1 },
+    { type: 'pixelate', mask: effects[1].mask, blockSizePixels: 129 },
+    { type: 'pixelate', mask: effects[1].mask, blockSizePixels: 2.5 },
+    { type: 'blur', mask: { ...effects[0].mask, css: 'url(javascript:alert(1))' }, blurPixels: 12 },
+  ]) {
+    assert.throws(
+      () => setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', [effect]),
+      /region effect|mask/,
+    );
+  }
+  assert.throws(() => setTimelineClipRegionEffects(valid, 'music', 'music-bed', effects), /video tracks/);
+  assert.throws(() => setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', undefined), /array or null/);
+  const still = structuredClone(valid);
+  still.assets[0].type = 'image';
+  still.tracks[0].clips[0].regionEffects = [effects[0]];
+  assert.throws(() => validateTimeline(still), /require a video asset/);
 });
 
 test('validates versioned fade and directional wipe transitions', () => {
