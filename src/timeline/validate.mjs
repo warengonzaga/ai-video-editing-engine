@@ -8,6 +8,7 @@ import { validateBlendMode } from './blend-mode.mjs';
 import { resolveCaptionEmphasis } from './captions.mjs';
 import { validateVisualKeyframes } from './keyframes.mjs';
 import { validateVisualMask } from './mask.mjs';
+import { validateRegionEffects } from './region-effects.mjs';
 import { validateSourceFit } from './source-fit.mjs';
 import { validateSpeechBubble } from './speech-bubble.mjs';
 import { validateSpeedRamp } from './speed-ramp.mjs';
@@ -216,6 +217,7 @@ export function validateTimeline(timeline) {
           throw new TypeError(`Clip ${clip.id} masks are supported on video and overlay tracks.`);
         validateVisualMask(clip.mask, `Clip ${clip.id} mask`);
       }
+      validateRegionEffects(track, clip, assetRecord);
       validateTransitions(track, clip);
       validateBlendMode(clip, track.kind);
       validateVisualKeyframes(track, clip);

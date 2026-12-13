@@ -953,6 +953,35 @@ with the `maskProgress` keyframe property from 0 to 1; it scales the chosen
 shape from its center to its configured bounds. The first keyframe must include
 `maskProgress`, and the clip must define a static mask.
 
+Use `regionEffects` on a video clip to apply blur or pixelation only inside a
+static mask. The effect clip follows the source clip's timing and framing, and
+the source media remains unchanged. Blur accepts `blurPixels` from 1 to 100;
+pixelation accepts an integer `blockSizePixels` from 2 to 128, measured against
+the rendered project canvas. Region effects are available through
+`set-region-effects` in timeline edits and `setTimelineClipRegionEffects` in the
+JavaScript API. Pass an empty list or `null` to clear all region effects from a
+clip.
+
+```json
+{
+  "type": "set-region-effects",
+  "trackId": "video-main",
+  "clipId": "screen-recording",
+  "regionEffects": [
+    {
+      "type": "blur",
+      "mask": { "type": "rect", "x": 0.68, "y": 0.06, "width": 0.24, "height": 0.12 },
+      "blurPixels": 18
+    },
+    {
+      "type": "pixelate",
+      "mask": { "type": "circle", "centerX": 0.5, "centerY": 0.5, "radius": 0.1 },
+      "blockSizePixels": 12
+    }
+  ]
+}
+```
+
 Video and overlay clips may set an allowlisted CSS `blendMode` to composite
 against lower visual layers. Supported modes are `normal`, `multiply`,
 `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`,
