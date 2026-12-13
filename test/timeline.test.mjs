@@ -1022,10 +1022,7 @@ test('validates and reviewably edits masked blur and pixelation effects', () => 
     { type: 'pixelate', mask: effects[1].mask, blockSizePixels: 2.5 },
     { type: 'blur', mask: { ...effects[0].mask, css: 'url(javascript:alert(1))' }, blurPixels: 12 },
   ]) {
-    assert.throws(
-      () => setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', [effect]),
-      /region effect|mask/,
-    );
+    assert.throws(() => setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', [effect]), /region effect|mask/);
   }
   assert.throws(() => setTimelineClipRegionEffects(valid, 'music', 'music-bed', effects), /video tracks/);
   assert.throws(() => setTimelineClipRegionEffects(valid, 'video-main', 'clip-one', undefined), /array or null/);
