@@ -328,7 +328,29 @@ function renderTimelineWith(
           clip.keyframes === undefined ? '' : ` data-engine-keyframes="${escapeAttr(JSON.stringify(clip.keyframes))}"`;
         const engineFades = `${clip.fadeInSeconds !== undefined ? ` data-engine-fade-in-seconds="${clip.fadeInSeconds}"` : ''}${clip.fadeOutSeconds !== undefined ? ` data-engine-fade-out-seconds="${clip.fadeOutSeconds}"` : ''}`;
         const engineTransitions = `${clip.transitionIn ? ` data-engine-transition-in="${escapeAttr(JSON.stringify(clip.transitionIn))}"` : ''}${clip.transitionOut ? ` data-engine-transition-out="${escapeAttr(JSON.stringify(clip.transitionOut))}"` : ''}`;
-        return `<div id="${escapeAttr(clip.id)}-window" class="engine-clip media-window${effects ? ' visual-effects' : ''}" data-engine-start="${clip.timelineStart}" data-engine-duration="${clip.durationSeconds}"${engineKeyframes}${engineFades}${engineTransitions} style="${windowStyle}"><video id="${escapeAttr(clip.id)}" src="${src}" muted playsinline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-media-start="${clip.sourceIn}" data-has-audio="false" data-source-fit="${fit}" style="width:100%;height:100%;object-fit:${fit};${objectPosition}"></video></div>`;
+        const regionEffectVideos = (clip.regionEffects ?? [])
+          .map((effect, index) => {
+            const effectId = `${clip.id}-region-effect-${index + 1}`;
+            const mask = visualMaskClipPath(effect.mask);
+            const mediaStyle =
+              effect.type === 'blur'
+                ? `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};${objectPosition}filter:blur(${effect.blurPixels}px);`
+                : (() => {
+                    const width = clip.width ?? 1;
+                    const height = clip.height ?? 1;
+                    const scaleX = Math.max(1, (meta.width * width) / effect.blockSizePixels);
+                    const scaleY = Math.max(1, (meta.height * height) / effect.blockSizePixels);
+                    return `position:absolute;left:0;top:0;width:${100 / scaleX}%;height:${100 / scaleY}%;object-fit:${fit};${objectPosition}transform:scale(${scaleX},${scaleY});transform-origin:top left;image-rendering:pixelated;`;
+                  })();
+            const zoomStyle =
+              effect.type === 'pixelate'
+                ? `position:absolute;inset:0;overflow:hidden;transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%);`
+                : '';
+            const video = `<video id="${escapeAttr(effectId)}" src="${src}" muted playsinline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-media-start="${clip.sourceIn}" data-has-audio="false" data-source-fit="${fit}" style="${mediaStyle}"></video>`;
+            return `<div class="region-effect-window" style="position:absolute;inset:0;overflow:hidden;clip-path:${mask};">${zoomStyle ? `<div style="${zoomStyle}">${video}</div>` : video}</div>`;
+          })
+          .join('');
+        return `<div id="${escapeAttr(clip.id)}-window" class="engine-clip media-window${effects ? ' visual-effects' : ''}" data-engine-start="${clip.timelineStart}" data-engine-duration="${clip.durationSeconds}"${engineKeyframes}${engineFades}${engineTransitions} style="${windowStyle}"><video id="${escapeAttr(clip.id)}" src="${src}" muted playsinline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-media-start="${clip.sourceIn}" data-has-audio="false" data-source-fit="${fit}" style="width:100%;height:100%;object-fit:${fit};${objectPosition}"></video>${regionEffectVideos}</div>`;
       })
       .join('\n');
     const rootBackground =

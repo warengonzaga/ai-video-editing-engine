@@ -101,6 +101,51 @@ test('timeline CLI slips source media without changing timeline placement', () =
   }
 });
 
+test('timeline CLI sets and clears masked visual effects', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aive-timeline-cli-'));
+  try {
+    const effect = {
+      type: 'pixelate',
+      mask: { type: 'rect', x: 0.2, y: 0.3, width: 0.25, height: 0.2 },
+      blockSizePixels: 10,
+    };
+    const edited = runTimelineEdit(
+      root,
+      {
+        type: 'set-region-effects',
+        trackId: 'video-main',
+        clipId: 'clip-one',
+        regionEffects: [effect],
+      },
+      'region-effect',
+    );
+    assert.deepEqual(edited.tracks[0].clips[0].regionEffects, [effect]);
+
+    const clearedInput = join(root, 'cleared-input.json');
+    const clearOperation = join(root, 'clear-operation.json');
+    const clearedOutput = join(root, 'cleared-output.json');
+    writeFileSync(clearedInput, JSON.stringify(edited));
+    writeFileSync(
+      clearOperation,
+      JSON.stringify({
+        type: 'set-region-effects',
+        trackId: 'video-main',
+        clipId: 'clip-one',
+        regionEffects: null,
+      }),
+    );
+    execFileSync(process.execPath, [cliPath, 'timeline', 'edit', clearedInput, clearOperation, clearedOutput], {
+      encoding: 'utf8',
+    });
+    assert.equal(
+      Object.hasOwn(JSON.parse(readFileSync(clearedOutput, 'utf8')).tracks[0].clips[0], 'regionEffects'),
+      false,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('timeline CLI previews an edit plan without writing or changing the timeline', () => {
   const root = mkdtempSync(join(tmpdir(), 'aive-timeline-cli-'));
   try {

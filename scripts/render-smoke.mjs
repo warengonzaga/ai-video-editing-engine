@@ -225,6 +225,18 @@ try {
             timelineStart: 0,
             durationSeconds: clipDurationSeconds,
             speedRamp,
+            regionEffects: [
+              {
+                type: 'blur',
+                mask: { type: 'rect', x: 0.7, y: 0.05, width: 0.2, height: 0.2 },
+                blurPixels: 12,
+              },
+              {
+                type: 'pixelate',
+                mask: { type: 'circle', centerX: 0.15, centerY: 0.8, radius: 0.1 },
+                blockSizePixels: 8,
+              },
+            ],
           },
         ],
       },

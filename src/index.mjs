@@ -105,6 +105,7 @@ export {
   setTimelineClipAudioState,
   setTimelineClipFraming,
   setTimelineClipKeyframes,
+  setTimelineClipRegionEffects,
   setTimelineClipReverse,
   setTimelineClipSpeed,
   setTimelineClipState,
