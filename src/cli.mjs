@@ -30,6 +30,12 @@ import {
 } from './project/assets.mjs';
 import { createVideoProject } from './project/create.mjs';
 import { listCanvasPresets } from './project/presets.mjs';
+import {
+  exportProjectTemplate,
+  inspectProjectTemplate,
+  instantiateProjectTemplate,
+  validateProjectTemplate,
+} from './project/templates.mjs';
 import { inspectRegionFlicker } from './qa/region-flicker.mjs';
 import { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
 import {
@@ -193,6 +199,44 @@ function extractStudioRoot(args) {
 
 async function main(args) {
   const [command, ...commandArgs] = args;
+  if (command === 'template' && commandArgs[0] === 'export' && commandArgs.length >= 3 && commandArgs.length <= 5) {
+    const [, projectPath, templatePath, slotsPath, renderSettingsPath] = commandArgs;
+    console.log(
+      JSON.stringify(
+        exportProjectTemplate(resolve(projectPath), resolve(templatePath), {
+          slots: slotsPath ? readJson(resolve(slotsPath)) : [],
+          ...(renderSettingsPath ? { renderSettings: readJson(resolve(renderSettingsPath)) } : {}),
+        }),
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  if (command === 'template' && commandArgs[0] === 'inspect' && commandArgs.length === 2) {
+    console.log(JSON.stringify(inspectProjectTemplate(resolve(commandArgs[1])), null, 2));
+    return;
+  }
+  if (command === 'template' && commandArgs[0] === 'validate' && commandArgs.length === 2) {
+    console.log(JSON.stringify(validateProjectTemplate(resolve(commandArgs[1])), null, 2));
+    return;
+  }
+  if (
+    command === 'template' &&
+    commandArgs[0] === 'instantiate' &&
+    commandArgs.length >= 3 &&
+    commandArgs.length <= 5
+  ) {
+    const [, templatePath, slug, inputsPath, projectsDirectory] = commandArgs;
+    const project = instantiateProjectTemplate(
+      resolve(templatePath),
+      slug,
+      inputsPath ? readJson(resolve(inputsPath)) : {},
+      projectsDirectory ? { projectsDirectory: resolve(projectsDirectory) } : {},
+    );
+    console.log(JSON.stringify({ project }, null, 2));
+    return;
+  }
   if (command === 'capabilities' && commandArgs.length === 0) {
     console.log(JSON.stringify(getEngineCapabilities(), null, 2));
     return;
@@ -829,6 +873,7 @@ async function main(args) {
   }
   throw new Error(`Usage: aivee
   project create <slug> [WIDTHxHEIGHT] [fps] [durationSeconds] [--fit <contain|cover|fill>] [--background-color <hex|transparent>]
+  template export <project> <template-directory> [slots.json] [render-settings.json] | template inspect|validate <template-directory> | template instantiate <template-directory> <slug> [inputs.json] [projects-directory]
   project create <slug> --preset <name> [fps] [durationSeconds] [--fit <contain|cover|fill>] [--background-color <hex|transparent>]
   studio setup <studio-id> [--home <aivee-home>]
   studio project create <studio-id> <slug> [--home <aivee-home>] [canvas options]
