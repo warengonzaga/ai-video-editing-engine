@@ -9,6 +9,8 @@ import {
   createCaptionTrack,
   createVideoProject,
   editTimeline,
+  exportProjectTemplate,
+  instantiateProjectTemplate,
   probeMedia,
   registerMediaAsset,
   renderTimelineAsync,
@@ -367,6 +369,29 @@ try {
   const atCue = readCenterPixel(render.output, visualCueFrame);
   assert.ok(beforeCue < 80, `Visual cue appeared before its expected start: luma ${beforeCue}`);
   assert.ok(atCue > 180, `Visual cue was missing at its expected start: luma ${atCue}`);
+  const templatePath = join(root, 'render-roundtrip-template');
+  exportProjectTemplate(projectPath, templatePath, {
+    renderSettings: { quality: 'draft', options: { useProxies: true } },
+  });
+  const roundtripProjectPath = instantiateProjectTemplate(
+    templatePath,
+    'render-roundtrip',
+    {},
+    {
+      projectsDirectory: join(root, 'template-instances'),
+    },
+  );
+  const roundtripTimeline = JSON.parse(readFileSync(join(roundtripProjectPath, 'timeline.json'), 'utf8'));
+  const roundtripOutputPath = join(roundtripProjectPath, 'renders', 'roundtrip.mp4');
+  await renderTimelineAsync(roundtripProjectPath, roundtripTimeline, roundtripOutputPath, 'draft', {
+    timeoutSeconds: 180,
+    useProxies: true,
+  });
+  const frameDifference = compareRenderedFrame(render.output, roundtripOutputPath, 12);
+  assert.ok(
+    frameDifference.meanAbsoluteDifference <= 2,
+    `Template round-trip frame differs by ${frameDifference.meanAbsoluteDifference} RGB levels on average.`,
+  );
   const blendedPixel = readPixelAt(render.output, visualCueFrame, 150, 90);
   assert.ok(
     blendedPixel.every((channel) => channel > 220),
@@ -1397,6 +1422,44 @@ function parseHexRgb(color) {
   if (!/^#[\da-f]{6}$/i.test(color))
     throw new TypeError(`Smoke render expected an opaque six-digit RGB color, got ${color}.`);
   return [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16));
+}
+
+function compareRenderedFrame(firstPath, secondPath, frameNumber) {
+  const decode = (path) => {
+    const result = spawnSync(
+      'ffmpeg',
+      [
+        '-nostdin',
+        '-hide_banner',
+        '-v',
+        'error',
+        '-i',
+        path,
+        '-vf',
+        `select=eq(n\\,${frameNumber}),format=rgb24`,
+        '-fps_mode',
+        'passthrough',
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        'pipe:1',
+      ],
+      { windowsHide: true, maxBuffer: 1024 * 1024 },
+    );
+    if (result.error || result.status !== 0 || result.stdout.length !== 320 * 180 * 3)
+      throw new Error(
+        `Could not decode round-trip frame: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+      );
+    return result.stdout;
+  };
+  const first = decode(firstPath);
+  const second = decode(secondPath);
+  let total = 0;
+  for (let index = 0; index < first.length; index++) total += Math.abs(first[index] - second[index]);
+  return { meanAbsoluteDifference: total / first.length };
 }
 
 function readPixelAt(path, frameNumber, x, y) {

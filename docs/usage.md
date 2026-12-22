@@ -62,6 +62,58 @@ file, initialize one from its metadata and media catalog with:
 bun src/cli.mjs timeline create video-projects/my-video
 ```
 
+## Reuse an editable project as a template
+
+An AIVEE template is a directory containing a versioned `template.json` and a
+checksummed copy of project source under `project/`. Export includes the
+timeline, project metadata, HTML/composition code, and assets, while omitting
+render outputs. It refuses symbolic links and credential-like files. AIVEE
+copies source code as data; it does not execute template code during export,
+validation, inspection, or instantiation. The current engine major version and
+template schema version must match when a template is opened.
+
+Declare only values that should change in a slots JSON file. Text slots target
+an existing text overlay by stable clip ID; media slots target a typed asset
+and explicit clip IDs; a duration slot changes project duration. Layout,
+keyframes, compositions, and undeclared clips stay as exported. A shorter
+duration fails timeline validation if any clip extends past the new end;
+duration changes do not automatically stretch clips or retime markers.
+
+```json
+[
+  { "id": "headline", "type": "text", "clipId": "title-card", "default": "A reusable title" },
+  { "id": "logo", "type": "image", "assetId": "brand-mark", "clipIds": ["logo-shot"] },
+  { "id": "runtime", "type": "duration", "default": 12 }
+]
+```
+
+```sh
+aivee template export video-projects/approved-explainer templates/explainer slots.json render-settings.json
+aivee template inspect templates/explainer
+aivee template validate templates/explainer
+aivee template instantiate templates/explainer spring-campaign inputs.json
+aivee timeline render video-projects/spring-campaign video-projects/spring-campaign/timeline.json renders/spring-campaign.mp4 high video-projects/spring-campaign/render-options.json
+```
+
+`inputs.json` maps slot IDs to text, positive duration seconds, or a local media
+file path for image/video/audio slots. Missing entries use slot defaults; an
+asset slot needs a supplied media path. Instantiation copies to a new project
+and fails if its destination already exists. It probes replacement media and
+copies it into the instance, leaving both the template and source project
+unchanged. Timeline validation also catches missing asset files, invalid slot
+types, traversal paths, and attempts to change undeclared values. Assets retain
+relative paths and SHA-256 integrity metadata. Render output may vary across
+platforms, browser runtimes, or encoder versions; templates preserve inputs and
+settings but do not promise bit-identical encoded files.
+
+The optional render settings file has this shape; the export records both the
+quality profile and options. The instance receives `render-options.json`, which
+can be passed to `timeline render` as its final argument:
+
+```json
+{ "quality": "high", "options": { "useProxies": false } }
+```
+
 Use the reviewable `set-project-state` operation to change timeline duration,
 the project-wide `sourceFit`, or the canvas background color; validation
 refuses a duration that would clip any existing timeline item. `sourceFit: null`
