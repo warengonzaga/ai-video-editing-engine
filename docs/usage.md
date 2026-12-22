@@ -142,13 +142,16 @@ aivee template instantiate templates/finished-reel finished-reel
 ```
 
 `sharedTracks` keeps the referenced source track on the parent timeline clock
-instead of offsetting it with its section. Add `durationFrames` to extend the
+instead of offsetting it with its section, and omits same-ID copies in the
+other sections. Add `durationFrames` to extend the
 track's last clip to a chosen parent-timeline frame; its media source must be
 long enough or validation rejects it. Without that field, the source clip keeps
 its original length. AIVEE does not loop media silently. The
 composition contains editable clips and source files, not flattened section
 renders. Source behaviors outside the native timeline schema remain preserved
-as data and are not interpreted by the timeline renderer.
+as data and are not interpreted by the timeline renderer. Composition rebases
+local HTML `src`/`href`/`poster` attributes and CSS `url(...)` references; paths
+created dynamically by JavaScript remain authored source and are not rewritten.
 
 ```json
 { "quality": "high", "options": { "useProxies": false } }

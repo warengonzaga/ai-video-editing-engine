@@ -293,6 +293,7 @@ test('composition namespaces repeated template instances and preserves parent-cl
     const sharedAudio = timeline.tracks.find((track) => track.id === 'shared-s1-hook-track-audio-main');
     assert.equal(sharedAudio.clips[0].timelineStart, 0);
     assert.equal(sharedAudio.clips[0].durationSeconds, 12);
+    assert.equal(timeline.tracks.filter((track) => track.kind === 'audio').length, 1);
     assert.equal(JSON.parse(readFileSync(join(template, 'template.json'), 'utf8')).projectId, 'source-film');
     const cliOutput = join(root, 'cli-composed-template');
     const cliResult = JSON.parse(execFileSync(process.execPath, [cliPath, 'template', 'compose', manifest, cliOutput]));

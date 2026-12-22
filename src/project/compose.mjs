@@ -38,6 +38,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
   }
   if (manifest.sharedTracks !== undefined && !Array.isArray(manifest.sharedTracks))
     throw new TypeError('sharedTracks must be an array.');
+  const sharedTrackIds = new Set();
   for (const shared of manifest.sharedTracks ?? []) {
     if (!shared || typeof shared !== 'object' || !ids.has(shared.sectionId) || typeof shared.trackId !== 'string')
       throw new TypeError('Each shared track needs a sectionId and trackId.');
@@ -49,6 +50,9 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       (!Number.isSafeInteger(shared.durationFrames) || shared.durationFrames <= 0)
     )
       throw new TypeError('Shared track durationFrames must be a positive integer.');
+    if (sharedTrackIds.has(shared.trackId))
+      throw new TypeError(`Shared track is listed more than once: ${shared.trackId}`);
+    sharedTrackIds.add(shared.trackId);
   }
   const staging = `${output}.tmp-${randomUUID()}`;
   const work = join(staging, 'instances');
@@ -122,6 +126,8 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         }
       }
       for (const track of section.timeline.tracks) {
+        const sharedSource = (manifest.sharedTracks ?? []).find((entry) => entry.trackId === track.id);
+        if (sharedSource && sharedSource.sectionId !== section.id) continue;
         const isShared = (manifest.sharedTracks ?? []).some(
           (entry) => entry.sectionId === section.id && entry.trackId === track.id,
         );
