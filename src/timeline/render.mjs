@@ -233,7 +233,7 @@ function renderTimelineWith(
       .map((asset) => `<link rel="preload" as="image" href="${escapeAttr(assetPath(asset.path))}">`)
       .join('');
     const body = clips
-      .map(({ track, clip }) => {
+      .map(({ track, clip }, clipIndex) => {
         const renderTrackIndex = renderTrackIndices.get(`${track.id}/${clip.id}`);
         const animatedMask = clip.keyframes?.some((frame) => frame.properties.maskProgress !== undefined) ?? false;
         const maskStyle = clip.mask ? `clip-path:${visualMaskClipPath(clip.mask, animatedMask)};` : '';
@@ -330,24 +330,15 @@ function renderTimelineWith(
         const engineTransitions = `${clip.transitionIn ? ` data-engine-transition-in="${escapeAttr(JSON.stringify(clip.transitionIn))}"` : ''}${clip.transitionOut ? ` data-engine-transition-out="${escapeAttr(JSON.stringify(clip.transitionOut))}"` : ''}`;
         const regionEffectVideos = (clip.regionEffects ?? [])
           .map((effect, index) => {
-            const effectId = `${clip.id}-region-effect-${index + 1}`;
+            const effectId = `_aive-region-effect-${clipIndex}-${index}`;
             const mask = visualMaskClipPath(effect.mask);
-            const mediaStyle =
-              effect.type === 'blur'
-                ? `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};${objectPosition}filter:blur(${effect.blurPixels}px);`
-                : (() => {
-                    const width = clip.width ?? 1;
-                    const height = clip.height ?? 1;
-                    const scaleX = Math.max(1, (meta.width * width) / effect.blockSizePixels);
-                    const scaleY = Math.max(1, (meta.height * height) / effect.blockSizePixels);
-                    return `position:absolute;left:0;top:0;width:${100 / scaleX}%;height:${100 / scaleY}%;object-fit:${fit};${objectPosition}transform:scale(${scaleX},${scaleY});transform-origin:top left;image-rendering:pixelated;`;
-                  })();
-            const zoomStyle =
-              effect.type === 'pixelate'
-                ? `position:absolute;inset:0;overflow:hidden;transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%);`
-                : '';
+            const pixelate = effect.type === 'pixelate';
+            const mediaStyle = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fit};${objectPosition};${pixelate ? '' : `filter:blur(${effect.blurPixels}px);`}`;
             const video = `<video id="${escapeAttr(effectId)}" src="${src}" muted playsinline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-media-start="${clip.sourceIn}" data-has-audio="false" data-source-fit="${fit}" style="${mediaStyle}"></video>`;
-            return `<div class="region-effect-window" style="position:absolute;inset:0;overflow:hidden;clip-path:${mask};">${zoomStyle ? `<div style="${zoomStyle}">${video}</div>` : video}</div>`;
+            const output = pixelate
+              ? renderPixelatedRegion(`_aive-pixelation-${clipIndex}-${index}`, effect.blockSizePixels, video)
+              : video;
+            return `<div class="region-effect-window" style="position:absolute;inset:0;overflow:hidden;clip-path:${mask};">${output}</div>`;
           })
           .join('');
         return `<div id="${escapeAttr(clip.id)}-window" class="engine-clip media-window${effects ? ' visual-effects' : ''}" data-engine-start="${clip.timelineStart}" data-engine-duration="${clip.durationSeconds}"${engineKeyframes}${engineFades}${engineTransitions} style="${windowStyle}"><video id="${escapeAttr(clip.id)}" src="${src}" muted playsinline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-media-start="${clip.sourceIn}" data-has-audio="false" data-source-fit="${fit}" style="width:100%;height:100%;object-fit:${fit};${objectPosition}"></video>${regionEffectVideos}</div>`;
@@ -479,6 +470,17 @@ function renderTimelineWith(
       restoreProjectMeta();
     }
   }
+}
+
+// Each tile encodes the offsets back to its top-left in the red (x) and
+// green (y) channels. Sample after fit, pan and zoom so tile size is in
+// output pixels, including on the last partial tile.
+function renderPixelatedRegion(id, blockSize, video) {
+  const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="${blockSize}" height="${blockSize}" color-interpolation="sRGB"><defs><linearGradient id="x" gradientUnits="userSpaceOnUse" x1="0.5" x2="${blockSize + 0.5}"><stop stop-color="#800000"/><stop offset="1" stop-color="#000"/></linearGradient><linearGradient id="y" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0.5" y2="${blockSize + 0.5}"><stop stop-color="#008000"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#x)"/><rect width="100%" height="100%" fill="url(#y)" style="mix-blend-mode:screen"/></svg>`;
+  // An anchor outside the visible source gets an opaque blur fallback.
+  // Restore source alpha so this does not draw over letterbox pixels.
+  const filter = `<filter id="${id}" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="data:image/svg+xml,${encodeURIComponent(tile)}" x="0" y="0" width="${blockSize}" height="${blockSize}"/><feTile result="grid"/><feDisplacementMap in="SourceGraphic" in2="grid" scale="${blockSize * 2}" xChannelSelector="R" yChannelSelector="G" result="blocks"/><feGaussianBlur in="SourceGraphic" stdDeviation="${blockSize / 3}" result="blurred"/><feColorMatrix in="blurred" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1" result="fallback"/><feComposite in="blocks" in2="fallback" operator="over"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${filter}</defs></svg><div style="position:absolute;inset:0;overflow:hidden;filter:url(#${id});">${video}</div>`;
 }
 
 async function prepareTimelineRenderAsync(projectPath, timeline, options, renderControl, onProgress) {

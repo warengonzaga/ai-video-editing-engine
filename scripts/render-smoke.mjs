@@ -87,7 +87,7 @@ try {
     '-f',
     'lavfi',
     '-i',
-    'color=c=red:size=320x180:rate=24:duration=2',
+    'color=c=red:size=320x180:rate=24:duration=2.125',
     '-vf',
     'setpts=PTS+1/TB',
     '-fps_mode',
@@ -972,6 +972,7 @@ try {
   }));
   const expectedVoiceAmplitude = measureToneAmplitude(voiceSourceSamples, 1000, 0.55, 0.65) * 0.35;
   const renderedVoiceAmplitude = measureToneAmplitude(mixedOutputSamples, 1000, 0.55, 0.65);
+  await checkRegionPixelation();
   console.log(
     JSON.stringify({
       audioOnlyRecoveryDiagnostics: {
@@ -1154,6 +1155,164 @@ try {
 } catch (error) {
   console.error(`Render smoke failed. Debug project retained at ${projectPath}`);
   throw error;
+}
+
+async function checkRegionPixelation() {
+  const gradientPath = join(root, 'region-gradient.mp4');
+  runFfmpeg([
+    '-f',
+    'lavfi',
+    '-i',
+    'nullsrc=s=320x180:r=12:d=0.5',
+    '-vf',
+    "geq=lum='40+100*X/W+80*Y/H+36*gt(X/W,0.8)*lt(Y/H,0.15)':cb=128:cr=128",
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    gradientPath,
+  ]);
+  for (const [width, height, x, y, clipWidth, clipHeight, fit, block] of [
+    [320, 192, 0, 0, 320, 192, 'contain', 16],
+    [384, 256, 48, 32, 288, 160, 'cover', 15],
+    [256, 160, 40, 24, 113, 72, 'cover', 96],
+  ]) {
+    const projectPath = createVideoProject(root, `pixelation-${width}`, {
+      width,
+      height,
+      fps: 12,
+      durationSeconds: 0.5,
+    });
+    const asset = registerMediaAsset(projectPath, gradientPath, { id: 'gradient' });
+    const project = JSON.parse(readFileSync(join(projectPath, 'meta.json'), 'utf8'));
+    const clip = {
+      id: 'gradient-clip',
+      assetId: asset.id,
+      sourceIn: 0,
+      sourceOut: 0.5,
+      timelineStart: 0,
+      durationSeconds: 0.5,
+      x: x / width,
+      y: y / height,
+      width: clipWidth / width,
+      height: clipHeight / height,
+      fit,
+      regionEffects: [
+        { type: 'pixelate', mask: { type: 'rect', x: 0.1, y: 0.1, width: 0.8, height: 0.8 }, blockSizePixels: block },
+      ],
+    };
+    const tracks = [{ id: 'video', kind: 'video', order: 0, clips: [clip] }];
+    if (block === 16) {
+      clip.regionEffects.push({
+        type: 'blur',
+        mask: { type: 'rect', x: 0.7, y: 0.08, width: 0.25, height: 0.11 },
+        blurPixels: 7,
+      });
+    }
+    if (block === 96) {
+      clip.regionEffects[0].mask = { type: 'rect', x: 0, y: 0, width: 1, height: 1 };
+      tracks.push({
+        id: 'tiny-video',
+        kind: 'video',
+        order: 1,
+        clips: [{ ...clip, id: 'tiny', x: 0.75, width: 32 / width }],
+      });
+    }
+    const timeline = { schemaVersion: 1, project, assets: [asset], tracks };
+    const output = join(root, `pixelation-${width}.mp4`);
+    let filterIds;
+    let effectIds;
+    await renderSavedTimelineAsync(projectPath, timeline, output, 'high', {
+      workers: 1,
+      onProgress({ stage, phase }) {
+        if (stage !== 'capture' || phase !== 'started') return;
+        const html = readFileSync(join(projectPath, 'index.html'), 'utf8');
+        filterIds = Array.from(html.matchAll(/<filter id="([^"]+)"/g), ([, id]) => id);
+        effectIds = Array.from(html.matchAll(/<video id="(_aive-region-effect-[^"]+)"/g), ([, id]) => id);
+      },
+    });
+    assert.equal(filterIds?.length, tracks.length);
+    assert.equal(new Set(filterIds).size, tracks.length);
+    const effectCount = tracks.reduce((count, track) => count + track.clips[0].regionEffects.length, 0);
+    assert.equal(effectIds?.length, effectCount);
+    assert.equal(new Set(effectIds).size, effectCount);
+    assert.ok(
+      filterIds.every((id) => id.startsWith('_aive-pixelation-')),
+      'Expected engine IDs outside the authored ID namespace.',
+    );
+    const frame = spawnSync('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      output,
+      '-frames:v',
+      '1',
+      '-pix_fmt',
+      'gray',
+      '-f',
+      'rawvideo',
+      '-',
+    ]);
+    assert.equal(frame.status, 0, frame.stderr?.toString());
+    assert.equal(frame.stdout.length, width * height);
+    const luma = (pixelX, pixelY) => frame.stdout[pixelY * width + pixelX];
+    if (block === 96) {
+      const first = luma(56, 50);
+      const last = luma(139, 50);
+      assert.ok(
+        last - first > 12 && Math.abs(last - luma(148, 50)) < 5,
+        'Expected a separate, solid trailing partial block.',
+      );
+      assert.ok(
+        Math.abs(luma(199, 36) - luma(216, 81)) < 5,
+        'Expected a single block when the entire clip is smaller than a block.',
+      );
+      continue;
+    }
+    if (fit === 'contain') {
+      assert.ok(
+        Math.abs(luma(160, 3) - luma(15, 3)) < 3 && luma(160, 18) - luma(160, 3) > 25,
+        'Expected the original contain letterbox.',
+      );
+      const sharpEdge = luma(258, 12) - luma(253, 12);
+      const blurredEdge = luma(258, 23) - luma(253, 23);
+      assert.ok(
+        sharpEdge > 22 && blurredEdge < sharpEdge / 2,
+        `Expected masked blur to soften the hard edge: ${sharpEdge} vs ${blurredEdge}.`,
+      );
+    }
+    for (const [axis, axisSize, axisOffset, crossOffset, crossSize] of [
+      ['horizontal', clipWidth, x, y, clipHeight],
+      ['vertical', clipHeight, y, x, clipWidth],
+    ]) {
+      const average = (position, outside) => {
+        let sum = 0;
+        const start = outside ? Math.floor(crossSize * 0.93) : Math.floor(crossSize * 0.4);
+        const count = outside ? 3 : 30;
+        for (let i = start; i < start + count; i++) {
+          const u = axisOffset + position;
+          const v = crossOffset + i;
+          sum += frame.stdout[axis === 'horizontal' ? v * width + u : u * width + v];
+        }
+        return sum / count;
+      };
+      const step = Math.floor(block / 4);
+      const differences = [];
+      for (let edge = block * Math.ceil((axisSize * 0.3) / block); edge < axisSize * 0.7; edge += block) {
+        differences.push([
+          average(edge + step, false) - average(edge - step, false),
+          Math.abs(average(edge + 3 * step, false) - average(edge + step, false)),
+          average(edge + step, true) - average(edge - step, true),
+        ]);
+      }
+      const mean = (i) => differences.reduce((sum, values) => sum + values[i], 0) / differences.length;
+      assert.ok(
+        mean(0) > 3 && mean(1) < 1.8,
+        `Expected ${block}px ${axis} blocks in ${fit} clip; got ${mean(0)} across edges and ${mean(1)} inside blocks.`,
+      );
+      assert.ok(mean(2) > 0.5 && mean(2) < mean(0), `Expected an unpixelated gradient outside the ${fit} clip mask.`);
+    }
+  }
 }
 
 function runFfmpeg(args) {
