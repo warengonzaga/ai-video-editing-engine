@@ -39,9 +39,11 @@ export function exportProjectTemplate(
     mkdirSync(join(staging, 'project'), { recursive: true });
     const files = collectFiles(source);
     for (const path of files) {
+      const sourceFile = safeJoin(source, path);
+      assertPortableSource(sourceFile, path);
       const target = safeJoin(join(staging, 'project'), path);
       mkdirSync(dirname(target), { recursive: true });
-      copyFileSync(safeJoin(source, path), target);
+      copyFileSync(sourceFile, target);
     }
     const manifest = {
       schemaVersion: TEMPLATE_SCHEMA_VERSION,
@@ -217,8 +219,33 @@ function validateRenderSettings(settings) {
     throw new TypeError('Template renderSettings needs a supported quality profile.');
   if (!settings.options || typeof settings.options !== 'object' || Array.isArray(settings.options))
     throw new TypeError('Template renderSettings.options must be an object.');
+  assertPortableValue(settings.options, 'renderSettings.options');
   for (const key of Object.keys(settings))
     if (!['quality', 'options'].includes(key)) throw new TypeError(`Unsupported render setting: ${key}`);
+}
+
+function assertPortableValue(value, label) {
+  if (typeof value === 'string' && hasMachinePath(value))
+    throw new TypeError(`${label} contains a machine-local path.`);
+  if (!value || typeof value !== 'object') return;
+  for (const [key, child] of Object.entries(value)) {
+    if (/(?:secret|password|credential|token|api[_-]?key)/i.test(key))
+      throw new TypeError(`${label} must not contain credential field ${key}.`);
+    assertPortableValue(child, `${label}.${key}`);
+  }
+}
+
+function assertPortableSource(path, relativePath) {
+  if (!/\.(?:html?|css|m?js|json|txt|xml|svg|ya?ml|md)$/i.test(relativePath)) return;
+  const text = readFileSync(path, 'utf8');
+  if (hasMachinePath(text))
+    throw new Error(`Project source contains a machine-local path and cannot be exported: ${relativePath}`);
+}
+
+function hasMachinePath(value) {
+  return /(?:file:\/\/|(?:^|[\s"'=(])(?:\/home\/[^\s"'<>]+|\/Users\/[^\s"'<>]+|\/root\/[^\s"'<>]+|[A-Z]:\\Users\\[^\s"'<>]+))/i.test(
+    value,
+  );
 }
 
 function validateSlots(slots, timeline) {

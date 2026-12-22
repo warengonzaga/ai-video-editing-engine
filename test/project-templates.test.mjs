@@ -138,6 +138,16 @@ test('template validation rejects missing files, traversal, incompatible schemas
   const root = mkdtempSync(join(tmpdir(), 'aivee-template-invalid-'));
   try {
     const source = makeProject(root);
+    assert.throws(
+      () =>
+        exportProjectTemplate(source, join(root, 'credential-template'), {
+          renderSettings: { quality: 'high', options: { apiToken: 'private' } },
+        }),
+      /credential field/,
+    );
+    writeFileSync(join(source, 'compositions', 'local-path.html'), '<img src="file:///home/editor/brand.png">');
+    assert.throws(() => exportProjectTemplate(source, join(root, 'local-path-template')), /machine-local path/);
+    rmSync(join(source, 'compositions', 'local-path.html'));
     const template = join(root, 'checked-template');
     exportProjectTemplate(source, template, { slots: [{ id: 'headline', type: 'text', clipId: 'title-card' }] });
     const manifestPath = join(template, 'template.json');
