@@ -89,21 +89,21 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     for (const section of loaded)
       if (JSON.stringify(templates.get(section.id).renderSettings) !== renderSettings)
         throw new Error(`Section ${section.id} has incompatible render settings.`);
-    for (const section of loaded) {
+    for (const [sectionIndex, section] of loaded.entries()) {
       const startFrame = section.startFrame ?? cursor;
       const sourceDurationFrames = Math.round(section.timeline.project.durationSeconds * fps);
       cursor = startFrame + sourceDurationFrames;
       durationFrames = Math.max(durationFrames, cursor);
-      const prefix = `${section.id}-`;
+      const prefix = `s${sectionIndex + 1}-${section.id}`;
       const assetMap = new Map();
       const trackMap = new Map();
       for (const asset of section.timeline.assets) {
-        const id = `${prefix}${asset.id}`;
+        const id = `${prefix}-asset-${asset.id}`;
         assetMap.set(asset.id, id);
         const path = `sections/${section.id}/${asset.path}`;
         assets.push({ ...asset, id, path });
       }
-      for (const track of section.timeline.tracks) trackMap.set(track.id, `${prefix}${track.id}`);
+      for (const track of section.timeline.tracks) trackMap.set(track.id, `${prefix}-track-${track.id}`);
       const sourceFiles = templates.get(section.id).files;
       const sourcePaths = new Set(sourceFiles.map(({ path }) => path));
       mkdirSync(join(projectRoot, 'sections', section.id), { recursive: true });
@@ -130,7 +130,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
           const frames = Math.round(clip.durationSeconds * fps);
           return {
             ...clip,
-            id: `${prefix}${clip.id}`,
+            id: `${prefix}-clip-${clip.id}`,
             ...(clip.assetId ? { assetId: assetMap.get(clip.assetId) } : {}),
             ...(clip.composition ? { composition: `sections/${section.id}/${clip.composition}` } : {}),
             timelineStart: (isShared ? localFrame : startFrame + localFrame) / fps,
@@ -143,15 +143,15 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       for (const marker of section.timeline.markers ?? []) {
         markers.push({
           ...marker,
-          id: `${prefix}${marker.id}`,
+          id: `${prefix}-marker-${marker.id}`,
           timeSeconds: (startFrame + Math.round(marker.timeSeconds * fps)) / fps,
         });
       }
       for (const slot of templates.get(section.id).slots) {
-        const binding = { ...slot, id: `${prefix}${slot.id}` };
-        if (slot.clipId) binding.clipId = `${prefix}${slot.clipId}`;
+        const binding = { ...slot, id: `${prefix}-slot-${slot.id}` };
+        if (slot.clipId) binding.clipId = `${prefix}-clip-${slot.clipId}`;
         if (slot.assetId) binding.assetId = assetMap.get(slot.assetId);
-        if (slot.clipIds) binding.clipIds = slot.clipIds.map((id) => `${prefix}${id}`);
+        if (slot.clipIds) binding.clipIds = slot.clipIds.map((id) => `${prefix}-clip-${id}`);
         slotBindings.push(binding);
       }
     }
@@ -159,11 +159,13 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       const section = loaded.find((item) => item.id === shared.sectionId);
       const track = section.timeline.tracks.find((item) => item.id === shared.trackId);
       if (!track) throw new Error(`Shared track not found in section ${shared.sectionId}: ${shared.trackId}`);
-      const merged = tracksByKind[track.kind].find((item) => item.id === `${section.id}-${track.id}`);
+      const sectionIndex = loaded.findIndex((item) => item.id === section.id);
+      const namespace = `s${sectionIndex + 1}-${section.id}`;
+      const merged = tracksByKind[track.kind].find((item) => item.id === `${namespace}-track-${track.id}`);
       if (!merged) throw new Error(`Could not compose shared track ${shared.trackId}.`);
       // Keep the track on the parent clock, independent of where its section is placed.
-      merged.id = `shared-${section.id}-${track.id}`;
-      for (const clip of merged.clips) clip.id = `shared-${section.id}-${clip.id}`;
+      merged.id = `shared-${namespace}-track-${track.id}`;
+      for (const clip of merged.clips) clip.id = `shared-${namespace}-clip-${clip.id}`;
       if (shared.durationFrames !== undefined) {
         if (shared.durationFrames < durationFrames)
           throw new Error(`Shared track ${shared.trackId} durationFrames must cover the composed sections.`);

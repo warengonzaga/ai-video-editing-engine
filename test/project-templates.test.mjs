@@ -286,11 +286,11 @@ test('composition namespaces repeated template instances and preserves parent-cl
       { projectsDirectory: join(root, 'instances') },
     );
     const timeline = JSON.parse(readFileSync(join(instance, 'timeline.json'), 'utf8'));
-    assert.equal(timeline.tracks.find((track) => track.id === 'hook-overlay-main').clips[0].timelineStart, 0);
-    assert.equal(timeline.tracks.find((track) => track.id === 'body-overlay-main').clips[0].timelineStart, 4);
+    assert.equal(timeline.tracks.find((track) => track.id === 's1-hook-track-overlay-main').clips[0].timelineStart, 0);
+    assert.equal(timeline.tracks.find((track) => track.id === 's2-body-track-overlay-main').clips[0].timelineStart, 4);
     assert.equal(new Set(timeline.tracks.map((track) => track.id)).size, timeline.tracks.length);
     assert.ok(timeline.assets.every((asset) => asset.path.startsWith('sections/')));
-    const sharedAudio = timeline.tracks.find((track) => track.id === 'shared-hook-audio-main');
+    const sharedAudio = timeline.tracks.find((track) => track.id === 'shared-s1-hook-track-audio-main');
     assert.equal(sharedAudio.clips[0].timelineStart, 0);
     assert.equal(sharedAudio.clips[0].durationSeconds, 12);
     assert.equal(JSON.parse(readFileSync(join(template, 'template.json'), 'utf8')).projectId, 'source-film');
