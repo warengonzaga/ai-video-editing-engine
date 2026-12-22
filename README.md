@@ -81,9 +81,11 @@ published for pull requests, `dev` pushes, and manual workflow runs. See the
 
 ## 📖 Usage
 
-Start with the [Video Editing Usage Guide](docs/usage.md) for project creation,
-media registration, editing operations, rendering, transcripts, and
-OpenTimelineIO interchange.
+Run `aivee guide` to print the bundled, version-matched Agent Skills manual
+offline. It only reads and prints the manual; it does not install a skill or
+change any Studio or agent instructions. Start with the [Video Editing Usage
+Guide](docs/usage.md) for project creation, media registration, editing
+operations, rendering, transcripts, and OpenTimelineIO interchange.
 
 Related references:
 
