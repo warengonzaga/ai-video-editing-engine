@@ -1,0 +1,214 @@
+---
+name: aivee
+description: Use AIVEE's generic video editing engine for local media registration, editable timeline inspection and edits, validation, template composition, and rendering.
+metadata:
+  engine-version: 0.1.0
+---
+
+# AIVEE Engine
+
+This manual matches AIVEE 0.1.0. Check `aivee capabilities` when a workflow
+depends on optional tools or render features. Run `aivee guide` to print this
+file offline. Discovery is read-only: it does not install or register a skill,
+or edit existing agent or Studio instructions.
+
+## Responsibility boundary
+
+AIVEE owns generic media registration, validated editable timelines, clip and
+track operations, audio processing, and rendering. Explainer Studio owns
+explainer scripts, storyboards, brand and avatar choices, speech-to-mouth
+mapping, and creative review. AIVEE treats Studio data as caller-owned and
+accepts generic media such as timed images and narration. A Studio can consult
+this manual for Engine operations while keeping its own workflow and approval
+instructions authoritative. Do not copy this manual over a Studio skill or
+replace Studio directions with Engine commands.
+
+## Inspect, register, and edit source
+
+Use the project `timeline.json` as editable source. Inspect before changing it;
+write a targeted operation to a new file, validate it, then render a short range
+to review the result:
+
+```sh
+aivee asset list video-projects/launch
+aivee asset register video-projects/launch media/narration.wav narration
+aivee timeline inspect video-projects/launch/timeline.json
+aivee timeline preview-edit video-projects/launch/timeline.json operation.json
+aivee timeline edit video-projects/launch/timeline.json operation.json timeline-reviewed.json
+aivee timeline validate timeline-reviewed.json
+aivee timeline render-range video-projects/launch timeline-reviewed.json 4 7 renders/check.mp4 standard
+aivee timeline render video-projects/launch timeline-reviewed.json renders/final.mp4 high
+```
+
+`asset register <project> <media> [assetId]` probes and copies a file into the
+project and updates its asset manifest. IDs are lowercase kebab-case. It
+refuses an existing ID or destination. `asset list <project>` lists registered
+assets; `asset verify <project>` checks their files and hashes.
+
+An operation is either one JSON object or a non-empty array of operations. A
+targeted keyframe update has this exact shape (times are clip-local seconds;
+the first keyframe must start at zero):
+
+```json
+{
+  "type": "set-keyframes",
+  "trackId": "overlay-main",
+  "clipId": "title",
+  "keyframes": [
+    { "time": 0, "properties": { "x": 0.08, "opacity": 0 } },
+    { "time": 0.4, "properties": { "x": 0.2, "opacity": 1 }, "ease": "power2.out" }
+  ]
+}
+```
+
+Keyframes apply to video and overlay clips. Supported properties are `x`, `y`,
+`width`, `height`, `opacity`, `rotationDegrees`, `objectPositionX`,
+`objectPositionY`, `zoom`, `maskProgress`, `brightness`, `contrast`,
+`saturation`, `blurPixels`, and `hueDegrees`. Eases include `none`, `power1` through
+`power4`, `sine`, and `back` with `.in`, `.out`, or `.inOut`. Values are checked
+against clip and canvas bounds by timeline validation. The example edit writes
+a new timeline; `timeline preview-edit` describes changes without writing.
+
+The equivalent JavaScript API uses the same objects and returns a validated
+timeline:
+
+```js
+import {
+  editTimeline,
+  inspectTimeline,
+  registerMediaAssetAsync,
+  validateTimeline,
+} from 'aivee';
+
+await registerMediaAssetAsync('video-projects/launch', 'media/narration.wav', { id: 'narration' });
+const summary = inspectTimeline(timeline);
+const edited = editTimeline(timeline, operation);
+validateTimeline(edited);
+```
+
+`editTimeline` returns a new timeline and does not mutate the input. The CLI
+equivalents are `timeline inspect`, `timeline edit`, and `timeline validate`.
+
+## Templates, composition, and rendering
+
+Templates are executable project templates with typed slots. Export, inspect,
+validate, instantiate, and compose them with the CLI; inputs and composition
+manifests are JSON files:
+
+```sh
+aivee template export video-projects/approved templates/approved slots.json render-settings.json
+aivee template inspect templates/approved
+aivee template validate templates/approved
+aivee template instantiate templates/approved campaign inputs.json
+aivee template compose composition.json templates/combined
+aivee template validate templates/combined
+aivee template instantiate templates/combined combined-film
+```
+
+Template slots are a JSON array. Text targets one existing text overlay; media
+slots declare a typed registered asset and the existing clip IDs to replace; a
+duration slot changes project duration:
+
+```json
+[
+  { "id": "headline", "type": "text", "clipId": "title-card", "default": "A reusable title" },
+  { "id": "logo", "type": "image", "assetId": "brand-mark", "clipIds": ["logo-shot"] },
+  { "id": "runtime", "type": "duration", "default": 12 }
+]
+```
+
+Instantiation inputs are an object keyed by slot ID. Text values are strings,
+duration values are positive seconds, and image/video/audio values are local
+media file paths. Missing values use defaults; asset slots require a supplied
+path. Template export copies project source as data and does not execute it.
+
+Composition manifest example:
+
+```json
+{
+  "schemaVersion": 1,
+  "sections": [
+    { "id": "hook", "template": "templates/hook", "inputs": { "headline": "A quick hook" } },
+    { "id": "body", "template": "templates/body" }
+  ],
+  "sharedTracks": [{ "sectionId": "hook", "trackId": "audio-main", "durationFrames": 360 }]
+}
+```
+
+Composition manifest schema version 1 has a non-empty `sections` array. Each
+section has a unique kebab-case `id`, a `template` directory, and optional
+`inputs` and non-negative integer `startFrame`. Optional `sharedTracks` entries
+have `sectionId`, `trackId`, and optional positive integer `durationFrames`.
+Shared tracks stay on the parent timeline clock instead of being offset with
+their section. `durationFrames` extends the last clip, and validation requires
+enough source media. Sections must share canvas, frame rate, source fit, and
+background settings. Composition retains editable clips and source files and
+does not execute template code.
+
+The JavaScript API uses the same schemas and paths:
+
+```js
+import {
+  composeProjectTemplates,
+  exportProjectTemplate,
+  instantiateProjectTemplate,
+  validateProjectTemplate,
+} from 'aivee';
+
+exportProjectTemplate(projectPath, 'templates/approved', { slots, renderSettings });
+validateProjectTemplate('templates/approved');
+instantiateProjectTemplate('templates/approved', 'campaign', inputs);
+composeProjectTemplates('composition.json', 'templates/combined');
+```
+
+`timeline render-range` arguments are project, timeline JSON, start and end
+seconds, a new output path, optional `draft|standard|high`, then optional
+render-options JSON. The range does not edit the source timeline. The
+JavaScript equivalent is:
+
+```js
+import { renderTimelineAsync, renderTimelineRangeAsync } from 'aivee';
+
+await renderTimelineRangeAsync(projectPath, timeline, 4, 7, 'renders/check.mp4', 'standard');
+await renderTimelineAsync(projectPath, timeline, 'renders/final.mp4', 'high');
+```
+
+Both render APIs accept an optional options object. Async rendering accepts an
+`AbortSignal`; async APIs can report progress with `onProgress`. CLI renders
+accept an options JSON path after quality. Render output paths must be new.
+`aivee doctor` reports local render prerequisites.
+
+## Source-first animation and voiceover QA
+
+When a rendered frame shows an element missing, misplaced, or in the wrong
+state, first map its timecode to the source clip, track, keyframes, or
+composition element. Check clip start and end, keyframe times and values,
+canvas bounds, easing on the destination keyframe, and the state held between
+keyframes. For a persistent state, inspect the final keyframe and the clip's
+end; keyframed properties hold their last value through the clip unless another
+keyframe changes them. Check narration against its transcript and timed words,
+then compare intended visual changes with spoken beats. Make a focused source
+edit and validate it before relying on rendered frames.
+
+Example: if a card enters at 2.0 s but appears to snap back before its clip ends
+at 4.0 s, inspect the card's source keyframes. A keyframe at clip-local 0.5 s
+sets `x: 0.7`, followed by one at 1.0 s setting `x: 0.2`, explains a return at
+3.0 s. If it should remain at `x: 0.7`, remove or correct that later keyframe;
+validate and preview the source around 2.0–4.0 s. Inspect easing, bounds, and
+start/end/hold states too. Then confirm with rendered playback and frames just
+before, at, and after the transition. Rendered pixels help confirm appearance;
+they do not replace tracing editable project source.
+
+For raw footage without an editable Engine project, use media probe, scene
+detection, transcripts, or other source-media analysis as appropriate. That is
+analysis of footage, not inspection of an editable timeline or authored
+composition. Do not claim quantitative token or time savings without a
+benchmark.
+
+## Studio compatibility
+
+This skill documents only generic AIVEE operations. Keep Studio-specific
+workflow, creative decisions, brand/avatar rules, and review gates in the
+Studio's existing instructions. Studios may reference `aivee guide` for
+Engine commands; discovery only prints this manual and never writes into a
+Studio workspace or changes its guidance.

@@ -200,6 +200,11 @@ function extractStudioRoot(args) {
 
 async function main(args) {
   const [command, ...commandArgs] = args;
+  if (command === 'guide' && commandArgs.length === 0) {
+    const guidePath = new URL('../skills/aivee/SKILL.md', import.meta.url);
+    process.stdout.write(readFileSync(guidePath, 'utf8'));
+    return;
+  }
   if (command === 'template' && commandArgs[0] === 'compose' && commandArgs.length === 3) {
     console.log(JSON.stringify(composeProjectTemplates(resolve(commandArgs[1]), resolve(commandArgs[2])), null, 2));
     return;
