@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- add AIVEE command and tracks icon (#37)
+- add masked blur and pixelation effects (#35)
+
+### Changed
+
+- fix masked rendering and show the AIVEE mark (#38)
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
