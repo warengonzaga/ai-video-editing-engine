@@ -28,6 +28,7 @@ import {
   unregisterProjectAsset,
   verifyProjectAssetsAsync,
 } from './project/assets.mjs';
+import { composeProjectTemplates } from './project/compose.mjs';
 import { createVideoProject } from './project/create.mjs';
 import { listCanvasPresets } from './project/presets.mjs';
 import {
@@ -199,6 +200,10 @@ function extractStudioRoot(args) {
 
 async function main(args) {
   const [command, ...commandArgs] = args;
+  if (command === 'template' && commandArgs[0] === 'compose' && commandArgs.length === 3) {
+    console.log(JSON.stringify(composeProjectTemplates(resolve(commandArgs[1]), resolve(commandArgs[2])), null, 2));
+    return;
+  }
   if (command === 'template' && commandArgs[0] === 'export' && commandArgs.length >= 3 && commandArgs.length <= 5) {
     const [, projectPath, templatePath, slotsPath, renderSettingsPath] = commandArgs;
     console.log(
@@ -873,7 +878,7 @@ async function main(args) {
   }
   throw new Error(`Usage: aivee
   project create <slug> [WIDTHxHEIGHT] [fps] [durationSeconds] [--fit <contain|cover|fill>] [--background-color <hex|transparent>]
-  template export <project> <template-directory> [slots.json] [render-settings.json] | template inspect|validate <template-directory> | template instantiate <template-directory> <slug> [inputs.json] [projects-directory]
+  template export <project> <template-directory> [slots.json] [render-settings.json] | template inspect|validate <template-directory> | template instantiate <template-directory> <slug> [inputs.json] [projects-directory] | template compose <manifest.json> <output-template>
   project create <slug> --preset <name> [fps] [durationSeconds] [--fit <contain|cover|fill>] [--background-color <hex|transparent>]
   studio setup <studio-id> [--home <aivee-home>]
   studio project create <studio-id> <slug> [--home <aivee-home>] [canvas options]

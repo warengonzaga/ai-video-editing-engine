@@ -110,6 +110,46 @@ The optional render settings file has this shape; the export records both the
 quality profile and options. The instance receives `render-options.json`, which
 can be passed to `timeline render` as its final argument:
 
+### Compose several templates into one editable project
+
+Use a JSON manifest to place independent hook, introduction, body, CTA, and
+outro templates on one frame-aligned timeline. Omitted `startFrame` values place
+sections sequentially; explicit values can create gaps or overlaps. All
+sections must have the same canvas, rational frame rate, source fit, and
+background setting. Clip effects, keyframes, masks, audio tracks, assets, and
+slot bindings are retained with section-prefixed identifiers. Assets and
+executable composition sources are copied as data into `sections/<id>/`; AIVEE
+does not execute source code while composing.
+
+```json
+{
+  "schemaVersion": 1,
+  "sections": [
+    { "id": "hook", "template": "templates/hook", "inputs": { "headline": "A quick hook" } },
+    { "id": "intro", "template": "templates/self-intro" },
+    { "id": "body", "template": "templates/body" },
+    { "id": "cta", "template": "templates/cta" },
+    { "id": "outro", "template": "templates/outro" }
+  ],
+  "sharedTracks": [{ "sectionId": "hook", "trackId": "audio-main" }]
+}
+```
+
+```sh
+aivee template compose composition.json templates/finished-reel
+aivee template validate templates/finished-reel
+aivee template instantiate templates/finished-reel finished-reel
+```
+
+`sharedTracks` keeps the referenced source track on the parent timeline clock
+instead of offsetting it with its section. Add `durationFrames` to extend the
+track's last clip to a chosen parent-timeline frame; its media source must be
+long enough or validation rejects it. Without that field, the source clip keeps
+its original length. AIVEE does not loop media silently. The
+composition contains editable clips and source files, not flattened section
+renders. Source behaviors outside the native timeline schema remain preserved
+as data and are not interpreted by the timeline renderer.
+
 ```json
 { "quality": "high", "options": { "useProxies": false } }
 ```
