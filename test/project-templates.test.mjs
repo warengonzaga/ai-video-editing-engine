@@ -261,6 +261,13 @@ test('composition namespaces repeated template instances and preserves parent-cl
     writeFileSync(timelinePath, `${JSON.stringify(sourceTimeline, null, 2)}\n`);
     const template = join(root, 'section-template');
     exportProjectTemplate(source, template, {
+      slots: [
+        { id: 'headline', type: 'text', clipId: 'title-card', default: 'Section' },
+        { id: 'runtime', type: 'duration', default: 4 },
+      ],
+    });
+    const bodyTemplate = join(root, 'body-template');
+    exportProjectTemplate(source, bodyTemplate, {
       slots: [{ id: 'headline', type: 'text', clipId: 'title-card', default: 'Section' }],
     });
     const manifest = join(root, 'composition.json');
@@ -271,7 +278,7 @@ test('composition namespaces repeated template instances and preserves parent-cl
         schemaVersion: 1,
         sections: [
           { id: 'hook', template: 'section-template' },
-          { id: 'body', template: 'section-template', startFrame: 120, inputs: { headline: 'Body' } },
+          { id: 'body', template: 'body-template', startFrame: 120, inputs: { headline: 'Body' } },
         ],
         sharedTracks: [{ sectionId: 'hook', trackId: 'audio-main', durationFrames: 360 }],
       }),
@@ -286,6 +293,7 @@ test('composition namespaces repeated template instances and preserves parent-cl
       { projectsDirectory: join(root, 'instances') },
     );
     const timeline = JSON.parse(readFileSync(join(instance, 'timeline.json'), 'utf8'));
+    assert.equal(timeline.project.durationSeconds, 12);
     assert.equal(timeline.tracks.find((track) => track.id === 's1-hook-track-overlay-main').clips[0].timelineStart, 0);
     assert.equal(timeline.tracks.find((track) => track.id === 's2-body-track-overlay-main').clips[0].timelineStart, 4);
     assert.equal(new Set(timeline.tracks.map((track) => track.id)).size, timeline.tracks.length);
@@ -299,6 +307,35 @@ test('composition namespaces repeated template instances and preserves parent-cl
     const cliResult = JSON.parse(execFileSync(process.execPath, [cliPath, 'template', 'compose', manifest, cliOutput]));
     assert.equal(cliResult.durationFrames, 360);
     assert.equal(validateProjectTemplate(cliOutput).valid, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('composition rejects missing and traversing source components clearly', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-template-compose-path-'));
+  try {
+    const source = makeProject(root);
+    const timelinePath = join(source, 'timeline.json');
+    const timeline = JSON.parse(readFileSync(timelinePath, 'utf8'));
+    timeline.tracks[2].allowOverlap = true;
+    timeline.tracks[2].clips.push({
+      id: 'unsafe-component',
+      composition: '../outside.html',
+      timelineStart: 0,
+      durationSeconds: 4,
+    });
+    writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+    exportProjectTemplate(source, join(root, 'unsafe-template'));
+    const manifest = join(root, 'composition.json');
+    writeFileSync(
+      manifest,
+      JSON.stringify({ schemaVersion: 1, sections: [{ id: 'hook', template: 'unsafe-template' }] }),
+    );
+    assert.throws(
+      () => composeProjectTemplates(manifest, join(root, 'composed')),
+      /unsupported or missing composition source/,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

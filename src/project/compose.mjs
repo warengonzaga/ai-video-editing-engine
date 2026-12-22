@@ -115,6 +115,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         const target = `sections/${section.id}/${file.path}`;
         const from = join(section.template, 'project', file.path);
         const destination = join(projectRoot, target);
+        mkdirSync(dirname(destination), { recursive: true });
         if (/\.(?:html?|css|m?js)$/i.test(file.path)) {
           const source = readFileSync(from, 'utf8');
           const namespaced = namespaceReferences(source, file.path, section.id, sourcePaths);
@@ -134,11 +135,28 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         const clips = track.clips.map((clip) => {
           const localFrame = Math.round(clip.timelineStart * fps);
           const frames = Math.round(clip.durationSeconds * fps);
+          let composition;
+          if (clip.composition !== undefined) {
+            const sourcePath = posix.normalize(clip.composition);
+            if (
+              typeof clip.composition !== 'string' ||
+              posix.isAbsolute(clip.composition) ||
+              sourcePath === '.' ||
+              sourcePath === '..' ||
+              sourcePath.startsWith('../') ||
+              sourcePath.includes('\\') ||
+              !sourcePaths.has(sourcePath)
+            )
+              throw new Error(
+                `Section ${section.id} has an unsupported or missing composition source: ${clip.composition}`,
+              );
+            composition = `sections/${section.id}/${sourcePath}`;
+          }
           return {
             ...clip,
             id: `${prefix}-clip-${clip.id}`,
             ...(clip.assetId ? { assetId: assetMap.get(clip.assetId) } : {}),
-            ...(clip.composition ? { composition: `sections/${section.id}/${clip.composition}` } : {}),
+            ...(composition ? { composition } : {}),
             timelineStart: (isShared ? localFrame : startFrame + localFrame) / fps,
             durationSeconds: frames / fps,
           };
@@ -188,6 +206,12 @@ export function composeProjectTemplates(manifestPath, outputPath) {
           ending.sourceOut = ending.sourceIn + ending.durationSeconds * (ending.playbackRate ?? 1);
       }
     }
+    const durationSlots = slotBindings.filter((slot) => slot.type === 'duration');
+    if (durationSlots.length > 1)
+      throw new Error(
+        'Only one duration slot can be composed because duration slots control the whole project timeline.',
+      );
+    if (durationSlots.length === 1) durationSlots[0].default = durationFrames / fps;
     const tracks = [...tracksByKind.video, ...tracksByKind.audio, ...tracksByKind.overlay];
     tracks.forEach((track, order) => {
       track.order = order;
