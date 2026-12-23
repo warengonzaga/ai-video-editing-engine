@@ -1,0 +1,1410 @@
+{
+  "schemaVersion": 1,
+  "note": "No credentials, auth headers or raw response bodies included. Local synthetic media hashes and QA are included.",
+  "runId": "2026-12-23T08-53-40.954Z-246a2b63",
+  "preRegistration": {
+    "study": "narrow post-pilot AIVEE-versus-Kdenlive mute task",
+    "fixture": "parity-fixture-final6",
+    "source_sha256": "b8ffcd556d9f1b57a9c4620bd1df6fee04a7c43a40ecbff62ce70d96f57d2393",
+    "model": "gpt-6-luna",
+    "task": "Mute the A1 audio track in this 8-second project. Preserve the video, both clip positions, and the full 8-second duration. Do not trim, move, delete, or replace clips.",
+    "acceptance": {
+      "video": "1080x1920, 30fps, exactly 240 frames, 8.000 s; SSIM All >=0.98 versus source",
+      "audio": "no audible audio: stream may be absent (published AIVEE renderer omits it for a muted track), or, if present, must be 48 kHz, about 8 s, RMS <= -60 dBFS",
+      "both_arms": "same initial synthetic video/audio, same task wording, same pinned model and low reasoning; independent QA must pass in both arms"
+    },
+    "limits": {
+      "max_total_requests": 10,
+      "max_gui_screenshot_requests": 6,
+      "max_output_tokens": 2048,
+      "redirects": "error",
+      "automatic_retries": 0,
+      "per_request_reservation_usd": 0.211536,
+      "existing_known_plus_unresolved_upper_bound_usd": 1.23254163,
+      "maximum_if_all_10_requests_unknown_usd": 3.348,
+      "authorization_cap_usd": 5,
+      "held_unknown_prior_reserve_usd": 1
+    },
+    "measurement": "Report per-arm model calls, input/cached/output tokens from provider usage, rate-estimated cost, wall-clock time, all failed attempts, and independent media QA. No efficiency conclusion unless both arms pass.",
+    "offline_preflight": "Published AIVEE 0.5.0 set-track-state muted=true passed timeline validation and rendered 8 s / 240-frame video with SSIM All 0.989257. The renderer omitted the audio stream, so acceptance permits absence or retained silent stream; no model call occurred."
+  },
+  "study": {
+    "schemaVersion": 1,
+    "runId": "2026-12-23T08-53-40.954Z-246a2b63",
+    "model": "gpt-6-luna",
+    "reasoningEffort": "low",
+    "tasks": [
+      "Task 1: Mute the A1 audio track in this 8-second project. Preserve the video, both clip positions, and the full 8-second duration. Do not trim, move, delete, or replace clips."
+    ],
+    "system": "You are editing the same deterministic synthetic 8-second vertical reel with the supplied local editor tools. The complete current timeline state is provided on every turn. Make only the requested mute change; preserve the video clip, the audio clip position, and the full 8.000-second duration. Use only provided tools; never access the network, secrets, shell, DOM, or hidden editor/project internals. Save, validate, render, and report only after the output evidence is available.",
+    "pricesUsdPerMillionTokens": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "output": 0.5,
+      "longContextThresholdTokens": 272000,
+      "longContextInputMultiplier": 2,
+      "longContextOutputMultiplier": 1.5
+    },
+    "priorStudyEstimateUsd": 0.00273145,
+    "priorMeasuredStudyCostUsd": 0.01827418,
+    "priorFailedRequestReserveUsd": 0.211536,
+    "unknownUsageReserveUsd": 1,
+    "capUsd": 5,
+    "operatingCeilingUsd": 4,
+    "maxRequestsTotal": 10,
+    "contextWindowTokens": 1050000,
+    "maxInputTokensPerRequest": 50000,
+    "maxOutputTokens": 2048,
+    "maxGuiScreenshots": 6,
+    "screenshotDetail": "high",
+    "fixtureSource": "<fixture-root>/editing-study/parity-fixture-final6/assets/camera.mp4",
+    "fixtureSourceSha256": "b8ffcd556d9f1b57a9c4620bd1df6fee04a7c43a40ecbff62ce70d96f57d2393",
+    "baseline": {
+      "aiveeDurationSeconds": 8,
+      "kdenliveRenderedDurationSeconds": 8,
+      "kdenliveProject": "<fixture-root>/editing-study/parity-fixture-final6/kdenlive/baseline.kdenlive"
+    }
+  },
+  "summary": {
+    "status": "stopped",
+    "requestCount": 10,
+    "screenshotCount": 5,
+    "priorUnreconciledEstimateUsd": 0.00273145,
+    "priorMeasuredStudyCostUsd": 0.01827418,
+    "priorFailedRequestReserveUsd": 0.211536,
+    "unknownPriorUsageReserveUsd": 1,
+    "knownPlusUnresolvedUpperBoundUsd": 1.2348629999999996,
+    "newlyMeasuredRateCostUsd": 0.00232137,
+    "knownPlusNewEstimateUsd": 0.023327,
+    "error": "Request-count ceiling reached before request.",
+    "qa": [
+      {
+        "arm": "aivee",
+        "task": 1,
+        "renderElapsedMs": 39934,
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/aivee-task-1.mp4",
+        "durationSeconds": 8,
+        "qaPassed": true,
+        "qaErrors": [],
+        "sourceContentQa": {
+          "passed": true,
+          "errors": [],
+          "targetSeconds": 8,
+          "expectedFrames": 240,
+          "actualDurationSeconds": 8,
+          "actualVideoFrames": 240,
+          "ssimAgainstSource": {
+            "Y": 0.994934,
+            "U": 0.987698,
+            "V": 0.968109,
+            "All": 0.989257
+          },
+          "audio": null,
+          "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+        },
+        "streams": [
+          {
+            "codec_type": "video",
+            "codec_name": "h264",
+            "width": 1080,
+            "height": 1920,
+            "r_frame_rate": "30/1",
+            "nb_read_frames": "240",
+            "start_time": "0.000000",
+            "duration": "8.000000"
+          }
+        ]
+      },
+      {
+        "arm": "kdenlive",
+        "task": 1,
+        "renderElapsedMs": 19764,
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-render-9.mp4",
+        "durationSeconds": 8,
+        "qaPassed": true,
+        "qaErrors": [],
+        "sourceContentQa": {
+          "passed": true,
+          "errors": [],
+          "targetSeconds": 8,
+          "expectedFrames": 240,
+          "actualDurationSeconds": 8,
+          "actualVideoFrames": 240,
+          "ssimAgainstSource": {
+            "Y": 0.993836,
+            "U": 0.992269,
+            "V": 0.994224,
+            "All": 0.993639
+          },
+          "audio": {
+            "sampleRate": 48000,
+            "durationSeconds": 8,
+            "rmsDbfs": -240,
+            "sampleCount": 384000
+          },
+          "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+        },
+        "streams": [
+          {
+            "codec_type": "video",
+            "codec_name": "h264",
+            "width": 1080,
+            "height": 1920,
+            "r_frame_rate": "30/1",
+            "nb_read_frames": "240",
+            "start_time": "0.000000",
+            "duration": "8.000000"
+          },
+          {
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "r_frame_rate": "0/0",
+            "nb_read_frames": "375",
+            "sample_rate": "48000",
+            "start_time": "0.000000",
+            "duration": "8.000000"
+          }
+        ]
+      }
+    ]
+  },
+  "byArm": {
+    "aivee": {
+      "calls": 5,
+      "inputTokens": 9034,
+      "cachedInputTokens": 5405,
+      "outputTokens": 258,
+      "rateCostUsd": 0.00054595
+    },
+    "kdenlive": {
+      "calls": 5,
+      "inputTokens": 41503,
+      "cachedInputTokens": 27932,
+      "outputTokens": 278,
+      "rateCostUsd": 0.00177542
+    }
+  },
+  "apiRecords": [
+    {
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 1,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1464,
+      "requestBytes": 2896,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 495,
+        "cachedInputTokens": 0,
+        "outputTokens": 41
+      },
+      "rateCostUsd": 0.00007,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "edit_current",
+          "arguments": "{\"operation\":{\"type\":\"set-track-state\",\"trackId\":\"audio-main\",\"sourceOut\":4,\"state\":{\"muted\":true}}}"
+        }
+      ]
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 2,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1389,
+      "requestBytes": 4779,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 1381,
+        "cachedInputTokens": 0,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.0001451,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "validate_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 3,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 916,
+      "requestBytes": 2643,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 1659,
+        "cachedInputTokens": 1378,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00004888,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "save_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 4,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 738,
+      "requestBytes": 4410,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 2374,
+        "cachedInputTokens": 1656,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00009536,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "render_revision",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 5,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1812,
+      "requestBytes": 4491,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 3125,
+        "cachedInputTokens": 2371,
+        "outputTokens": 175
+      },
+      "rateCostUsd": 0.00018661,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": []
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 6,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1993,
+      "requestBytes": 144396,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-1.png",
+        "sha256": "96ef85679da7ef0ffc2ed75e6cc3571a96fab8db501107518fa0bf11c1c1f3f8",
+        "bytes": 106193
+      },
+      "usage": {
+        "inputTokens": 3039,
+        "cachedInputTokens": 0,
+        "outputTokens": 58
+      },
+      "rateCostUsd": 0.0003329,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":995,\"y\":520,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 7,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1935,
+      "requestBytes": 144083,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-2.png",
+        "sha256": "96ef85679da7ef0ffc2ed75e6cc3571a96fab8db501107518fa0bf11c1c1f3f8",
+        "bytes": 106193
+      },
+      "usage": {
+        "inputTokens": 5664,
+        "cachedInputTokens": 3036,
+        "outputTokens": 105
+      },
+      "rateCostUsd": 0.00034566,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":927,\"y\":520,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 8,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1559,
+      "requestBytes": 154043,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-3.png",
+        "sha256": "b5d49a3f2cb7ec44e54728d873dc6aefc271bcd04d56195c50b62fb9c0248e2e",
+        "bytes": 113662
+      },
+      "usage": {
+        "inputTokens": 8336,
+        "cachedInputTokens": 5661,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00033111,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "save_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 9,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1920,
+      "requestBytes": 170725,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-4.png",
+        "sha256": "b79a6f6eded57e6aa3989966924d1a0d36d6c923d22ced514e6186f76fe62d3d",
+        "bytes": 126214
+      },
+      "usage": {
+        "inputTokens": 10905,
+        "cachedInputTokens": 8333,
+        "outputTokens": 87
+      },
+      "rateCostUsd": 0.00038403,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":870,\"y\":473,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 10,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1572,
+      "requestBytes": 153923,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-5.png",
+        "sha256": "ae9563b61542354bb223548ee4e8114e78e7a412dbe9d778cb3b9fee65418b07",
+        "bytes": 113572
+      },
+      "usage": {
+        "inputTokens": 13559,
+        "cachedInputTokens": 10902,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00038171999999999994,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "render_revision",
+          "arguments": "{}"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "arm": "aivee",
+      "task": 1,
+      "name": "edit_current",
+      "args": {
+        "operation": {
+          "type": "set-track-state",
+          "trackId": "audio-main",
+          "sourceOut": 4,
+          "state": {
+            "muted": true
+          }
+        }
+      },
+      "result": {
+        "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/aivee-task-1-next-1.json\n",
+        "timeline": {
+          "project": {
+            "id": "parity-fixture",
+            "width": 1080,
+            "height": 1920,
+            "fps": 30,
+            "durationSeconds": 8,
+            "sourceFit": "contain",
+            "backgroundColor": "#10141c"
+          },
+          "tracks": [
+            {
+              "id": "video-main",
+              "kind": "video",
+              "clips": [
+                {
+                  "id": "camera-main",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8
+                }
+              ]
+            },
+            {
+              "id": "audio-main",
+              "kind": "audio",
+              "clips": [
+                {
+                  "id": "camera-audio",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8,
+                  "audioStreamIndex": 0
+                }
+              ]
+            },
+            {
+              "id": "overlay-main",
+              "kind": "overlay",
+              "clips": []
+            }
+          ]
+        }
+      },
+      "elapsedMs": 149
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "name": "validate_current",
+      "args": {},
+      "result": {
+        "cliOutput": "Timeline valid.\n",
+        "valid": true
+      },
+      "elapsedMs": 86
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "name": "save_current",
+      "args": {},
+      "result": {
+        "saved": true,
+        "timeline": {
+          "project": {
+            "id": "parity-fixture",
+            "width": 1080,
+            "height": 1920,
+            "fps": 30,
+            "durationSeconds": 8,
+            "sourceFit": "contain",
+            "backgroundColor": "#10141c"
+          },
+          "tracks": [
+            {
+              "id": "video-main",
+              "kind": "video",
+              "clips": [
+                {
+                  "id": "camera-main",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8
+                }
+              ]
+            },
+            {
+              "id": "audio-main",
+              "kind": "audio",
+              "clips": [
+                {
+                  "id": "camera-audio",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8,
+                  "audioStreamIndex": 0
+                }
+              ]
+            },
+            {
+              "id": "overlay-main",
+              "kind": "overlay",
+              "clips": []
+            }
+          ]
+        }
+      },
+      "elapsedMs": 0
+    },
+    {
+      "arm": "aivee",
+      "task": 1,
+      "name": "render_revision",
+      "args": {},
+      "result": {
+        "rendered": true,
+        "qa": {
+          "durationSeconds": 8,
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1080,
+              "height": 1920,
+              "r_frame_rate": "30/1",
+              "start_time": "0.000000",
+              "duration": "8.000000",
+              "nb_read_frames": "240"
+            }
+          ]
+        },
+        "qaCheck": {
+          "passed": true,
+          "errors": []
+        },
+        "sourceContentQa": {
+          "passed": true,
+          "errors": [],
+          "targetSeconds": 8,
+          "expectedFrames": 240,
+          "actualDurationSeconds": 8,
+          "actualVideoFrames": 240,
+          "ssimAgainstSource": {
+            "Y": 0.994934,
+            "U": 0.987698,
+            "V": 0.968109,
+            "All": 0.989257
+          },
+          "audio": null,
+          "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+        }
+      },
+      "elapsedMs": 39936
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 995,
+        "y": 520,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 112
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 927,
+        "y": 520,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 108
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "save_current",
+      "args": {},
+      "result": {
+        "saved": true
+      },
+      "elapsedMs": 931
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 870,
+        "y": 473,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 107
+    }
+  ],
+  "qa": [
+    {
+      "arm": "aivee",
+      "task": 1,
+      "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/aivee-task-1.mp4",
+      "renderElapsedMs": 39934,
+      "qa": {
+        "durationSeconds": 8,
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1080,
+            "height": 1920,
+            "r_frame_rate": "30/1",
+            "start_time": "0.000000",
+            "duration": "8.000000",
+            "nb_read_frames": "240"
+          }
+        ]
+      },
+      "qaCheck": {
+        "passed": true,
+        "errors": []
+      },
+      "sourceContentQa": {
+        "passed": true,
+        "errors": [],
+        "targetSeconds": 8,
+        "expectedFrames": 240,
+        "actualDurationSeconds": 8,
+        "actualVideoFrames": 240,
+        "ssimAgainstSource": {
+          "Y": 0.994934,
+          "U": 0.987698,
+          "V": 0.968109,
+          "All": 0.989257
+        },
+        "audio": null,
+        "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+      }
+    },
+    {
+      "arm": "kdenlive",
+      "task": 1,
+      "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-render-9.mp4",
+      "renderElapsedMs": 19764,
+      "qa": {
+        "durationSeconds": 8,
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1080,
+            "height": 1920,
+            "r_frame_rate": "30/1",
+            "start_time": "0.000000",
+            "duration": "8.000000",
+            "nb_read_frames": "240"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "start_time": "0.000000",
+            "duration": "8.000000",
+            "nb_read_frames": "375"
+          }
+        ]
+      },
+      "qaCheck": {
+        "passed": true,
+        "errors": []
+      },
+      "sourceContentQa": {
+        "passed": true,
+        "errors": [],
+        "targetSeconds": 8,
+        "expectedFrames": 240,
+        "actualDurationSeconds": 8,
+        "actualVideoFrames": 240,
+        "ssimAgainstSource": {
+          "Y": 0.993836,
+          "U": 0.992269,
+          "V": 0.994224,
+          "All": 0.993639
+        },
+        "audio": {
+          "sampleRate": 48000,
+          "durationSeconds": 8,
+          "rmsDbfs": -240,
+          "sampleCount": 384000
+        },
+        "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+      },
+      "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-rendered.png",
+      "screenshotSha256": "46184d27695129e03b29e967549795211ac53ad25d9e56505e618f9e62a11d81"
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-23T08:53:43.888Z",
+      "type": "api-response",
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 1,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1464,
+      "requestBytes": 2896,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 495,
+        "cachedInputTokens": 0,
+        "outputTokens": 41
+      },
+      "rateCostUsd": 0.00007,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "edit_current",
+          "arguments": "{\"operation\":{\"type\":\"set-track-state\",\"trackId\":\"audio-main\",\"sourceOut\":4,\"state\":{\"muted\":true}}}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:53:44.037Z",
+      "type": "tool-action",
+      "arm": "aivee",
+      "task": 1,
+      "name": "edit_current",
+      "args": {
+        "operation": {
+          "type": "set-track-state",
+          "trackId": "audio-main",
+          "sourceOut": 4,
+          "state": {
+            "muted": true
+          }
+        }
+      },
+      "result": {
+        "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/aivee-task-1-next-1.json\n",
+        "timeline": {
+          "project": {
+            "id": "parity-fixture",
+            "width": 1080,
+            "height": 1920,
+            "fps": 30,
+            "durationSeconds": 8,
+            "sourceFit": "contain",
+            "backgroundColor": "#10141c"
+          },
+          "tracks": [
+            {
+              "id": "video-main",
+              "kind": "video",
+              "clips": [
+                {
+                  "id": "camera-main",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8
+                }
+              ]
+            },
+            {
+              "id": "audio-main",
+              "kind": "audio",
+              "clips": [
+                {
+                  "id": "camera-audio",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8,
+                  "audioStreamIndex": 0
+                }
+              ]
+            },
+            {
+              "id": "overlay-main",
+              "kind": "overlay",
+              "clips": []
+            }
+          ]
+        }
+      },
+      "elapsedMs": 149
+    },
+    {
+      "at": "2026-12-23T08:53:45.427Z",
+      "type": "api-response",
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 2,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1389,
+      "requestBytes": 4779,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 1381,
+        "cachedInputTokens": 0,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.0001451,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "validate_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:53:45.513Z",
+      "type": "tool-action",
+      "arm": "aivee",
+      "task": 1,
+      "name": "validate_current",
+      "args": {},
+      "result": {
+        "cliOutput": "Timeline valid.\n",
+        "valid": true
+      },
+      "elapsedMs": 86
+    },
+    {
+      "at": "2026-12-23T08:53:46.429Z",
+      "type": "api-response",
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 3,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 916,
+      "requestBytes": 2643,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 1659,
+        "cachedInputTokens": 1378,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00004888,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "save_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:53:46.429Z",
+      "type": "tool-action",
+      "arm": "aivee",
+      "task": 1,
+      "name": "save_current",
+      "args": {},
+      "result": {
+        "saved": true,
+        "timeline": {
+          "project": {
+            "id": "parity-fixture",
+            "width": 1080,
+            "height": 1920,
+            "fps": 30,
+            "durationSeconds": 8,
+            "sourceFit": "contain",
+            "backgroundColor": "#10141c"
+          },
+          "tracks": [
+            {
+              "id": "video-main",
+              "kind": "video",
+              "clips": [
+                {
+                  "id": "camera-main",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8
+                }
+              ]
+            },
+            {
+              "id": "audio-main",
+              "kind": "audio",
+              "clips": [
+                {
+                  "id": "camera-audio",
+                  "assetId": "camera",
+                  "timelineStart": 0,
+                  "sourceIn": 0,
+                  "sourceOut": 8,
+                  "durationSeconds": 8,
+                  "audioStreamIndex": 0
+                }
+              ]
+            },
+            {
+              "id": "overlay-main",
+              "kind": "overlay",
+              "clips": []
+            }
+          ]
+        }
+      },
+      "elapsedMs": 0
+    },
+    {
+      "at": "2026-12-23T08:53:47.169Z",
+      "type": "api-response",
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 4,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 738,
+      "requestBytes": 4410,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 2374,
+        "cachedInputTokens": 1656,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00009536,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "render_revision",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:27.105Z",
+      "type": "tool-action",
+      "arm": "aivee",
+      "task": 1,
+      "name": "render_revision",
+      "args": {},
+      "result": {
+        "rendered": true,
+        "qa": {
+          "durationSeconds": 8,
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1080,
+              "height": 1920,
+              "r_frame_rate": "30/1",
+              "start_time": "0.000000",
+              "duration": "8.000000",
+              "nb_read_frames": "240"
+            }
+          ]
+        },
+        "qaCheck": {
+          "passed": true,
+          "errors": []
+        },
+        "sourceContentQa": {
+          "passed": true,
+          "errors": [],
+          "targetSeconds": 8,
+          "expectedFrames": 240,
+          "actualDurationSeconds": 8,
+          "actualVideoFrames": 240,
+          "ssimAgainstSource": {
+            "Y": 0.994934,
+            "U": 0.987698,
+            "V": 0.968109,
+            "All": 0.989257
+          },
+          "audio": null,
+          "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+        }
+      },
+      "elapsedMs": 39936
+    },
+    {
+      "at": "2026-12-23T08:54:28.920Z",
+      "type": "api-response",
+      "arm": "aivee",
+      "task": 1,
+      "requestIndex": 5,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1812,
+      "requestBytes": 4491,
+      "screenshot": null,
+      "usage": {
+        "inputTokens": 3125,
+        "cachedInputTokens": 2371,
+        "outputTokens": 175
+      },
+      "rateCostUsd": 0.00018661,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": []
+    },
+    {
+      "at": "2026-12-23T08:54:31.092Z",
+      "type": "api-response",
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 6,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1993,
+      "requestBytes": 144396,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-1.png",
+        "sha256": "96ef85679da7ef0ffc2ed75e6cc3571a96fab8db501107518fa0bf11c1c1f3f8",
+        "bytes": 106193
+      },
+      "usage": {
+        "inputTokens": 3039,
+        "cachedInputTokens": 0,
+        "outputTokens": 58
+      },
+      "rateCostUsd": 0.0003329,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":995,\"y\":520,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:31.206Z",
+      "type": "tool-action",
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 995,
+        "y": 520,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 112
+    },
+    {
+      "at": "2026-12-23T08:54:33.355Z",
+      "type": "api-response",
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 7,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1935,
+      "requestBytes": 144083,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-2.png",
+        "sha256": "96ef85679da7ef0ffc2ed75e6cc3571a96fab8db501107518fa0bf11c1c1f3f8",
+        "bytes": 106193
+      },
+      "usage": {
+        "inputTokens": 5664,
+        "cachedInputTokens": 3036,
+        "outputTokens": 105
+      },
+      "rateCostUsd": 0.00034566,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":927,\"y\":520,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:33.464Z",
+      "type": "tool-action",
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 927,
+        "y": 520,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 108
+    },
+    {
+      "at": "2026-12-23T08:54:35.231Z",
+      "type": "api-response",
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 8,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1559,
+      "requestBytes": 154043,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-3.png",
+        "sha256": "b5d49a3f2cb7ec44e54728d873dc6aefc271bcd04d56195c50b62fb9c0248e2e",
+        "bytes": 113662
+      },
+      "usage": {
+        "inputTokens": 8336,
+        "cachedInputTokens": 5661,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00033111,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "save_current",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:36.162Z",
+      "type": "tool-action",
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "save_current",
+      "args": {},
+      "result": {
+        "saved": true
+      },
+      "elapsedMs": 931
+    },
+    {
+      "at": "2026-12-23T08:54:38.257Z",
+      "type": "api-response",
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 9,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1920,
+      "requestBytes": 170725,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-4.png",
+        "sha256": "b79a6f6eded57e6aa3989966924d1a0d36d6c923d22ced514e6186f76fe62d3d",
+        "bytes": 126214
+      },
+      "usage": {
+        "inputTokens": 10905,
+        "cachedInputTokens": 8333,
+        "outputTokens": 87
+      },
+      "rateCostUsd": 0.00038403,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "gui_action",
+          "arguments": "{\"action\":\"click\",\"x\":870,\"y\":473,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:38.365Z",
+      "type": "tool-action",
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "gui_action",
+      "args": {
+        "action": "click",
+        "x": 870,
+        "y": 473,
+        "button": "left"
+      },
+      "result": {
+        "ok": true,
+        "action": "click"
+      },
+      "elapsedMs": 107
+    },
+    {
+      "at": "2026-12-23T08:54:40.091Z",
+      "type": "api-response",
+      "arm": "kdenlive",
+      "task": 1,
+      "requestIndex": 10,
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 1572,
+      "requestBytes": 153923,
+      "screenshot": {
+        "path": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-request-5.png",
+        "sha256": "ae9563b61542354bb223548ee4e8114e78e7a412dbe9d778cb3b9fee65418b07",
+        "bytes": 113572
+      },
+      "usage": {
+        "inputTokens": 13559,
+        "cachedInputTokens": 10902,
+        "outputTokens": 14
+      },
+      "rateCostUsd": 0.00038171999999999994,
+      "reservedInputTokens": 1050000,
+      "reservedOutputTokens": 2048,
+      "usageWithinReservation": true,
+      "selectedFunctionCalls": [
+        {
+          "name": "render_revision",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-23T08:54:59.859Z",
+      "type": "tool-action",
+      "arm": "kdenlive",
+      "task": 1,
+      "name": "render_revision",
+      "args": {},
+      "result": {
+        "rendered": true,
+        "qa": {
+          "durationSeconds": 8,
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1080,
+              "height": 1920,
+              "r_frame_rate": "30/1",
+              "start_time": "0.000000",
+              "duration": "8.000000",
+              "nb_read_frames": "240"
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio",
+              "sample_rate": "48000",
+              "channels": 2,
+              "r_frame_rate": "0/0",
+              "start_time": "0.000000",
+              "duration": "8.000000",
+              "nb_read_frames": "375"
+            }
+          ]
+        },
+        "qaCheck": {
+          "passed": true,
+          "errors": []
+        },
+        "sourceContentQa": {
+          "passed": true,
+          "errors": [],
+          "targetSeconds": 8,
+          "expectedFrames": 240,
+          "actualDurationSeconds": 8,
+          "actualVideoFrames": 240,
+          "ssimAgainstSource": {
+            "Y": 0.993836,
+            "U": 0.992269,
+            "V": 0.994224,
+            "All": 0.993639
+          },
+          "audio": {
+            "sampleRate": 48000,
+            "durationSeconds": 8,
+            "rmsDbfs": -240,
+            "sampleCount": 384000
+          },
+          "scope": "duration/frame/video-preservation and silence QA; does not score artistic quality or speech intelligibility"
+        },
+        "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-rendered.png",
+        "screenshotSha256": "46184d27695129e03b29e967549795211ac53ad25d9e56505e618f9e62a11d81",
+        "screenshotBytes": 112988
+      },
+      "elapsedMs": 19766
+    }
+  ],
+  "sha256": {
+    "mute-pilot-preregistration.json": "79d9017e38a21a05f4a0d8602c6645b051c189b73ba1c62eb435a9e95241f6a5",
+    "mute-pilot.mjs": "ef222a420168413601ea211e2c7ab90d65491a57f2bca9bd70901c252cdabb39",
+    "verify-mute-output.py": "63f68f5117f1ecf0fbfbf9f0f9f16be89fd0d09430059c1e2d5cf42b16222a71",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/study.json": "14d7d008035da979c94f402e7fd3899dfec674d91915e48e202d931a36021bee",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/results.json": "ab5a846fa9bcbb9cac991300bf2209fe099ce8f728fc7758fbfeeaedeca566da",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/summary.json": "a90a743493dd224693153c48c05402949535b442578a1cd175e4474dcbe522da",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/events.jsonl": "a0e66d9f56bf403a2bcd1e0e30f48547f4d4ef2f7f747067b5e1778fdc362555",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/aivee-task-1.mp4": "049f792b5a9ba2ab717a1f50fe917756b10735ac045789e54e3ceb654bfa4209",
+    "runs/2026-12-23T08-53-40.954Z-246a2b63/gui-task-1-render-9.mp4": "d95adcc6059da3b938f1011252bbda43bd86215199c92c4b65e63a9b9683a79b"
+  }
+}

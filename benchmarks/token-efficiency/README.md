@@ -12,18 +12,17 @@ The future end-to-end benchmark arms must start from byte-identical copies of th
 
 ## Usage and spend
 
-The runner stores each raw Responses API response, including provider `usage` fields. It records provider input/output tokens and cached input when reported. Visual tokens and tool context are subsets of the provider input total; do not add them a second time. Unknown provider fields remain `null` with an explanation. The response endpoint does not return billing cost, so the runner labels any rate-derived dollar figure as an estimate, never actual spend. Confirm actual spend in the provider billing console.
+Benchmark evidence records HTTP status, provider-reported input/output tokens, cached input where available, selected tool metadata, timing, and per-study QA. It omits raw Responses bodies, credentials, and screenshot payloads; screenshot digests/byte counts may be retained. Visual tokens and tool context are subsets of provider input totals and must not be added a second time. The Responses endpoint does not return billing cost, so rate-derived dollar figures are estimates, not actual spend. Confirm actual spend in the provider billing console.
 
-The pilot requires explicit `--pilot`, `BENCHMARK_OPENAI_API_KEY` (or `OPENAI_API_KEY`), a verified `aivee@0.5.0` install, a frozen native project matching the JSON fixture, and a real GUI adapter. Dry-run makes no network calls. Before each request the runner reserves its configured worst-case input/output cost under a strict USD 2 maximum. It stops before exceeding that reserve. Redirects are rejected; error response bodies are omitted from logs. No API request or paid trial has run from this preparation session.
+The generic repository entrypoint is dry-run only and makes no network calls. The separately authorized paid studies used the per-study runners and budget guards documented under `editing-study/`; their evidence is summarized below. They use a $5 authorization ceiling with a $4 operating ceiling and a $1 unknown-usage reserve. Rate-derived costs are estimates, and one earlier HTTP 200 response still has unknown usage. No credentials or raw response bodies are committed here.
 
 ## Run
 
 ```sh
 node scripts/benchmark-token-efficiency.mjs --dry-run
-node scripts/benchmark-token-efficiency.mjs --pilot --gui-adapter http://127.0.0.1:4317
 ```
 
-The second command is not runnable in the current environments: only the adapter contract exists, and CUA cannot connect to a local HTTP bridge or hand screenshot bytes to this process. It also requires the missing matching native baseline. It writes a timestamped run directory below `benchmarks/token-efficiency/runs/` only once those prerequisites exist. Never add credentials or private media to that directory or commit raw screenshots without review.
+The generic script supports only the deterministic dry-run above. For measured-study reproduction, use the runner-specific instructions in `context-study/`, `editing-study/latest-unmatched/`, and `editing-study/mute-task/`. They require the separately provisioned published AIVEE package, generated synthetic fixture, and visible Kdenlive/Xvfb environment. Those source scripts and sanitized records are included; the media bytes and render outputs are not in this checkout. Do not commit credentials, private media, or raw screenshots.
 
 The current fixture is a deterministic JSON timeline fixture for CLI behavior. The available Kdenlive baseline is a different one-clip, 12-second project; it is not this fixture. Native Kdenlive project/media parity and independent rendered-output QA remain necessary before interpreting any measured pair as equivalent. The adapter must expose normalized timeline state for hard structural QA. Visual QA samples must be retained separately. Do not report savings unless both arms pass the equivalence rubric in `run-record.template.json`.
 
@@ -37,4 +36,14 @@ The editing pilot ledger and offline verifier are in `editing-study/`; its repor
 
 The later benchmark budget is $5 total, with a $4 operating ceiling and $1 held for unknown usage in the offline guard snapshot. This does not retroactively certify the earlier pilot's total usage. Image-bearing requests remained blocked by the missing validated image-token upper bound in that snapshot.
 
-The latest unmatched trim attempt and its sanitized ledger/source/tests are preserved in [`editing-study/latest-unmatched/`](editing-study/latest-unmatched/README.md). Across 57 HTTP-success calls it records 658,324 input tokens (554,708 cached), 4,731 output tokens and $0.01827418 rate-estimated cost, plus one failed request with unknown usage. AIVEE passed the 4.000 s / 120-frame technical QA; the GUI arm's final 8.000 s and 3.946 s / 118-frame outputs failed. The separate earlier GUI render at 3.968 s / 119 frames recorded a 50 ms audio offset. The overall conservative bound is $1.23254163 under the $5 ceiling. There is no valid matched pair and no efficiency claim. The evidence ledger records 0 ms for the final 3.946 s render; the 50 ms offset belongs to an earlier attempt.
+## Narrow pilot observations
+
+These are task-specific observations on synthetic fixtures, not general editing-efficiency results:
+
+| Study | Narrow observation | Limit |
+| --- | --- | --- |
+| [Context lookup](context-study/README.md) | 96.19% fewer input tokens for a text/location lookup using editable overlay data versus sampled frames | One narrow lookup condition; not a GUI editing task |
+| [Muted audio track](editing-study/mute-task/README.md) | 78.23% fewer input tokens, 77.76% fewer input-plus-output tokens, and 69.25% lower rate-estimated cost for the AIVEE arm | One synthetic task pair; QA passed in both arms, but no repeats or invoice billing data |
+| [Trim attempt](editing-study/latest-unmatched/README.md) | No comparison claim | GUI outputs failed target-duration/frame QA; no valid matched pair |
+
+The latest editing group combines the unmatched trim attempts and the mute task: 67 HTTP-success responses, 708,861 input tokens (588,045 cached), 5,267 output tokens, and $0.02059555 rate-estimated. The context study and the earlier 128-response editing pilot remain separate; the earlier pilot has one missing usage record. Across the three cohorts, their recorded rate estimates sum to $0.06605743 before unknown usage, not invoice-confirmed billing. The latest run's preregistered conservative known-plus-unresolved bound is $1.234863 under the $5 authorization; it is not an all-history bound because the separate 128-response pilot is not in that run's calculation. Historical unknown usage remains unknown. No broad savings, quality, or comparison with another editor is supported.

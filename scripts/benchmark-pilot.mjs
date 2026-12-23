@@ -2,8 +2,9 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { localGuiOrigin, redactScreenshotOutput, responseLog } from '../src/benchmark/logging.mjs';
 import { estimateUsageUsd, readUsage, reserveRequestUsd } from '../src/benchmark/usage.mjs';
 
 const root = process.cwd();
@@ -14,20 +15,22 @@ const fixture = JSON.parse(readFileSync(join(bench, config.fixtureFile), 'utf8')
 const aiveeBin = process.env.AIVEE_050_BIN;
 const apiKey = process.env.BENCHMARK_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
 const packageMetadataPath = process.env.AIVEE_050_PACKAGE_JSON;
-const guiOrigin = process.argv[process.argv.indexOf('--gui-adapter') + 1];
+const guiFlagIndex = process.argv.indexOf('--gui-adapter');
+const requestedGuiOrigin = guiFlagIndex < 0 ? null : process.argv[guiFlagIndex + 1];
 
 if (
   !process.argv.includes('--pilot') ||
   !apiKey ||
   !aiveeBin ||
   !packageMetadataPath ||
-  !guiOrigin ||
-  guiOrigin.startsWith('--')
+  !requestedGuiOrigin ||
+  requestedGuiOrigin.startsWith('--')
 ) {
   throw new Error(
     'Pilot requires --pilot, BENCHMARK_OPENAI_API_KEY or OPENAI_API_KEY, AIVEE_050_BIN, AIVEE_050_PACKAGE_JSON, and --gui-adapter <origin>.',
   );
 }
+const guiOrigin = localGuiOrigin(requestedGuiOrigin);
 const installedAivee = JSON.parse(readFileSync(packageMetadataPath, 'utf8'));
 if (installedAivee.name !== 'aivee' || installedAivee.version !== config.publishedAiveeVersion) {
   throw new Error(
@@ -45,6 +48,13 @@ const runId = `${new Date().toISOString().replaceAll(':', '-')}-${randomUUID().s
 const outDir = join(bench, 'runs', runId);
 mkdirSync(outDir, { recursive: true });
 const eventsPath = join(outDir, 'events.jsonl');
+const sanitizeLocalPaths = (value) => {
+  if (typeof value === 'string') return value.replaceAll(outDir, '<run-dir>').replaceAll(root, '<workspace>');
+  if (Array.isArray(value)) return value.map(sanitizeLocalPaths);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeLocalPaths(item)]));
+  return value;
+};
 const event = (value) =>
   writeFileSync(eventsPath, `${JSON.stringify({ at: new Date().toISOString(), ...value })}\n`, {
     flag: 'a',
@@ -104,14 +114,45 @@ const toolsFor = (arm) =>
       ];
 const post = async (path, body) => {
   const started = performance.now();
-  const response = await fetch(`${guiOrigin}${path}`, {
-    method: 'POST',
-    redirect: 'error',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(`GUI adapter HTTP ${response.status}; response body omitted.`);
-  return { value: await response.json(), elapsedMs: performance.now() - started };
+  let response;
+  try {
+    response = await fetch(`${guiOrigin}${path}`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    event({
+      type: 'gui-adapter-failure',
+      path,
+      reason: 'network-or-redirect-error',
+      elapsedMs: performance.now() - started,
+    });
+    throw new Error('GUI adapter request failed; details omitted.');
+  }
+  if (!response.ok) {
+    event({
+      type: 'gui-adapter-failure',
+      path,
+      status: response.status,
+      reason: 'http-error',
+      elapsedMs: performance.now() - started,
+    });
+    throw new Error(`GUI adapter HTTP ${response.status}; response body omitted.`);
+  }
+  try {
+    return { value: await response.json(), elapsedMs: performance.now() - started };
+  } catch {
+    event({
+      type: 'gui-adapter-failure',
+      path,
+      status: response.status,
+      reason: 'invalid-json',
+      elapsedMs: performance.now() - started,
+    });
+    throw new Error('GUI adapter returned invalid JSON; body omitted.');
+  }
 };
 const callAivee = (args) => {
   const r = spawnSync(aiveeBin, args, { cwd: root, encoding: 'utf8', timeout: 30_000, maxBuffer: 1_000_000 });
@@ -126,30 +167,59 @@ const api = async (input, tools) => {
     throw new Error('Worst-case budget reservation would exceed USD 2; stopped before request.');
   budget.reservedUsd += reserve;
   const started = performance.now();
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    redirect: 'error',
-    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: config.model,
-      reasoning: { effort: config.reasoningEffort },
-      max_output_tokens: config.maxOutputTokens,
-      input,
-      tools,
-    }),
-  });
+  let response;
+  try {
+    response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      redirect: 'error',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: config.model,
+        reasoning: { effort: config.reasoningEffort },
+        max_output_tokens: config.maxOutputTokens,
+        input,
+        tools,
+      }),
+    });
+  } catch {
+    event({
+      type: 'model-request-failure',
+      reason: 'network-or-redirect-error',
+      reservationUsd: reserve,
+      elapsedMs: performance.now() - started,
+    });
+    throw new Error('Responses API request failed; details omitted and reservation retained.');
+  }
+  let raw;
+  try {
+    raw = await response.json();
+  } catch {
+    event({
+      type: 'model-response',
+      status: response.status,
+      elapsedMs: performance.now() - started,
+      usage: null,
+      usageUnknown: true,
+    });
+    throw new Error(`Responses API HTTP ${response.status}; invalid JSON body omitted.`);
+  }
+  let usage = null;
+  try {
+    usage = readUsage(raw);
+  } catch {
+    event(responseLog(raw, response.status, performance.now() - started, null));
+    throw new Error(`Responses API HTTP ${response.status}; provider usage unavailable and body omitted.`);
+  }
+  event(responseLog(raw, response.status, performance.now() - started, usage));
+  budget.rateEstimateUsd += estimateUsageUsd(usage, config);
   if (!response.ok) {
     const requestId = response.headers.get('x-request-id');
     throw new Error(
       `Responses API HTTP ${response.status}; request_id=${requestId ?? 'unavailable'}; response body omitted.`,
     );
   }
-  const raw = await response.json();
-  const usage = readUsage(raw);
   if (usage.inputTokens > config.maxInputTokensPerRequest || usage.outputTokens > config.maxOutputTokens)
     throw new Error('Provider usage exceeded reserved request envelope.');
-  budget.rateEstimateUsd += estimateUsageUsd(usage, config);
-  event({ type: 'model-response', model: raw.model, elapsedMs: performance.now() - started, usage, response: raw });
   return raw;
 };
 
@@ -162,7 +232,7 @@ const session = await post('/v1/session', {
 });
 if (!session.value.sessionId || session.value.editor !== 'Kdenlive')
   throw new Error('Real Kdenlive GUI adapter did not confirm a live session.');
-event({ type: 'gui-session', ...session.value });
+event({ type: 'gui-session', editor: session.value.editor });
 const arms = ['aivee', 'gui'];
 // Record the random ordering seed; no output from one arm is shared with the other.
 const order = Number.parseInt(runId.replace(/\D/g, '').slice(-1), 10) % 2 ? arms : arms.toReversed();
@@ -213,10 +283,22 @@ try {
           else if (call.name === 'gui_action')
             output = await post('/v1/action', { sessionId: session.value.sessionId, ...args });
           else throw new Error(`Unknown GUI tool: ${call.name}`);
-          event({ type: 'tool', arm, task: item.id, name: call.name, args, output });
           const screenshot = output?.value?.screenshot ?? output?.screenshot;
-          const toolOutput = screenshot ? { ...output, screenshot: '[attached as provider input_image]' } : output;
-          input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(toolOutput) });
+          const safeOutput = redactScreenshotOutput(output);
+          event({
+            type: 'tool',
+            arm,
+            task: item.id,
+            name: call.name,
+            args: sanitizeLocalPaths(args),
+            output: sanitizeLocalPaths(safeOutput.output),
+            screenshot: safeOutput.screenshot,
+          });
+          input.push({
+            type: 'function_call_output',
+            call_id: call.call_id,
+            output: JSON.stringify(safeOutput.output),
+          });
           if (typeof screenshot === 'string' && screenshot.startsWith('data:image/')) {
             input.push({
               role: 'user',
@@ -237,7 +319,12 @@ try {
           : (await post('/v1/session', { action: 'state', sessionId: session.value.sessionId })).value.timeline;
       writeFileSync(join(outDir, `${arm}-${item.id}-qa.json`), JSON.stringify(qa, null, 2));
     }
-    results.push({ arm, elapsedMs: performance.now() - armStart, requests: calls, timelinePath });
+    results.push({
+      arm,
+      elapsedMs: performance.now() - armStart,
+      requests: calls,
+      timelinePath: relative(root, timelinePath),
+    });
   }
 } finally {
   await post('/v1/session', { action: 'close', sessionId: session.value.sessionId }).catch(() => {});

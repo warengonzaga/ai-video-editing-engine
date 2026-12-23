@@ -1,0 +1,17 @@
+{
+  "fixture": "deterministic-synthetic-8s-v1",
+  "generator": "<fixture-root>/editing-study/generate-parity-fixture.py",
+  "source": "<fixture-root>/editing-study/parity-fixture-final6/assets/camera.mp4",
+  "sourceSha256": "b8ffcd556d9f1b57a9c4620bd1df6fee04a7c43a40ecbff62ce70d96f57d2393",
+  "aiveeTimeline": "<fixture-root>/editing-study/parity-fixture-final6/aivee/video-projects/parity-fixture/timeline.json",
+  "aiveeTimelineSha256": "f164e93e7b049179ca9f123334dd07fbc94f66bde7bd47758840c8cf1d92c881",
+  "kdenliveProject": "<fixture-root>/editing-study/parity-fixture-final6/kdenlive/baseline.kdenlive",
+  "kdenliveProjectSha256": "0e7d101ed15696c9266812a83c021126646c8dd57b12450b5ed5f25d9668edbb",
+  "aiveeBaselineRender": "<fixture-root>/editing-study/parity-fixture-final6/aivee/baseline.mp4",
+  "aiveeBaselineRenderSha256": "cc4005ad3cf958cca8122fea5fb437ec94f0b34e1778ecfbfd235e08cbb1e4b7",
+  "kdenliveBaselineRender": "<fixture-root>/editing-study/parity-fixture-final6/kdenlive/baseline.mp4",
+  "kdenliveBaselineRenderSha256": "f2384bc22f356e14a65721c05ec656c211e5341b5dc6f044c1312b95e0e58cc2",
+  "expectedFrames": 240,
+  "expectedAudio": "mono, 48000 Hz, mixed 440 Hz + 660 Hz tones, 8 seconds",
+  "seed": "fixed FFmpeg lavfi generators; no random source"
+}
