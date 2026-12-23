@@ -351,6 +351,7 @@ try {
     ],
   };
 
+  writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
   const templatePath = join(root, 'render-roundtrip-template');
   exportProjectTemplate(projectPath, templatePath, {
     slots: [{ id: 'caption', type: 'text', clipId: 'smoke-caption', default: 'Engine render smoke' }],
