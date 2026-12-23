@@ -208,6 +208,22 @@ aivee template instantiate templates/finished-reel finished-reel
 instead of offsetting it with its section, and omits same-ID copies in the
 other sections. Slots on the retained track target its final clips. Composition
 rejects slots that target omitted clips or have ambiguous targets.
+Composition rebinds timing ducking and signal-aware sidechain rules to the
+final track IDs. Separate speech tracks can drive the shared music track.
+Identical rules between two shared tracks are kept once when a section that
+supplies one of those tracks declares the rule. Composition rejects
+conflicting rules for that shared route, incompatible track mappings, and
+overlapping clips on different sections' source tracks routed to the same
+shared target.
+
+Track gain keyframes on ordinary audio tracks shift by the section's start
+time and hold their initial gain until that start. The designated shared
+track keeps its gain keyframes on the parent clock. Clip-local gain keyframes
+and fades keep their local times. Either every section leaves mastering unset
+or every section supplies the same normalized settings. Compatible settings
+apply once to the final mix. Incompatible or mixed policies fail before
+the composed template is created.
+
 `durationFrames` extends the track's last clip to a chosen parent-timeline frame.
 Its media source must be
 long enough or validation rejects it. Without that field, the source clip keeps

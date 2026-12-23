@@ -56,6 +56,8 @@ test('compresses a music clip while the source track carries an audible signal',
     );
     assert.equal(voice.status, 0, voice.stderr);
 
+    const musicTrackId = `shared-s1-${'section-'.repeat(10)}track-${'music-'.repeat(9)}bed`;
+    const musicClipId = `shared-s1-${'section-'.repeat(10)}clip-${'music-'.repeat(9)}bed`;
     const timeline = {
       schemaVersion: 1,
       project: { id: 'sidechain-sample', width: 320, height: 180, fps: 30, durationSeconds: 3 },
@@ -65,12 +67,12 @@ test('compresses a music clip while the source track carries an audible signal',
       ],
       tracks: [
         {
-          id: 'music',
+          id: musicTrackId,
           kind: 'audio',
           order: 0,
           clips: [
             {
-              id: 'music-bed',
+              id: musicClipId,
               assetId: 'music-source',
               sourceIn: 0,
               sourceOut: 3,
@@ -100,7 +102,7 @@ test('compresses a music clip while the source track carries an audible signal',
         sidechain: [
           {
             sourceTrackId: 'narration',
-            targetTrackId: 'music',
+            targetTrackId: musicTrackId,
             thresholdDb: -30,
             ratio: 10,
             attackSeconds: 0.01,

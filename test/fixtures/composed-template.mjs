@@ -107,6 +107,138 @@ export function makeCompositionFixture(root) {
   return { sourceDirectory, head, body, manifestPath, manifest, cleanDirectory, inputs };
 }
 
+export function makeComposedMixFixture(root) {
+  const fps = '30000/1001';
+  const atFrame = (frame) => frame / (30000 / 1001);
+  const sectionFrames = 120;
+  const joinTime = atFrame(sectionFrames);
+  const durationSeconds = atFrame(2 * sectionFrames);
+  const source = createVideoProject(root, 'mix-source', { width: 320, height: 180, fps, durationSeconds: joinTime });
+  for (const [id, frequency, duration] of [
+    ['music', 220, 9],
+    ['first-speech', 1000, 2],
+    ['second-speech', 1400, 2],
+    ['room-tone', 440, 5],
+  ]) {
+    const path = join(root, `${id}.wav`);
+    generate([
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=${frequency}:sample_rate=48000:duration=${duration}`,
+      '-af',
+      id.endsWith('speech') ? 'volume=5' : 'volume=0.8',
+      path,
+    ]);
+    registerMediaAsset(source, path, { id });
+  }
+  for (const color of ['red', 'blue']) {
+    const path = join(root, `${color}.png`);
+    generate(['-f', 'lavfi', '-i', `color=c=${color}:s=320x180`, '-frames:v', '1', '-threads', '1', path]);
+    registerMediaAsset(source, path, { id: color });
+  }
+
+  const timeline = readTimeline(source);
+  const master = { integratedLoudnessLUFS: -18, truePeakDBTP: -1.5, loudnessRangeLU: 11 };
+  const bedKeys = [
+    { time: 0, volume: 0.8 },
+    { time: 2, volume: 1 },
+  ];
+  const roomKeys = [
+    { time: 0, volume: 0.5 },
+    { time: 2, volume: 1 },
+  ];
+  const clip = (assetId, timelineStart, durationSeconds) => ({
+    id: assetId,
+    assetId,
+    timelineStart,
+    durationSeconds,
+    sourceIn: 0,
+    sourceOut: durationSeconds,
+  });
+  const picture = (color, start) => clip(color, start, joinTime);
+  const speech = (assetId, start) => ({
+    ...clip(assetId, start, atFrame(36)),
+    volumeKeyframes: [
+      { time: 0, volume: 0.8 },
+      { time: 0.2, volume: 1 },
+    ],
+  });
+  const ducking = (sourceTrackId, targetTrackId) => ({
+    sourceTrackId,
+    targetTrackId,
+    attenuation: 0.25,
+    attackSeconds: 0.08,
+    releaseSeconds: 0.15,
+  });
+  const sidechain = (sourceTrackId, targetTrackId) => ({ sourceTrackId, targetTrackId, thresholdDb: -30, ratio: 8 });
+  const section = (color, speechId, second) => ({
+    ...timeline,
+    tracks: [
+      { id: 'picture', kind: 'video', order: 0, clips: [picture(color, 0)] },
+      { id: 'bgm', kind: 'audio', order: 1, volumeKeyframes: bedKeys, clips: [clip('music', 0, joinTime)] },
+      { id: 'speech', kind: 'audio', order: 2, clips: [speech(speechId, atFrame(30))] },
+      {
+        id: 'room',
+        kind: 'audio',
+        order: 3,
+        ...(second ? { volumeKeyframes: roomKeys } : { volume: 0.5 }),
+        clips: [clip('room-tone', 0, joinTime)],
+      },
+    ],
+    audioMix: { ducking: [ducking('speech', 'room')], sidechain: [sidechain('speech', 'bgm')] },
+    audioMastering: second ? master : { integratedLoudnessLUFS: -18 },
+  });
+  const first = section('red', 'first-speech', false);
+  const second = section('blue', 'second-speech', true);
+  const exportSection = (timeline, name) => {
+    writeFileSync(join(source, 'timeline.json'), JSON.stringify(timeline));
+    exportProjectTemplate(source, join(root, name));
+  };
+  exportSection(first, 'first-template');
+  exportSection(second, 'second-template');
+  const manifest = {
+    schemaVersion: 1,
+    sections: [
+      { id: 'first', template: 'first-template' },
+      { id: 'second', template: 'second-template' },
+    ],
+    sharedTracks: [{ sectionId: 'first', trackId: 'bgm', durationFrames: 2 * sectionFrames }],
+  };
+  const manifestPath = join(root, 'mix-composition.json');
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+
+  const reference = {
+    ...timeline,
+    project: { ...timeline.project, durationSeconds },
+    tracks: [
+      { id: 'video', kind: 'video', order: 0, clips: [picture('red', 0), picture('blue', joinTime)] },
+      { id: 'music', kind: 'audio', order: 1, volumeKeyframes: bedKeys, clips: [clip('music', 0, durationSeconds)] },
+      { id: 'voice-a', kind: 'audio', order: 2, clips: [speech('first-speech', atFrame(30))] },
+      { id: 'room-a', kind: 'audio', order: 3, volume: 0.5, clips: [clip('room-tone', 0, joinTime)] },
+      { id: 'voice-b', kind: 'audio', order: 4, clips: [speech('second-speech', atFrame(150))] },
+      {
+        id: 'room-b',
+        kind: 'audio',
+        order: 5,
+        volumeKeyframes: [
+          { time: 0, volume: 0.5 },
+          { time: joinTime, volume: 0.5 },
+          { time: joinTime + 2, volume: 1 },
+        ],
+        clips: [clip('room-tone', joinTime, joinTime)],
+      },
+    ],
+    audioMix: {
+      ducking: [ducking('voice-a', 'room-a'), ducking('voice-b', 'room-b')],
+      sidechain: [sidechain('voice-a', 'music'), sidechain('voice-b', 'music')],
+    },
+    audioMastering: master,
+  };
+  writeFileSync(join(source, 'timeline.json'), JSON.stringify(reference));
+  return { manifestPath, manifest, source, first, second, exportSection, atFrame, joinTime, durationSeconds };
+}
+
 function generate(args) {
   execFileSync('ffmpeg', ['-nostdin', '-hide_banner', '-v', 'error', '-y', ...args], { windowsHide: true });
 }

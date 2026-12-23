@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { hashFileSync as hashFile } from '../files.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { validateAudioMastering } from '../timeline/audio-mastering.mjs';
+import { resolveAudioSidechainSettings } from '../timeline/audio-mix.mjs';
+import { sliceAudioVolumeKeyframes } from '../timeline/audio-volume.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { listProjectAssets } from './assets.mjs';
 import { instantiateTemplate, listPortableProjectFiles, validateProjectTemplate } from './templates.mjs';
@@ -69,9 +73,10 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         { projectsDirectory: work },
       );
       const timeline = readJson(join(project, 'timeline.json'));
-      return { ...section, project, timeline, templateManifest };
+      return { ...section, project, timeline, templateManifest, trackMap: new Map() };
     });
     const first = loaded[0].timeline;
+    const audioMastering = composeAudioMastering(loaded);
     for (const section of loaded) {
       if (
         section.timeline.project.width !== first.project.width ||
@@ -104,6 +109,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       const sourceDurationFrames = Math.round(section.timeline.project.durationSeconds * fps);
       cursor = startFrame + sourceDurationFrames;
       durationFrames = Math.max(durationFrames, cursor);
+      const startSeconds = startFrame / fps;
       const prefix = `s${sectionIndex + 1}-${section.id}`;
       const sectionPath = (path) => `sections/${section.id}/${path}`;
       const assetMap = new Map();
@@ -183,7 +189,14 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         });
         const id = `${prefix}-track-${track.id}`;
         const merged = { ...track, id: sharedSource ? `shared-${id}` : id, order: 0, clips };
+        if (!sharedSource && startSeconds > 0 && track.volumeKeyframes) {
+          merged.volumeKeyframes = [
+            { ...track.volumeKeyframes[0] },
+            ...track.volumeKeyframes.map((key) => ({ ...key, time: startSeconds + key.time })),
+          ];
+        }
         tracksByKind[track.kind].push(merged);
+        section.trackMap.set(track.id, merged);
         if (sharedSource) composedSharedTracks.set(track.id, merged);
       }
       for (const marker of section.timeline.markers ?? []) {
@@ -233,16 +246,25 @@ export function composeProjectTemplates(manifestPath, outputPath) {
         'Only one duration slot can be composed because duration slots control the whole project timeline.',
       );
     if (durationSlots.length === 1) durationSlots[0].default = durationFrames / fps;
+    const durationSeconds = durationFrames / fps;
+    for (const track of tracksByKind.audio) {
+      const keys = track.volumeKeyframes;
+      if (keys?.at(-1).time > durationSeconds)
+        track.volumeKeyframes = sliceAudioVolumeKeyframes(keys, 0, durationSeconds);
+    }
+    const audioMix = composeAudioMix(loaded, composedSharedTracks);
     const tracks = [...tracksByKind.video, ...tracksByKind.audio, ...tracksByKind.overlay];
     tracks.forEach((track, order) => {
       track.order = order;
     });
     const timeline = {
       schemaVersion: 1,
-      project: { ...first.project, id: 'composed-project', durationSeconds: durationFrames / fps },
+      project: { ...first.project, id: 'composed-project', durationSeconds },
       assets,
       markers,
       tracks,
+      ...(audioMix === undefined ? {} : { audioMix }),
+      ...(audioMastering === undefined ? {} : { audioMastering }),
     };
     validateTimeline(timeline);
     writeFileSync(join(projectRoot, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -304,6 +326,114 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     rmSync(staging, { recursive: true, force: true });
     throw error;
   }
+}
+
+function composeAudioMastering(sections) {
+  const normalized = ({ timeline }) => {
+    const settings = validateAudioMastering(timeline);
+    if (!settings) return undefined;
+    const { equalizer, ...master } = settings;
+    if (equalizer?.length) master.equalizer = equalizer.map((band) => ({ q: 1, ...band }));
+    return master;
+  };
+  const [first, ...rest] = sections;
+  const master = normalized(first);
+  for (const section of rest) {
+    const settings = normalized(section);
+    if (Boolean(master) !== Boolean(settings)) {
+      const [configured, unset] = master ? [first, section] : [section, first];
+      throw new Error(`Section ${configured.id} sets audioMastering but section ${unset.id} leaves it unset.`);
+    }
+    if (!isDeepStrictEqual(master, settings)) {
+      throw new Error(`Sections ${first.id} and ${section.id} have incompatible audioMastering policies.`);
+    }
+  }
+  return master;
+}
+
+function composeAudioMix(sections, sharedTracks) {
+  const mix = { ducking: [], sidechain: [] };
+  const sharedEdges = { ducking: new Map(), sidechain: new Map() };
+  const sharedTargets = new Map();
+  for (const section of sections) {
+    for (const kind of ['ducking', 'sidechain']) {
+      for (const rule of section.timeline.audioMix?.[kind] ?? []) {
+        const sharedSource = sharedTracks.get(rule.sourceTrackId);
+        const sharedTarget = sharedTracks.get(rule.targetTrackId);
+        const source = sharedSource ?? section.trackMap.get(rule.sourceTrackId);
+        const target = sharedTarget ?? section.trackMap.get(rule.targetTrackId);
+        const edge = `${rule.sourceTrackId} -> ${rule.targetTrackId}`;
+        if (
+          source?.kind !== 'audio' ||
+          target?.kind !== 'audio' ||
+          (kind === 'sidechain' && (!source.clips.length || !target.clips.length))
+        ) {
+          throw new Error(`Section ${section.id} has ambiguous ${kind} routing after shared-track mapping: ${edge}.`);
+        }
+        const rebound = { ...rule, sourceTrackId: source.id, targetTrackId: target.id };
+        if (sharedSource && sharedTarget) {
+          const ownsEndpoint = section.trackMap.has(rule.sourceTrackId) || section.trackMap.has(rule.targetTrackId);
+          const settings =
+            kind === 'sidechain'
+              ? resolveAudioSidechainSettings(rule)
+              : {
+                  ...rebound,
+                  attackSeconds: rule.attackSeconds ?? 0,
+                  releaseSeconds: rule.releaseSeconds ?? 0,
+                };
+          const previous = sharedEdges[kind].get(edge);
+          if (previous) {
+            if (!isDeepStrictEqual(previous.settings, settings)) {
+              throw new Error(
+                `Sections ${previous.sectionId} and ${section.id} have conflicting shared ${kind} rules: ${edge}.`,
+              );
+            }
+            previous.ownsEndpoint ||= ownsEndpoint;
+            continue;
+          }
+          sharedEdges[kind].set(edge, { sectionId: section.id, settings, ownsEndpoint });
+        } else if (sharedTarget) {
+          const routes = sharedTargets.get(target.id) ?? new Map();
+          if (!routes.has(source.id)) {
+            for (const { sectionId, track } of routes.values()) {
+              if (sectionId !== section.id && clipsOverlap(source, track)) {
+                throw new Error(
+                  `Sections ${sectionId} and ${section.id} have overlapping audio sources routed to shared track ${rule.targetTrackId}.`,
+                );
+              }
+            }
+            routes.set(source.id, { sectionId: section.id, track: source });
+            sharedTargets.set(target.id, routes);
+          }
+        }
+        mix[kind].push(rebound);
+      }
+    }
+  }
+  for (const [kind, rules] of Object.entries(sharedEdges)) {
+    for (const [edge, { sectionId, ownsEndpoint }] of rules) {
+      if (!ownsEndpoint) {
+        throw new Error(
+          `Section ${sectionId} has ambiguous shared ${kind} routing without a rule from a track's section: ${edge}.`,
+        );
+      }
+    }
+  }
+  return mix.ducking.length || mix.sidechain.length ? mix : undefined;
+}
+
+function clipsOverlap(first, second) {
+  return first.clips.some(
+    (a) =>
+      a.enabled !== false &&
+      second.clips.some(
+        (b) =>
+          b.enabled !== false &&
+          Math.min(a.timelineStart + a.durationSeconds, b.timelineStart + b.durationSeconds) -
+            Math.max(a.timelineStart, b.timelineStart) >
+            1e-6,
+      ),
+  );
 }
 
 function readJson(path) {

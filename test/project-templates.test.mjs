@@ -25,15 +25,18 @@ import {
   inspectProjectTemplate,
   instantiateProjectTemplate,
   listProjectAssets,
+  openProjectPackage,
   redoTimelineFile,
   resolveAssetProxies,
+  saveProjectPackage,
   undoTimelineFile,
   validateProjectTemplate,
   verifyProjectAssets,
 } from '../src/index.mjs';
 import { registerMediaAsset } from '../src/project/assets.mjs';
 import { createVideoProject } from '../src/project/create.mjs';
-import { makeCompositionFixture, readTimeline } from './fixtures/composed-template.mjs';
+import { sampleAudioVolumeKeyframes } from '../src/timeline/audio-volume.mjs';
+import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from './fixtures/composed-template.mjs';
 
 const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.mjs');
 
@@ -545,6 +548,198 @@ test('composition namespaces repeated template instances and preserves parent-cl
     const cliResult = JSON.parse(execFileSync(process.execPath, [cliPath, 'template', 'compose', manifest, cliOutput]));
     assert.equal(cliResult.durationFrames, 360);
     assert.equal(validateProjectTemplate(cliOutput).valid, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('composition retains shared music, section mix rules and gain through CLI and project round trips', {
+  timeout: 30_000,
+}, async (t) => {
+  if (spawnSync('ffmpeg', ['-version']).error?.code === 'ENOENT') return t.skip('FFmpeg is not installed.');
+  const root = mkdtempSync(join(tmpdir(), 'aivee-composed-mix-'));
+  try {
+    const { manifestPath, source, joinTime, atFrame, durationSeconds } = makeComposedMixFixture(root);
+    const sourceHashes = hashTree(source);
+    const output = join(root, 'composed');
+    const cliOutput = join(root, 'cli-composed');
+    assert.equal(composeProjectTemplates(manifestPath, output).durationFrames, 240);
+    execFileSync(process.execPath, [cliPath, 'template', 'compose', manifestPath, cliOutput]);
+    assert.deepEqual(hashTree(output), hashTree(cliOutput));
+    const outputHashes = hashTree(output);
+    const timeline = readTimeline(join(output, 'project'));
+    const bgmId = 'shared-s1-first-track-bgm';
+    const firstSpeechId = 's1-first-track-speech';
+    const secondSpeechId = 's2-second-track-speech';
+    const secondRoomId = 's2-second-track-room';
+    const tracks = new Map(timeline.tracks.map((track) => [track.id, track]));
+    assert.equal(timeline.project.fps, '30000/1001');
+    assert.equal(timeline.project.durationSeconds, durationSeconds);
+    assert.equal(tracks.get(bgmId).clips[0].durationSeconds, durationSeconds);
+    assert.deepEqual(tracks.get(bgmId).volumeKeyframes, [
+      { time: 0, volume: 0.8 },
+      { time: 2, volume: 1 },
+    ]);
+    assert.equal(tracks.has('s2-second-track-bgm'), false);
+    assert.equal(tracks.get(firstSpeechId).clips[0].timelineStart, atFrame(30));
+    assert.equal(tracks.get(secondSpeechId).clips[0].timelineStart, atFrame(150));
+    assert.deepEqual(tracks.get(secondSpeechId).clips[0].volumeKeyframes, [
+      { time: 0, volume: 0.8 },
+      { time: 0.2, volume: 1 },
+    ]);
+    const keys = tracks.get(secondRoomId).volumeKeyframes;
+    assert.deepEqual(
+      keys.map(({ time }) => time),
+      [0, joinTime, joinTime + 2],
+    );
+    assert.deepEqual(
+      [joinTime, joinTime + 1, joinTime + 2].map((time) => sampleAudioVolumeKeyframes(keys, time)),
+      [0.5, 0.75, 1],
+    );
+    const edges = (rules) => rules.map(({ sourceTrackId, targetTrackId }) => [sourceTrackId, targetTrackId]);
+    assert.deepEqual(edges(timeline.audioMix.ducking), [
+      [firstSpeechId, 's1-first-track-room'],
+      [secondSpeechId, secondRoomId],
+    ]);
+    assert.deepEqual(edges(timeline.audioMix.sidechain), [
+      [firstSpeechId, bgmId],
+      [secondSpeechId, bgmId],
+    ]);
+    assert.deepEqual(timeline.audioMastering, { integratedLoudnessLUFS: -18, truePeakDBTP: -1.5, loudnessRangeLU: 11 });
+
+    const projectsDirectory = join(root, 'instances');
+    const instance = instantiateProjectTemplate(output, 'mixed', {}, { projectsDirectory });
+    const archive = join(root, 'mixed.aivee');
+    await saveProjectPackage(instance, archive);
+    const { projectPath: reopened } = await openProjectPackage(archive, 'reopened', { projectsDirectory });
+    const reexport = join(root, 'reexport');
+    exportProjectTemplate(reopened, reexport);
+    const finalInstance = instantiateProjectTemplate(reexport, 'mixed-again', {}, { projectsDirectory });
+    for (const [project, id] of [
+      [instance, 'mixed'],
+      [reopened, 'mixed'],
+      [finalInstance, 'mixed-again'],
+    ]) {
+      assert.deepEqual(readTimeline(project), { ...timeline, project: { ...timeline.project, id } });
+    }
+    assert.deepEqual(hashTree(output), outputHashes);
+    assert.deepEqual(hashTree(source), sourceHashes);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('composition validates shared mix routing and mastering before publishing', {
+  timeout: 30_000,
+}, (t) => {
+  if (spawnSync('ffmpeg', ['-version']).error?.code === 'ENOENT') return t.skip('FFmpeg is not installed.');
+  const root = mkdtempSync(join(tmpdir(), 'aivee-compose-mix-conflicts-'));
+  try {
+    const { manifestPath, manifest, first, second, exportSection } = makeComposedMixFixture(root);
+    const writeManifest = (value) => writeFileSync(manifestPath, JSON.stringify(value));
+    const rejected = join(root, 'rejected');
+    const single = (section, template) => ({ ...section, template });
+    const useSections = (firstTemplate, secondTemplate, extra = {}) => ({
+      ...manifest,
+      sections: [single(manifest.sections[0], firstTemplate), single(manifest.sections[1], secondTemplate)],
+      ...extra,
+    });
+    const reject = (value, message) => {
+      writeManifest(value);
+      assert.throws(() => composeProjectTemplates(manifestPath, rejected), message);
+      assert.ok(!readdirSync(root).some((path) => path.startsWith('rejected')));
+    };
+    exportSection({ ...second, audioMastering: { integratedLoudnessLUFS: -16 } }, 'different');
+    exportSection({ ...second, audioMastering: undefined }, 'unset');
+    exportSection({ ...first, audioMastering: undefined }, 'first-unset');
+    reject(useSections('first-template', 'different'), /Sections first and second have incompatible audioMastering/);
+    reject(
+      useSections('first-template', 'unset'),
+      /Section first sets audioMastering but section second leaves it unset/,
+    );
+    writeManifest(useSections('first-unset', 'unset'));
+    const unmastered = join(root, 'unmastered');
+    composeProjectTemplates(manifestPath, unmastered);
+    assert.equal(readTimeline(join(unmastered, 'project')).audioMastering, undefined);
+
+    reject(
+      {
+        ...manifest,
+        sections: [manifest.sections[0], { ...manifest.sections[1], startFrame: 0 }],
+      },
+      /Sections first and second have overlapping audio sources routed to shared track bgm/,
+    );
+    const invalidCli = spawnSync(process.execPath, [cliPath, 'template', 'compose', manifestPath, rejected], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(invalidCli.status, 0);
+    assert.match(invalidCli.stderr, /overlapping audio sources/);
+    assert.ok(!readdirSync(root).some((path) => path.startsWith('rejected')));
+
+    const sharedTracks = [
+      { ...manifest.sharedTracks[0], sectionId: 'second' },
+      { sectionId: 'second', trackId: 'speech' },
+    ];
+    const sharedRule = (timeline) => ({
+      ...timeline,
+      audioMix: {
+        ducking: [{ sourceTrackId: 'speech', targetTrackId: 'bgm', attenuation: 0.5 }],
+        sidechain: timeline.audioMix.sidechain,
+      },
+    });
+    const firstShared = sharedRule(first);
+    const secondShared = sharedRule(second);
+    firstShared.audioMastering = {
+      ...first.audioMastering,
+      equalizer: [{ frequencyHz: 120, gainDB: 2 }],
+    };
+    secondShared.audioMastering = {
+      ...second.audioMastering,
+      equalizer: [{ gainDB: 2, q: 1, frequencyHz: 120 }],
+    };
+    secondShared.audioMix.ducking[0].releaseSeconds = 0;
+    secondShared.audioMix.sidechain = [{ ...secondShared.audioMix.sidechain[0], attackSeconds: 0.01 }];
+    exportSection(firstShared, 'first-shared');
+    exportSection(secondShared, 'second-shared');
+    writeManifest(useSections('first-shared', 'second-shared', { sharedTracks }));
+    const sharedOutput = join(root, 'shared-rules');
+    composeProjectTemplates(manifestPath, sharedOutput);
+    const shared = readTimeline(join(sharedOutput, 'project'));
+    const mix = shared.audioMix;
+    assert.equal(mix.ducking.length, 1);
+    assert.equal(mix.sidechain.length, 1);
+    for (const rule of [...mix.ducking, ...mix.sidechain]) {
+      assert.equal(rule.sourceTrackId, 'shared-s2-second-track-speech');
+      assert.equal(rule.targetTrackId, 'shared-s2-second-track-bgm');
+    }
+    const bed = shared.tracks.find(({ id }) => id === 'shared-s2-second-track-bgm');
+    assert.deepEqual(bed.volumeKeyframes, second.tracks[1].volumeKeyframes);
+    assert.equal(bed.clips[0].timelineStart, 0);
+    assert.deepEqual(shared.audioMastering, secondShared.audioMastering);
+    exportSection({ ...firstShared, audioMix: undefined }, 'no-owner-rule');
+    reject(
+      useSections('no-owner-rule', 'second-shared', {
+        sharedTracks: [manifest.sharedTracks[0], { sectionId: 'first', trackId: 'speech' }],
+      }),
+      /Section second has ambiguous shared ducking routing.*speech -> bgm/,
+    );
+    secondShared.audioMix.sidechain[0].ratio = 2;
+    exportSection(secondShared, 'conflicting-rule');
+    reject(
+      useSections('first-shared', 'conflicting-rule', { sharedTracks }),
+      /first and second.*conflicting shared sidechain.*speech -> bgm/,
+    );
+
+    const incompatible = structuredClone(first);
+    incompatible.audioMix = undefined;
+    incompatible.tracks[1] = { id: 'bgm', kind: 'overlay', order: 1, clips: [] };
+    exportSection(incompatible, 'incompatible-track');
+    reject(
+      useSections('incompatible-track', 'second-template', {
+        sharedTracks: [{ sectionId: 'first', trackId: 'bgm' }],
+      }),
+      /Section second has ambiguous sidechain routing.*speech -> bgm/,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
