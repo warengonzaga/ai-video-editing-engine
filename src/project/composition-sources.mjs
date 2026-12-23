@@ -16,12 +16,11 @@ export function validateCompositionSources(projectRoot, timeline, includedPaths)
       if (clip.composition === undefined) continue;
       const path = clip.composition;
       const detail = { path, trackId: track.id, clipId: clip.id };
+      const fullPath = typeof path === 'string' ? resolve(root, ...path.split('/')) : undefined;
+      if (fullPath && !fullPath.startsWith(`${root}${sep}`))
+        throw compositionError('COMPOSITION_SOURCE_ESCAPE', 'escapes the project directory', detail);
       if (!isProjectRelativePath(path))
         throw compositionError('COMPOSITION_SOURCE_INVALID_PATH', 'must be a valid project-relative path', detail);
-
-      const fullPath = resolve(root, ...path.split('/'));
-      if (!fullPath.startsWith(`${root}${sep}`))
-        throw compositionError('COMPOSITION_SOURCE_ESCAPE', 'escapes the project directory', detail);
 
       let current = root;
       for (const part of path.split('/')) {

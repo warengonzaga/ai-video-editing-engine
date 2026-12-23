@@ -384,7 +384,7 @@ test('composition rejects missing and traversing source components clearly', () 
     });
     writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
     assert.throws(() => exportProjectTemplate(source, join(root, 'unsafe-template')), {
-      code: 'COMPOSITION_SOURCE_INVALID_PATH',
+      code: 'COMPOSITION_SOURCE_ESCAPE',
     });
   } finally {
     rmSync(root, { recursive: true, force: true });

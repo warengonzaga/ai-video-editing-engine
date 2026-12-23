@@ -278,7 +278,8 @@ test('validates native composition sources before save and staged open without e
     ['missing', 'compositions/absent.html', 'COMPOSITION_SOURCE_MISSING'],
     ['excluded', 'renders/excluded.html', 'COMPOSITION_SOURCE_NOT_INCLUDED'],
     ['directory', 'compositions/source-directory', 'COMPOSITION_SOURCE_INVALID_ENTRY'],
-    ['invalid', '../outside.html', 'COMPOSITION_SOURCE_INVALID_PATH'],
+    ['escape', '../outside.html', 'COMPOSITION_SOURCE_ESCAPE'],
+    ['invalid', 'compositions//invalid.html', 'COMPOSITION_SOURCE_INVALID_PATH'],
   ];
   mkdirSync(join(rejectedProject, 'compositions', 'source-directory'), { recursive: true });
   mkdirSync(join(rejectedProject, 'renders'), { recursive: true });
