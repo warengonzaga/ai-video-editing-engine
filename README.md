@@ -15,6 +15,12 @@ editable timeline and render previews. People direct the creative intent, review
 the result, and decide what to render. Agents can work with structured edits
 instead of operating a human timeline GUI.
 
+## See the work
+
+Inspect code-readable timeline edits to see what the agent changed, then review
+rendered previews to see the result. AIVEE makes agent work visible without
+needing animated cursors or an elaborate GUI.
+
 ## ✨ Features
 
 - **Generic timeline:** editable video, audio, and overlay tracks with validated clips, transitions, keyframes, masks, region-scoped blur and pixelation, speech-bubble captions, keyword emphasis, and other overlays.
