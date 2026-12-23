@@ -115,8 +115,9 @@ directory projects remain supported.
 An AIVEE template is a directory containing a versioned `template.json` and a
 checksummed copy of project source under `project/`. Export includes the
 timeline, project metadata, HTML/composition code, and assets, while omitting
-render outputs. It refuses symbolic links and credential-like files. AIVEE
-copies source code as data; it does not execute template code during export,
+render outputs and generated `.hyperframes/` state. It refuses symbolic links
+and credential-like files. AIVEE copies source code as data; it does not execute
+template code during export,
 validation, inspection, or instantiation. The current engine major version and
 template schema version must match when a template is opened. Native composition
 clips must reference regular files included in the template manifest.

@@ -336,7 +336,8 @@ function collectFiles(root, current = root) {
     const path = relative(root, fullPath).split(sep).join('/');
     if (entry.isSymbolicLink()) throw new Error(`Project contains a symbolic link and cannot be exported: ${path}`);
     if (entry.isDirectory()) {
-      if (['renders', 'node_modules', '.git', '.codex', '.aws', '.agents'].includes(entry.name)) continue;
+      if (['renders', 'node_modules', '.git', '.codex', '.aws', '.agents', '.hyperframes'].includes(entry.name))
+        continue;
       files.push(...collectFiles(root, fullPath));
     } else if (entry.isFile()) {
       if (entry.name.startsWith('.') && /\.tmp(?:-|$)/.test(entry.name)) continue;

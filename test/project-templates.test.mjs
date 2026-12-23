@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -140,6 +140,8 @@ test('template validation rejects unlisted native composition sources', () => {
   const root = mkdtempSync(join(tmpdir(), 'aivee-template-composition-'));
   try {
     const source = makeProject(root);
+    mkdirSync(join(source, '.hyperframes'), { recursive: true });
+    writeFileSync(join(source, '.hyperframes', 'video-state.json'), '{"project":"/home/runner/work/project"}\n');
     const timelinePath = join(source, 'timeline.json');
     const timeline = JSON.parse(readFileSync(timelinePath, 'utf8'));
     timeline.tracks[2].allowOverlap = true;
@@ -153,6 +155,8 @@ test('template validation rejects unlisted native composition sources', () => {
     writeFileSync(join(source, 'compositions', 'lower-third.html'), '<div>title</div>\n');
     const template = join(root, 'template');
     exportProjectTemplate(source, template);
+    assert.equal(existsSync(join(template, 'project', '.hyperframes')), false);
+    assert.equal(existsSync(join(source, '.hyperframes', 'video-state.json')), true);
     const manifestPath = join(template, 'template.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     manifest.files = manifest.files.filter(({ path }) => path !== 'compositions/lower-third.html');
