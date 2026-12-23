@@ -1658,7 +1658,33 @@ tied to a frame size, platform, brand, or language.
 ```sh
 bun src/cli.mjs qa flicker render.mp4 flicker-options.json
 bun src/cli.mjs qa safe-zone timeline.json safe-zone-options.json
+bun src/cli.mjs qa layout timeline.json layout-options.json
 ```
+
+`qa layout` checks only the objects and constraints named in its options file.
+It is read-only and prints a JSON report with clip ids, constraint indexes, and
+pixel deltas. No layout metadata is saved to projects or templates, and no
+grid is added to production renders. The JavaScript API exports
+`createCanvasLayout`, `snapCanvasBounds`, `alignCanvasBounds`,
+`distributeCanvasBounds`, and `inspectCanvasLayout`.
+
+```json
+{
+  "layout": { "columns": 4, "rows": 2, "margin": 48, "gutter": 24 },
+  "constraints": [
+    { "type": "grid", "clipIds": ["title", "chart"], "exceptions": ["chart"] },
+    { "type": "align", "axis": "horizontal", "edge": "center", "clipIds": ["title", "subtitle"] },
+    { "type": "distribution", "axis": "vertical", "clipIds": ["row-a", "row-b", "row-c"] }
+  ]
+}
+```
+
+Grid constraints snap-check the left/top edges by default; use `horizontal`
+(`left`, `center`, `right`) and `vertical` (`top`, `center`, `bottom`) to
+choose anchors. Constraints can include `sampleTimes` in clip-local seconds to
+check animated bounds explicitly. Without sample times, QA checks the clip's
+base bounds and leaves keyframed movement alone. `tolerancePixels` defaults to
+one pixel. Exceptions are excluded only from the constraint where they are listed.
 
 Flicker options:
 

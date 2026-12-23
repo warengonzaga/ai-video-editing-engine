@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  alignCanvasBounds,
+  createCanvasLayout,
+  distributeCanvasBounds,
+  inspectCanvasLayout,
+  snapCanvasBounds,
+} from '../src/index.mjs';
+
+const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.mjs');
+
+function object(id, x, y, width = 0.1, height = 0.1, fields = {}) {
+  return { id, text: id, x, y, width, height, timelineStart: 0, durationSeconds: 2, ...fields };
+}
+
+function timeline({ width = 1000, height = 500, clips = [object('a', 0, 0)] } = {}) {
+  return {
+    schemaVersion: 1,
+    project: { id: 'layout-fixture', width, height, fps: 30, durationSeconds: 2 },
+    assets: [],
+    tracks: [{ id: 'visuals', kind: 'overlay', order: 0, allowOverlap: true, clips }],
+  };
+}
+
+test('creates deterministic row, column, spacing, margin and gutter guides across canvas sizes', () => {
+  const wide = createCanvasLayout({ width: 1200, height: 800, columns: 3, rows: 2, margin: 40, gutter: 20 });
+  assert.deepEqual(wide.guides.x, [40, 420, 800, 1160]);
+  assert.deepEqual(wide.guides.y, [40, 410, 760]);
+  const compact = createCanvasLayout({ width: 600, height: 400, columns: 3, rows: 2, margin: 20, gutter: 10 });
+  assert.deepEqual(
+    compact.guides.x.map((value) => value / 600),
+    wide.guides.x.map((value) => value / 1200),
+  );
+  const portrait = createCanvasLayout({
+    width: 800,
+    height: 1200,
+    spacingX: 160,
+    spacingY: 300,
+    margin: { left: 20, right: 20, top: 40, bottom: 40 },
+    gutter: { x: 20, y: 30 },
+  });
+  assert.equal(portrait.columns, 4);
+  assert.equal(portrait.rows, 3);
+  assert.throws(
+    () => createCanvasLayout({ width: 100, height: 100, columns: 2, spacingX: 10 }),
+    /Specify columns or spacingX/,
+  );
+  assert.throws(
+    () => createCanvasLayout({ width: 100, height: 100, rows: 4, gutter: { x: 0, y: 40 } }),
+    /leave no usable cell/,
+  );
+});
+
+test('aligns, distributes and snaps bounds without mutating inputs', () => {
+  const source = [object('left', 0.1, 0.2, 0.1), object('right', 0.6, 0.4, 0.2)];
+  const snapshot = structuredClone(source);
+  assert.deepEqual(
+    alignCanvasBounds(source, { horizontal: 'center' }).map((item) => item.x),
+    [0.4, 0.35],
+  );
+  const distributed = distributeCanvasBounds(
+    [object('a', 0.1, 0.2), object('b', 0.4, 0.2), object('c', 0.8, 0.2)],
+    'horizontal',
+  );
+  assert.deepEqual(
+    distributed.map((item) => Number(item.x.toFixed(6))),
+    [0.1, 0.45, 0.8],
+  );
+  const layout = createCanvasLayout({ width: 1000, height: 500, columns: 4, rows: 2 });
+  assert.equal(snapCanvasBounds(object('snap', 0.24, 0.26), layout).x, 0.25);
+  assert.deepEqual(source, snapshot);
+});
+
+test('reports explicitly constrained grid and equal-spacing violations while preserving exceptions', () => {
+  const input = timeline({
+    clips: [object('on-grid', 0, 0), object('off-grid', 0.23, 0), object('exception', 0.17, 0)],
+  });
+  const report = inspectCanvasLayout(input, {
+    layout: { columns: 4, rows: 2 },
+    constraints: [
+      { type: 'grid', clipIds: ['on-grid', 'off-grid', 'exception'], exceptions: ['exception'], tolerancePixels: 0 },
+    ],
+  });
+  assert.equal(report.passed, false);
+  assert.deepEqual(
+    report.diagnostics.map(({ code, clipId }) => [code, clipId]),
+    [['off-grid-x', 'off-grid']],
+  );
+  const distribution = inspectCanvasLayout(
+    timeline({ clips: [object('a', 0.1, 0), object('b', 0.4, 0), object('c', 0.8, 0)] }),
+    {
+      constraints: [{ type: 'distribution', axis: 'horizontal', clipIds: ['a', 'b', 'c'], tolerancePixels: 0 }],
+    },
+  );
+  assert.deepEqual(
+    distribution.diagnostics.map(({ code, clipId }) => [code, clipId]),
+    [['unequal-spacing', 'c']],
+  );
+  assert.throws(
+    () =>
+      inspectCanvasLayout(timeline({ clips: [object('a', 0, 0), object('b', 0.2, 0)] }), {
+        constraints: [{ type: 'align', axis: 'horizontal', edge: 'left', clipIds: ['a', 'b'], exceptions: ['b'] }],
+      }),
+    /too few non-exempt clip ids/,
+  );
+});
+
+test('checks animation only at explicitly requested local times', () => {
+  const moving = object('moving', 0, 0, 0.2, 0.2, {
+    keyframes: [
+      { time: 0, properties: { x: 0 } },
+      { time: 1, properties: { x: 0.5 } },
+    ],
+  });
+  const input = timeline({ clips: [moving] });
+  const report = inspectCanvasLayout(input, {
+    layout: { columns: 2, rows: 2 },
+    constraints: [{ type: 'grid', clipIds: ['moving'], sampleTimes: [0, 0.5, 1], tolerancePixels: 0 }],
+  });
+  assert.deepEqual(
+    report.diagnostics.map(({ sampleTime }) => sampleTime),
+    [0.5],
+  );
+  assert.equal(input.tracks[0].clips[0].keyframes[1].properties.x, 0.5);
+});
+
+test('reports bounds that cannot fit any interior guide instead of failing QA', () => {
+  const report = inspectCanvasLayout(timeline({ clips: [object('full-frame', 0, 0, 1, 1)] }), {
+    layout: { columns: 2, rows: 2, margin: 40 },
+    constraints: [{ type: 'grid', clipIds: ['full-frame'], tolerancePixels: 0 }],
+  });
+  assert.equal(report.passed, false);
+  assert.equal(report.diagnostics[0].code, 'no-grid-guide');
+});
+
+test('CLI emits machine-readable QA and never edits the timeline', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-canvas-layout-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const input = timeline({ clips: [object('off-grid', 0.23, 0)] });
+  const timelinePath = join(root, 'timeline.json');
+  const optionsPath = join(root, 'layout.json');
+  writeFileSync(timelinePath, `${JSON.stringify(input, null, 2)}\n`);
+  writeFileSync(
+    optionsPath,
+    JSON.stringify({
+      layout: { columns: 4, rows: 2 },
+      constraints: [{ type: 'grid', clipIds: ['off-grid'], tolerancePixels: 0 }],
+    }),
+  );
+  const before = readFileSync(timelinePath, 'utf8');
+  const result = spawnSync(process.execPath, [cliPath, 'qa', 'layout', timelinePath, optionsPath], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 1);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.kind, 'canvas-layout');
+  assert.equal(report.passed, false);
+  assert.equal(report.diagnostics[0].clipId, 'off-grid');
+  assert.equal(readFileSync(timelinePath, 'utf8'), before);
+});

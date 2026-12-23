@@ -40,6 +40,7 @@ import {
   validateProjectTemplate,
 } from './project/templates.mjs';
 import { inspectAudioQuality } from './qa/audio-quality.mjs';
+import { inspectCanvasLayout } from './qa/canvas-layout.mjs';
 import { inspectRegionFlicker } from './qa/region-flicker.mjs';
 import { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
 import {
@@ -917,6 +918,13 @@ async function main(args) {
     if (!report.passed) process.exitCode = 1;
     return;
   }
+  if (command === 'qa' && commandArgs[0] === 'layout' && commandArgs.length === 3) {
+    const [, timelinePath, optionsPath] = commandArgs;
+    const report = inspectCanvasLayout(readJson(resolve(timelinePath)), readJson(resolve(optionsPath)));
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.passed) process.exitCode = 1;
+    return;
+  }
   if (command === 'qa' && commandArgs[0] === 'audio' && commandArgs.length >= 2 && commandArgs.length <= 3) {
     const [, mediaPath, targetsPath] = commandArgs;
     const report = await runWithInterrupt(
@@ -963,7 +971,7 @@ async function main(args) {
   analyze <media> <provider-module.mjs> <new-analysis.json> [provider-options.json]
   detect-scenes <media> <new-analysis.json> [options.json]
   scene-review <media> <new-output-directory> [options.json]
-  qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa audio <media> [targets.json]
+  qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa layout <timeline.json> <options.json> | qa audio <media> [targets.json]
   analysis-to-edl <analysis.json> <review-required-edl.json> [options.json]
   approve-edl <reviewed-edl.json> <new-approved-edl.json>
   mistake-candidates <transcript.json> | transcript correct <transcript.json> <corrections.json> <new-transcript.json>
