@@ -30,8 +30,9 @@ const MAX_TOTAL_BYTES = 8 * 1024 ** 3;
 const MAX_MANIFEST_BYTES = 16 * 1024 ** 2;
 const MAX_PROJECT_JSON_BYTES = 16 * 1024 ** 2;
 const SECRET_NAME = /^(?:\.env(?:\..*)?|.*(?:credentials?|secrets?|private[-_.]?key|id_rsa|id_ed25519|token).*)$/i;
+const SECRET_CONFIG_NAME = /^(?:\.npmrc|\.pypirc|\.netrc|\.dockerconfigjson)$/i;
 const SECRET_CONTENT =
-  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9_]{30,}\b|(?:api[_-]?key|access[_-]?token|client[_-]?secret)\s*[=:]\s*["']?[^\s"']{12,}/i;
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9_]{30,}\b|(?:api[_-]?key|access[_-]?token|client[_-]?secret|_authToken)\s*[=:]\s*["']?[^\s"']{12,}/i;
 
 function safeRelativePath(value) {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0')) return false;
@@ -68,7 +69,7 @@ async function projectFiles(projectPath) {
       }
       if (!info.isFile()) throw new Error(`Project contains an unsupported file type: ${path}`);
       if (isExcludedPath(path)) continue;
-      if (SECRET_NAME.test(name) || (await containsSecretContent(fullPath, name)))
+      if (SECRET_NAME.test(name) || SECRET_CONFIG_NAME.test(name) || (await containsSecretContent(fullPath, name)))
         throw new Error(`Refusing to package a file that may contain credentials: ${path}`);
       if (files.length >= MAX_ENTRIES) throw new RangeError(`Project exceeds the ${MAX_ENTRIES} file limit.`);
       if (info.size > MAX_ENTRY_BYTES) throw new RangeError(`Project file exceeds the 2 GiB file limit: ${path}`);
