@@ -1,0 +1,7 @@
+[
+  {"id":"01-move-trim","prompt":"Move the second camera clip so it starts at 4.0 seconds, and trim its source out point to 8.0 seconds. Preserve all other clips, tracks, and settings."},
+  {"id":"02-caption","prompt":"Change the existing opening caption text to ‘AIVEE Reel’. Preserve its timing, placement, style, and all other project state."},
+  {"id":"03-bgm","prompt":"Set the background music track volume to 0.65. Preserve the music timing and all other project state."},
+  {"id":"04-logo","prompt":"Change the logo overlay composition from compositions/logo-old.html to compositions/logo-new.html. Preserve the overlay timing and all other project state."},
+  {"id":"05-multitrack","prompt":"Move the first camera clip to start at 0.5 seconds, move the opening caption down to y=0.25, set background music volume to 0.70, and restore the logo overlay composition to compositions/logo-old.html. Preserve all unrelated state."}
+]

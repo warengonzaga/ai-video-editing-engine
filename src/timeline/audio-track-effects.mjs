@@ -86,7 +86,7 @@ function prepareAudioTrackEffectProxies(root, timeline, temporaryAssets) {
         `${labels.join('')}amix=inputs=${labels.length}:duration=longest:normalize=0,apad=whole_dur=${next.project.durationSeconds},atrim=duration=${next.project.durationSeconds},asetpts=PTS-STARTPTS${effectFilters.length ? `,${effectFilters.join(',')}` : ''}[${outputLabel}]`,
       );
       const id = `track-effects-${track.id}-${randomUUID().slice(0, 8)}`;
-      const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+      const relativePath = `assets/${id}-${randomUUID()}.wav`;
       const absolutePath = join(root, ...relativePath.split('/'));
       temporaryAssets.push(absolutePath);
       jobs.push({

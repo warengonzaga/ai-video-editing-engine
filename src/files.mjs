@@ -1,7 +1,24 @@
+import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, linkSync, openSync, readSync, rmSync, statSync, writeSync } from 'node:fs';
 import { link, open, rm } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+
+export function hashFileSync(path) {
+  const hash = createHash('sha256');
+  const descriptor = openSync(path, 'r');
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  try {
+    let bytes = readSync(descriptor, buffer, 0, buffer.length, null);
+    while (bytes > 0) {
+      hash.update(buffer.subarray(0, bytes));
+      bytes = readSync(descriptor, buffer, 0, buffer.length, null);
+    }
+  } finally {
+    closeSync(descriptor);
+  }
+  return hash.digest('hex');
+}
 
 /** Publish a staged file without overwriting an existing destination. */
 export function linkOrCopySync(source, destination) {

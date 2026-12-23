@@ -1,22 +1,35 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  composeProjectTemplates,
   createAssetProxy,
   createCaptionTrack,
   createVideoProject,
   editTimeline,
   exportProjectTemplate,
   instantiateProjectTemplate,
+  openProjectPackage,
   probeMedia,
   registerMediaAsset,
   renderTimelineAsync,
+  saveProjectPackage,
   speedRampDuration,
   timelineForRender,
 } from '../src/index.mjs';
+import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '../test/fixtures/composed-template.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -351,6 +364,12 @@ try {
     ],
   };
 
+  writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
+  const templatePath = join(root, 'render-roundtrip-template');
+  exportProjectTemplate(projectPath, templatePath, {
+    slots: [{ id: 'caption', type: 'text', clipId: 'smoke-caption', default: 'Engine render smoke' }],
+    renderSettings: { quality: 'draft', options: { useProxies: true } },
+  });
   const render = await renderSavedTimelineAsync(projectPath, timeline, outputPath, 'draft', {
     timeoutSeconds: 180,
     useProxies: true,
@@ -369,14 +388,10 @@ try {
   const atCue = readCenterPixel(render.output, visualCueFrame);
   assert.ok(beforeCue < 80, `Visual cue appeared before its expected start: luma ${beforeCue}`);
   assert.ok(atCue > 180, `Visual cue was missing at its expected start: luma ${atCue}`);
-  const templatePath = join(root, 'render-roundtrip-template');
-  exportProjectTemplate(projectPath, templatePath, {
-    renderSettings: { quality: 'draft', options: { useProxies: true } },
-  });
   const roundtripProjectPath = instantiateProjectTemplate(
     templatePath,
     'render-roundtrip',
-    {},
+    { caption: 'Engine render smoke' },
     {
       projectsDirectory: join(root, 'template-instances'),
     },
@@ -391,6 +406,28 @@ try {
   assert.ok(
     frameDifference.meanAbsoluteDifference <= 2,
     `Template round-trip frame differs by ${frameDifference.meanAbsoluteDifference} RGB levels on average.`,
+  );
+  const secondRoundtripProjectPath = instantiateProjectTemplate(
+    templatePath,
+    'render-roundtrip-copy',
+    { caption: 'Engine render smoke' },
+    { projectsDirectory: join(root, 'template-instances') },
+  );
+  const secondRoundtripTimeline = JSON.parse(readFileSync(join(secondRoundtripProjectPath, 'timeline.json'), 'utf8'));
+  const secondRoundtripOutputPath = join(secondRoundtripProjectPath, 'renders', 'roundtrip.mp4');
+  await renderTimelineAsync(secondRoundtripProjectPath, secondRoundtripTimeline, secondRoundtripOutputPath, 'draft', {
+    timeoutSeconds: 180,
+    useProxies: true,
+  });
+  assert.equal(
+    decodeRenderedFrames(roundtripOutputPath).equals(decodeRenderedFrames(secondRoundtripOutputPath)),
+    true,
+    'Identical template instances must render identical decoded frames.',
+  );
+  assert.equal(
+    decodeRenderedAudio(roundtripOutputPath).equals(decodeRenderedAudio(secondRoundtripOutputPath)),
+    true,
+    'Identical template instances must render identical decoded audio.',
   );
   const blendedPixel = readPixelAt(render.output, visualCueFrame, 150, 90);
   assert.ok(
@@ -998,6 +1035,8 @@ try {
   const expectedVoiceAmplitude = measureToneAmplitude(voiceSourceSamples, 1000, 0.55, 0.65) * 0.35;
   const renderedVoiceAmplitude = measureToneAmplitude(mixedOutputSamples, 1000, 0.55, 0.65);
   await checkRegionPixelation();
+  await checkComposedTemplateRender();
+  await checkComposedMixRender();
   console.log(
     JSON.stringify({
       audioOnlyRecoveryDiagnostics: {
@@ -1180,6 +1219,146 @@ try {
 } catch (error) {
   console.error(`Render smoke failed. Debug project retained at ${projectPath}`);
   throw error;
+}
+
+async function checkComposedTemplateRender() {
+  const fixtureRoot = join(root, 'composition');
+  const { sourceDirectory, manifestPath, cleanDirectory, inputs } = makeCompositionFixture(fixtureRoot);
+  const composed = join(fixtureRoot, 'composed');
+  composeProjectTemplates(manifestPath, composed);
+  const moved = join(cleanDirectory, 'template');
+  renameSync(composed, moved);
+  await rm(sourceDirectory, { recursive: true });
+  const projectsDirectory = join(cleanDirectory, 'instances');
+  const defaults = instantiateProjectTemplate(moved, 'defaults', {}, { projectsDirectory });
+  const override = instantiateProjectTemplate(
+    moved,
+    'override',
+    {
+      's2-body-slot-headline': 'Override',
+      's2-body-slot-logo': inputs.override.logo,
+      's2-body-slot-sound': inputs.override.sound,
+    },
+    { projectsDirectory },
+  );
+  const archive = join(cleanDirectory, 'composed.aivee');
+  await saveProjectPackage(defaults, archive);
+  await rm(defaults, { recursive: true });
+  const { projectPath: reopened } = await openProjectPackage(archive, 'reopened', { projectsDirectory });
+
+  const samples = {};
+  for (const [name, project, secondChannel, secondTone] of [
+    ['reopened', reopened, 2, 660],
+    ['override', override, 1, 880],
+  ]) {
+    const output = join(cleanDirectory, `${name}.mp4`);
+    await renderTimelineAsync(project, readTimeline(project), output, 'draft', { useProxies: true });
+    const audio = decodeMono(output);
+    samples[name] = [
+      [24, 0, 440],
+      [120, secondChannel, secondTone],
+    ].map(([frame, colorChannel, frequency]) => {
+      const rgb = readPixelAt(output, frame, 160, 135);
+      assert.ok(
+        rgb.every((value, channel) => (channel === colorChannel ? value > 180 : value < 75)),
+        `${name} at frame ${frame}: ${rgb}`,
+      );
+      const start = frame / 24;
+      const signal = measureToneAmplitude(audio, frequency, start, start + 0.5);
+      const other = Math.max(
+        ...[220, 440, 660, 880]
+          .filter((tone) => tone !== frequency)
+          .map((tone) => measureToneAmplitude(audio, tone, start, start + 0.5)),
+      );
+      assert.ok(
+        signal > 0.02 && signal > 10 * other,
+        `${name} at ${start}s: ${frequency} Hz signal ${signal}, other tones ${other}`,
+      );
+      return { frame, rgb, frequency, signal };
+    });
+  }
+  assert.deepEqual(samples.reopened[0].rgb, samples.override[0].rgb);
+  assert.ok(Math.abs(samples.reopened[0].signal - samples.override[0].signal) < 0.005);
+  console.log(JSON.stringify({ composedTemplateSamples: samples }));
+}
+
+async function checkComposedMixRender() {
+  const directory = join(root, 'composed-mix');
+  const { manifestPath, source, joinTime, durationSeconds, atFrame } = makeComposedMixFixture(directory);
+  const template = join(directory, 'composed');
+  composeProjectTemplates(manifestPath, template);
+  const projectsDirectory = join(directory, 'instances');
+  const instance = instantiateProjectTemplate(template, 'mixed', {}, { projectsDirectory });
+  const archive = join(directory, 'mixed.aivee');
+  await saveProjectPackage(instance, archive);
+  const { projectPath: reopened } = await openProjectPackage(archive, 'reopened', { projectsDirectory });
+  const reference = readTimeline(source);
+  const timing = [];
+  const samples = [];
+  for (const [name, project, timeline] of [
+    ['composed', reopened, readTimeline(reopened)],
+    ['authored', source, reference],
+    ['unmastered', source, { ...reference, audioMastering: undefined }],
+  ]) {
+    const output = join(directory, `${name}.mp4`);
+    const render = project === reopened ? renderTimelineAsync : renderSavedTimelineAsync;
+    const result = await render(project, timeline, output);
+    const media = probeMedia(output);
+    assert.equal(media.frameRate, 30000 / 1001);
+    const { videoStartSeconds, videoDurationSeconds, audioStartSeconds, audioDurationSeconds } = media.streamTiming;
+    assert.ok(Math.abs(videoDurationSeconds - durationSeconds) < atFrame(0.5));
+    assert.ok(Math.abs(audioDurationSeconds - durationSeconds) < atFrame(0.5));
+    assert.equal(videoStartSeconds, 0);
+    assert.equal(audioStartSeconds, 0);
+    timing.push({ videoStartSeconds, videoDurationSeconds, audioStartSeconds, audioDurationSeconds });
+    const red = readPixelAt(output, 119, 160, 90);
+    const blue = readPixelAt(output, 120, 160, 90);
+    assert.ok(red[0] > 180 && red[2] < 70 && blue[2] > 180 && blue[0] < 70, `${name}: ${red} to ${blue}`);
+    if (name === 'unmastered') continue;
+    assert.equal(result.audioMastering.integratedLoudnessLUFS, -18);
+    const audio = decodeMono(output);
+    const measure = (start, end, speech) => ({
+      music: measureToneAmplitude(audio, 220, start, end),
+      room: measureToneAmplitude(audio, 440, start, end),
+      voice: measureToneAmplitude(audio, speech, start, end),
+    });
+    samples.push({
+      sections: [0, joinTime].map((start, index) => {
+        const frequency = index === 0 ? 1000 : 1400;
+        return {
+          before: measure(start + 0.3, start + 0.55, frequency),
+          during: measure(start + 1.45, start + 1.7, frequency),
+          after: measure(start + 3.1, start + 3.35, frequency),
+        };
+      }),
+      join: measure(joinTime - 0.12, joinTime + 0.12, 1000),
+    });
+  }
+  const [composed, authored] = samples;
+  assert.deepEqual(timing[0], timing[1]);
+  assert.ok(Math.abs(timing[0].audioDurationSeconds - timing[2].audioDurationSeconds) < atFrame(0.5));
+  assert.equal(timing[0].videoDurationSeconds, timing[2].videoDurationSeconds);
+  const compare = (measured, expected) => {
+    for (const key of ['music', 'room', 'voice']) {
+      assert.ok(Math.abs(measured[key] - expected[key]) < 0.004, `${key}: ${measured[key]} vs ${expected[key]}`);
+    }
+  };
+  for (const [index, { before, during, after }] of composed.sections.entries()) {
+    for (const [window, measurement] of Object.entries({ before, during, after })) {
+      compare(measurement, authored.sections[index][window]);
+    }
+    for (const tone of ['music', 'room']) {
+      assert.ok(
+        during[tone] < 0.7 * before[tone] && during[tone] < 0.7 * after[tone],
+        JSON.stringify({ before, during, after }),
+      );
+    }
+    assert.ok(during.voice > 0.02 && before.voice < 0.002 && after.voice < 0.002);
+  }
+  assert.ok(composed.sections[1].after.room > 1.5 * composed.sections[1].before.room);
+  compare(composed.join, authored.join);
+  assert.ok(composed.join.music > 0.9 * composed.sections[0].after.music, JSON.stringify(composed.join));
+  console.log(JSON.stringify({ composedMixSamples: composed, authoredMixSamples: authored, timing }));
 }
 
 async function checkRegionPixelation() {
@@ -1460,6 +1639,67 @@ function compareRenderedFrame(firstPath, secondPath, frameNumber) {
   let total = 0;
   for (let index = 0; index < first.length; index++) total += Math.abs(first[index] - second[index]);
   return { meanAbsoluteDifference: total / first.length };
+}
+
+function decodeRenderedAudio(path) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0:a:0',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-f',
+      'f32le',
+      '-acodec',
+      'pcm_f32le',
+      'pipe:1',
+    ],
+    { windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+  );
+  if (result.error || result.status !== 0 || result.stdout.length === 0)
+    throw new Error(
+      `Could not decode template render audio: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+    );
+  return result.stdout;
+}
+
+function decodeRenderedFrames(path) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0:v:0',
+      '-an',
+      '-fps_mode',
+      'passthrough',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ],
+    { windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (result.error || result.status !== 0 || result.stdout.length === 0)
+    throw new Error(
+      `Could not decode template render frames: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+    );
+  return result.stdout;
 }
 
 function readPixelAt(path, frameNumber, x, y) {

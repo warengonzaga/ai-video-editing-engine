@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "id": "paired-context-pilot",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationSeconds": 8,
+    "sourceFit": "contain",
+    "backgroundColor": "#10141c"
+  },
+  "assets": [
+    {
+      "id": "camera",
+      "path": "assets/camera.mp4",
+      "type": "video",
+      "sizeBytes": 14643716,
+      "sha256": "acd5b5f19f635f104d75a563a20d41987685a7242588c6497b0314cadd525015",
+      "durationSeconds": 12,
+      "width": 1080,
+      "height": 1920,
+      "frameRate": 30,
+      "nominalFrameRate": 30,
+      "hasAudio": true,
+      "formatName": "mov,mp4,m4a,3gp,3g2,mj2",
+      "videoStreams": [
+        {
+          "index": 0,
+          "streamIndex": 0,
+          "codec": "h264",
+          "width": 1080,
+          "height": 1920,
+          "pixelFormat": "yuv420p",
+          "frameRate": 30,
+          "timeBase": "1/15360",
+          "startSeconds": 0,
+          "durationSeconds": 12
+        }
+      ],
+      "audioStreams": [
+        {
+          "index": 0,
+          "streamIndex": 1,
+          "codec": "aac",
+          "channels": 1,
+          "channelLayout": "mono",
+          "sampleRate": 48000,
+          "startSeconds": 0,
+          "durationSeconds": 12,
+          "timeBase": "1/48000",
+          "language": "und",
+          "title": null
+        }
+      ],
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "streamTiming": {
+        "containerStartSeconds": 0,
+        "videoStartSeconds": 0,
+        "videoDurationSeconds": 12,
+        "audioStartSeconds": 0,
+        "audioDurationSeconds": 12,
+        "videoTimeBase": "1/15360",
+        "audioTimeBase": "1/48000"
+      }
+    },
+    {
+      "id": "music",
+      "path": "assets/music.wav",
+      "type": "audio",
+      "sizeBytes": 1152078,
+      "sha256": "a2212ebcb968041305e129237417be1cb97ac3e6dd8da43f8bcbd75fedf13ebf",
+      "durationSeconds": 12,
+      "width": null,
+      "height": null,
+      "frameRate": null,
+      "nominalFrameRate": null,
+      "hasAudio": true,
+      "formatName": "wav",
+      "videoStreams": [],
+      "audioStreams": [
+        {
+          "index": 0,
+          "streamIndex": 0,
+          "codec": "pcm_s16le",
+          "channels": 1,
+          "channelLayout": null,
+          "sampleRate": 48000,
+          "startSeconds": null,
+          "durationSeconds": 12,
+          "timeBase": "1/48000",
+          "language": null,
+          "title": null
+        }
+      ],
+      "videoCodec": null,
+      "audioCodec": "pcm_s16le",
+      "streamTiming": {
+        "containerStartSeconds": null,
+        "videoStartSeconds": null,
+        "videoDurationSeconds": null,
+        "audioStartSeconds": null,
+        "audioDurationSeconds": 12,
+        "videoTimeBase": null,
+        "audioTimeBase": "1/48000"
+      }
+    }
+  ],
+  "markers": [],
+  "tracks": [
+    {
+      "id": "video-main",
+      "kind": "video",
+      "order": 0,
+      "clips": [
+        {
+          "id": "camera-main",
+          "assetId": "camera",
+          "sourceIn": 0,
+          "sourceOut": 8,
+          "timelineStart": 0,
+          "durationSeconds": 8
+        }
+      ]
+    },
+    {
+      "id": "audio-main",
+      "kind": "audio",
+      "order": 1,
+      "clips": [
+        {
+          "id": "music-bed",
+          "assetId": "music",
+          "sourceIn": 0,
+          "sourceOut": 8,
+          "timelineStart": 0,
+          "durationSeconds": 8
+        }
+      ]
+    },
+    {
+      "id": "overlay-main",
+      "kind": "overlay",
+      "order": 2,
+      "clips": [
+        {
+          "id": "overlay-east",
+          "timelineStart": 0,
+          "durationSeconds": 1.5,
+          "text": "Route 04 / EAST",
+          "x": 0.08,
+          "y": 0.28,
+          "width": 0.84,
+          "height": 0.18,
+          "fontFamily": "Arial",
+          "fontSize": 64,
+          "color": "#ffffff"
+        },
+        {
+          "id": "overlay-gate",
+          "timelineStart": 2,
+          "durationSeconds": 1.5,
+          "text": "Gate B12 / 07:40",
+          "x": 0.08,
+          "y": 0.28,
+          "width": 0.84,
+          "height": 0.18,
+          "fontFamily": "Arial",
+          "fontSize": 64,
+          "color": "#ffffff"
+        },
+        {
+          "id": "overlay-lot",
+          "timelineStart": 4,
+          "durationSeconds": 1.5,
+          "text": "Lot C-09 / 1250",
+          "x": 0.08,
+          "y": 0.28,
+          "width": 0.84,
+          "height": 0.18,
+          "fontFamily": "Arial",
+          "fontSize": 64,
+          "color": "#ffffff"
+        },
+        {
+          "id": "overlay-total",
+          "timelineStart": 6,
+          "durationSeconds": 1.5,
+          "text": "TOTAL $42.80",
+          "x": 0.08,
+          "y": 0.28,
+          "width": 0.84,
+          "height": 0.18,
+          "fontFamily": "Arial",
+          "fontSize": 64,
+          "color": "#ffffff"
+        }
+      ]
+    }
+  ]
+}

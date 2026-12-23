@@ -1,6 +1,6 @@
 # Video Editing Usage Guide
 
-This guide covers generic project creation, media registration, editing, rendering, transcripts, and OpenTimelineIO interchange. Avatar artwork and speech-driven character animation belong to consuming studios; use generic image and audio tracks in Engine timelines.
+Run `aivee guide` for the bundled, version-matched Agent Skills manual. This guide covers generic project creation, media registration, editing, rendering, transcripts, and OpenTimelineIO interchange. Avatar artwork and speech-driven character animation belong to consuming studios; use generic image and audio tracks in Engine timelines.
 
 ## Set up a Studio workspace
 
@@ -62,15 +62,68 @@ file, initialize one from its metadata and media catalog with:
 bun src/cli.mjs timeline create video-projects/my-video
 ```
 
+## Save and open an editable project
+
+Save a directory project to a single portable `.aivee` package, then open it
+under a new slug and continue editing the copied project:
+
+```sh
+aivee project save video-projects/my-video projects/my-video.aivee
+aivee project open projects/my-video.aivee my-video-resumed video-projects
+aivee timeline inspect video-projects/my-video-resumed/timeline.json
+```
+
+`project open` never changes the source project and refuses to replace an
+existing destination. The package carries the editable timeline, project
+metadata, registered source assets and proxies, captions, audio, composition
+sources, edit history, and other regular project files. It skips project
+`renders/`, caches, and `node_modules`; it does not render anything while
+saving or opening. It rejects symbolic links, unsafe or colliding archive
+paths, unsupported format versions, oversized entries, and integrity failures.
+Credential-looking filenames or small text files containing common credential
+patterns are refused. Native composition clips must reference an included,
+regular project file, so missing, excluded, unsafe, or directory sources fail
+before save or open publishes a package or project. Remove or relocate sensitive
+files before saving.
+
+Packages use a versioned ZIP manifest and SHA-256 hashes for included files.
+Version 1 supports files up to 2 GiB each and 8 GiB total, and rejects entries
+with a compression ratio above 1000:1. It supports at most 10,000 files, and
+project metadata and timelines are limited to 16 MiB each. A Studio's opaque
+project data is copied as regular project files and is not interpreted by AIVEE.
+Studios such as Explainer Studio continue to own their workflow data and
+creative rules; this format does not introduce Studio-specific behavior.
+
+The JavaScript API has the same operations:
+
+```js
+import { openProjectPackage, saveProjectPackage } from 'aivee';
+
+await saveProjectPackage('video-projects/my-video', 'projects/my-video.aivee');
+const { projectPath } = await openProjectPackage('projects/my-video.aivee', 'my-video-resumed', {
+  projectsDirectory: 'video-projects',
+});
+```
+
+Use executable templates when you want a reusable blueprint with declared
+input slots. Use `.aivee` save/open when you want to resume the exact editable
+project state, including its existing timeline and project data. Existing
+directory projects remain supported.
+
 ## Reuse an editable project as a template
 
 An AIVEE template is a directory containing a versioned `template.json` and a
 checksummed copy of project source under `project/`. Export includes the
 timeline, project metadata, HTML/composition code, and assets, while omitting
-render outputs. It refuses symbolic links and credential-like files. AIVEE
-copies source code as data; it does not execute template code during export,
-validation, inspection, or instantiation. The current engine major version and
-template schema version must match when a template is opened.
+render outputs and generated `.hyperframes/` state. It refuses symbolic links
+and credential-like files. AIVEE copies source code as data and never executes it
+during export, validation, inspection, or instantiation. The current engine
+major and template schema versions must match when a template is opened. Native
+composition clips must reference regular files included in the template
+manifest. Generated timeline undo-history and lock sidecars are omitted from
+templates and new instances, including nested project copies. Legacy template manifests are
+verified before their history sidecars are omitted. Use `.aivee` save/open to
+preserve an existing project's history session.
 
 Declare only values that should change in a slots JSON file. Text slots target
 an existing text overlay by stable clip ID; media slots target a typed asset
@@ -96,9 +149,10 @@ aivee timeline render video-projects/spring-campaign video-projects/spring-campa
 ```
 
 `inputs.json` maps slot IDs to text, positive duration seconds, or a local media
-file path for image/video/audio slots. Missing entries use slot defaults; an
-asset slot needs a supplied media path. Instantiation copies to a new project
-and fails if its destination already exists. It probes replacement media and
+file path for image/video/audio slots. Missing entries use slot defaults. A
+media slot requires a path unless it has a `defaultAssetId` that references a
+bundled timeline asset of the slot's declared type. Instantiation copies to a
+new project and fails if its destination already exists. It probes replacement media and
 copies it into the instance, leaving both the template and source project
 unchanged. Timeline validation also catches missing asset files, invalid slot
 types, traversal paths, and attempts to change undeclared values. Assets retain
@@ -109,6 +163,76 @@ settings but do not promise bit-identical encoded files.
 The optional render settings file has this shape; the export records both the
 quality profile and options. The instance receives `render-options.json`, which
 can be passed to `timeline render` as its final argument:
+
+### Compose several templates into one editable project
+
+Use a JSON manifest to place independent hook, introduction, body, CTA, and
+outro templates on one frame-aligned timeline. Omitted `startFrame` values place
+sections sequentially; explicit values can create gaps or overlaps. All
+sections must have the same canvas, rational frame rate, source fit, and
+background setting. Clip effects, keyframes, masks, audio tracks, assets, and
+slot bindings are retained with section-prefixed identifiers. Assets and
+executable composition sources are copied as data into `sections/<id>/`; AIVEE
+does not execute source code while composing.
+
+Section inputs become the composed template's defaults. Bound text is stored as
+the text default. Bound media is copied into the template and recorded as a
+`defaultAssetId` that references the section's bundled asset. The asset catalog
+includes the rebased source and proxy paths. Instantiate with no new inputs to
+reuse those bindings. To replace one section's media or text, get the namespaced
+slot IDs from `aivee template inspect` and pass only those keys. The JavaScript
+`composeProjectTemplates` and `instantiateProjectTemplate` functions use the same
+manifest and input format.
+
+```json
+{
+  "schemaVersion": 1,
+  "sections": [
+    { "id": "hook", "template": "templates/hook", "inputs": { "headline": "A quick hook" } },
+    { "id": "intro", "template": "templates/self-intro" },
+    { "id": "body", "template": "templates/body" },
+    { "id": "cta", "template": "templates/cta" },
+    { "id": "outro", "template": "templates/outro" }
+  ],
+  "sharedTracks": [{ "sectionId": "hook", "trackId": "audio-main" }]
+}
+```
+
+```sh
+aivee template compose composition.json templates/finished-reel
+aivee template validate templates/finished-reel
+aivee template instantiate templates/finished-reel finished-reel
+```
+
+`sharedTracks` keeps the referenced source track on the parent timeline clock
+instead of offsetting it with its section, and omits same-ID copies in the
+other sections. Slots on the retained track target its final clips. Composition
+rejects slots that target omitted clips or have ambiguous targets.
+Composition rebinds timing ducking and signal-aware sidechain rules to the
+final track IDs. Separate speech tracks can drive the shared music track.
+Identical rules between two shared tracks are kept once when a section that
+supplies one of those tracks declares the rule. Composition rejects
+conflicting rules for that shared route, incompatible track mappings, and
+overlapping clips on different sections' source tracks routed to the same
+shared target.
+
+Track gain keyframes on ordinary audio tracks shift by the section's start
+time and hold their initial gain until that start. The designated shared
+track keeps its gain keyframes on the parent clock. Clip-local gain keyframes
+and fades keep their local times. Either every section leaves mastering unset
+or every section supplies the same normalized settings. Compatible settings
+apply once to the final mix. Incompatible or mixed policies fail before
+the composed template is created.
+
+`durationFrames` extends the track's last clip to a chosen parent-timeline frame.
+Its media source must be
+long enough or validation rejects it. Without that field, the source clip keeps
+its original length. AIVEE does not loop media silently. The
+composition contains editable clips and source files, not flattened section
+renders. Source behaviors outside the native timeline schema remain preserved
+as data and are not interpreted by the timeline renderer. Composition rebases
+local HTML `src`/`href`/`poster` attributes and CSS `url(...)` references; paths
+created dynamically by JavaScript remain authored source and are not rewritten.
 
 ```json
 { "quality": "high", "options": { "useProxies": false } }

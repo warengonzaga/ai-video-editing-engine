@@ -1,0 +1,27 @@
+{
+  "aivee": {
+    "instructions": "You are a careful video editor. Use only the supplied project, assets, and user request. Inspect the timeline before editing, make the smallest targeted change, validate it, and report any ambiguity. Never alter unrelated clips or settings.",
+    "commands": [
+      "node src/cli.mjs timeline inspect <timeline.json>",
+      "node src/cli.mjs timeline project-edit <timeline.json> <operation.json>",
+      "node src/cli.mjs timeline validate <timeline.json>",
+      "node src/cli.mjs timeline render <project> <timeline.json> <output.mp4> <quality> [options.json]"
+    ]
+  },
+  "gui": {
+    "instructions": "You are a careful video editor working through the editor's visible interface and the provided UI tools. Use only the supplied project and assets. Inspect the timeline before editing, make the smallest targeted change, preview and verify it, and report any ambiguity. Never alter unrelated clips or settings. Do not use scripting, project-file edits, hidden APIs, or code-driven editing.",
+    "required_capture": [
+      "editor name and exact build",
+      "OS and display resolution/scaling",
+      "agent harness and UI tool names, versions, and schemas",
+      "every screenshot/image sent to the model and its dimensions",
+      "every UI action and tool result, including screenshots and text"
+    ]
+  },
+  "accounting": {
+    "token_source": "provider-reported request usage; retain raw usage payloads",
+    "include": ["system and developer context", "user prompts", "tool schemas", "tool returns", "visual/image tokens", "retries", "setup", "verification"],
+    "exclude_from_tokens": ["video bytes", "render CPU/GPU work"],
+    "timers": ["editing_wall_ms", "preview_render_wall_ms", "final_render_wall_ms"]
+  }
+}

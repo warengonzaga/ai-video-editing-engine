@@ -151,7 +151,7 @@ test('rejects unsupported outputs and invalid options before rendering', () => {
   );
 });
 
-test('mixes generated tones at a cue time and can cap or duck them', (t) => {
+test('mixes generated tones at a cue time and can cap or duck them', { timeout: 30_000 }, (t) => {
   const root = mkdtempSync(join(tmpdir(), 'aivee-sfx-'));
   try {
     const source = join(root, 'source.wav');

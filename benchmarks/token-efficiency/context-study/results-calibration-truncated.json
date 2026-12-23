@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "model": "gpt-6-luna",
+  "reasoningEffort": "low",
+  "repeats": 3,
+  "requestCount": 6,
+  "pricesUsdPerMillionTokens": {
+    "input": 0.1,
+    "cachedInput": 0.01,
+    "output": 0.5
+  },
+  "maxInputTokensPerRequest": 40000,
+  "maxOutputTokens": 250,
+  "perCallReservationUsd": 0.004125,
+  "totalReserveUsd": 0.02475,
+  "maxSpendUsd": 2,
+  "prompt": {
+    "system": "Answer only from the supplied evidence. Do not infer text that is not visible or specified. Return valid JSON only.",
+    "question": "For each supplied sample timestamp, report the dominant centered white title overlay. Ignore the small black timecode box at the upper-left of the video. Preserve exact case, spaces, punctuation, and digits. Also report the overlay center vertical region as upper, middle, or lower. If no title is present, use null for text and region. Return {\"samples\":[{\"time_seconds\":number,\"text\":string|null,\"vertical_region\":\"upper\"|\"middle\"|\"lower\"|null]} with one item per sample in supplied order."
+  },
+  "frames": [
+    {
+      "timeSeconds": 0.75,
+      "path": "frames/east.jpg",
+      "sha256": "00f5c55f4d259708dc96fba1e04fce3c7ee34e79c919cb50c66d491e0fe73b51",
+      "bytes": 131210
+    },
+    {
+      "timeSeconds": 2.75,
+      "path": "frames/gate.jpg",
+      "sha256": "4a7ec9c1528f3dcf89f333cacc8ada943fa7d49927d713be69001df108218daa",
+      "bytes": 136277
+    },
+    {
+      "timeSeconds": 4.75,
+      "path": "frames/lot.jpg",
+      "sha256": "ee222f431356c16104791a3dcb96587ace9a24b4c2c1f3647cb8128813a9ae4c",
+      "bytes": 134750
+    },
+    {
+      "timeSeconds": 6.75,
+      "path": "frames/total.jpg",
+      "sha256": "a382141607c2d017b58db8c4add891d280821a7277921b36ee70bfea95c75632",
+      "bytes": 137862
+    }
+  ],
+  "results": [
+    {
+      "repeat": 1,
+      "arm": "code",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 3464,
+      "usage": {
+        "inputTokens": 381,
+        "cachedInputTokens": 0,
+        "outputTokens": 250
+      },
+      "rateCostUsd": 0.0001631,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"",
+      "score": {
+        "parseable": false,
+        "exact": 0,
+        "textExact": 0,
+        "regionExact": 0,
+        "total": 4
+      }
+    },
+    {
+      "repeat": 1,
+      "arm": "frames",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 2171,
+      "usage": {
+        "inputTokens": 10010,
+        "cachedInputTokens": 0,
+        "outputTokens": 95
+      },
+      "rateCostUsd": 0.0010485,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"vertical_region\":\"middle\"},{\"time_seconds\":2.75,\"text\":\"Gate B12 / 07:40\",\"vertical_region\":\"middle\"},{\"time_seconds\":4.75,\"text\":\"Lot C-09 / 1250\",\"vertical_region\":\"middle\"},{\"time_seconds\":6.75,\"text\":\"TOTAL $42.80\",\"vertical_region\":\"middle\"}]}",
+      "score": {
+        "parseable": true,
+        "exact": 4,
+        "textExact": 4,
+        "regionExact": 4,
+        "total": 4,
+        "details": [
+          {
+            "timeSeconds": 0.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 2.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 4.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 6.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          }
+        ]
+      }
+    },
+    {
+      "repeat": 2,
+      "arm": "code",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 2157,
+      "usage": {
+        "inputTokens": 381,
+        "cachedInputTokens": 0,
+        "outputTokens": 236
+      },
+      "rateCostUsd": 0.0001561,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"vertical_region\":\"middle\"},{\"time_seconds\":2.75,\"text\":\"Gate B12 / 07:40\",\"vertical_region\":\"middle\"},{\"time_seconds\":4.75,\"text\":\"Lot C-09 / 1250\",\"vertical_region\":\"middle\"},{\"time_seconds\":6.75,\"text\":\"TOTAL $42.80\",\"vertical_region\":\"middle\"}]}",
+      "score": {
+        "parseable": true,
+        "exact": 4,
+        "textExact": 4,
+        "regionExact": 4,
+        "total": 4,
+        "details": [
+          {
+            "timeSeconds": 0.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 2.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 4.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 6.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          }
+        ]
+      }
+    },
+    {
+      "repeat": 2,
+      "arm": "frames",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 3381,
+      "usage": {
+        "inputTokens": 10010,
+        "cachedInputTokens": 10007,
+        "outputTokens": 95
+      },
+      "rateCostUsd": 0.00014787,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"vertical_region\":\"middle\"},{\"time_seconds\":2.75,\"text\":\"Gate B12 / 07:40\",\"vertical_region\":\"middle\"},{\"time_seconds\":4.75,\"text\":\"Lot C-09 / 1250\",\"vertical_region\":\"middle\"},{\"time_seconds\":6.75,\"text\":\"TOTAL $42.80\",\"vertical_region\":\"middle\"}]}",
+      "score": {
+        "parseable": true,
+        "exact": 4,
+        "textExact": 4,
+        "regionExact": 4,
+        "total": 4,
+        "details": [
+          {
+            "timeSeconds": 0.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 2.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 4.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 6.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          }
+        ]
+      }
+    },
+    {
+      "repeat": 3,
+      "arm": "code",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 2594,
+      "usage": {
+        "inputTokens": 381,
+        "cachedInputTokens": 0,
+        "outputTokens": 224
+      },
+      "rateCostUsd": 0.0001501,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"vertical_region\":\"middle\"},{\"time_seconds\":2.75,\"text\":\"Gate B12 / 07:40\",\"vertical_region\":\"middle\"},{\"time_seconds\":4.75,\"text\":\"Lot C-09 / 1250\",\"vertical_region\":\"middle\"},{\"time_seconds\":6.75,\"text\":\"TOTAL $42.80\",\"vertical_region\":\"middle\"}]}",
+      "score": {
+        "parseable": true,
+        "exact": 4,
+        "textExact": 4,
+        "regionExact": 4,
+        "total": 4,
+        "details": [
+          {
+            "timeSeconds": 0.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 2.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 4.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 6.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          }
+        ]
+      }
+    },
+    {
+      "repeat": 3,
+      "arm": "frames",
+      "status": 200,
+      "returnedModel": "gpt-6-luna",
+      "elapsedMs": 2495,
+      "usage": {
+        "inputTokens": 10010,
+        "cachedInputTokens": 10007,
+        "outputTokens": 176
+      },
+      "rateCostUsd": 0.00018837000000000001,
+      "responseText": "{\"samples\":[{\"time_seconds\":0.75,\"text\":\"Route 04 / EAST\",\"vertical_region\":\"middle\"},{\"time_seconds\":2.75,\"text\":\"Gate B12 / 07:40\",\"vertical_region\":\"middle\"},{\"time_seconds\":4.75,\"text\":\"Lot C-09 / 1250\",\"vertical_region\":\"middle\"},{\"time_seconds\":6.75,\"text\":\"TOTAL $42.80\",\"vertical_region\":\"middle\"}]}",
+      "score": {
+        "parseable": true,
+        "exact": 4,
+        "textExact": 4,
+        "regionExact": 4,
+        "total": 4,
+        "details": [
+          {
+            "timeSeconds": 0.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 2.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 4.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          },
+          {
+            "timeSeconds": 6.75,
+            "textCorrect": true,
+            "regionCorrect": true,
+            "exactBothCorrect": true
+          }
+        ]
+      }
+    }
+  ],
+  "chargedEstimateUsd": 0.00185404
+}

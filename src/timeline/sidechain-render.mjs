@@ -28,8 +28,8 @@ export function applySidechainDuckingProxies(root, timeline, temporaryAssets, re
       for (const clip of targetTrack.clips) {
         const sourceAsset = next.assets.find((asset) => asset.id === clip.assetId);
         const sourcePath = join(root, ...sourceAsset.path.split('/'));
-        const id = `sidechain-${targetTrack.id}-${clip.id}-${randomUUID().slice(0, 8)}`;
-        const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+        const id = `sidechain-${randomUUID()}`;
+        const relativePath = `assets/${id}.wav`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const detectorStart = clip.timelineStart;
         const detectorEnd = detectorStart + clip.durationSeconds;
@@ -46,7 +46,7 @@ export function applySidechainDuckingProxies(root, timeline, temporaryAssets, re
             '-i',
             sourcePath,
             '-i',
-            detector.path,
+            detector,
             '-filter_complex',
             filter,
             '-map',
@@ -111,8 +111,8 @@ export async function applySidechainDuckingProxiesAsync(root, timeline, temporar
       for (const clip of targetTrack.clips) {
         const sourceAsset = next.assets.find((asset) => asset.id === clip.assetId);
         const sourcePath = join(root, ...sourceAsset.path.split('/'));
-        const id = `sidechain-${targetTrack.id}-${clip.id}-${randomUUID().slice(0, 8)}`;
-        const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+        const id = `sidechain-${randomUUID()}`;
+        const relativePath = `assets/${id}.wav`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const detectorStart = clip.timelineStart;
         const detectorEnd = detectorStart + clip.durationSeconds;
@@ -129,7 +129,7 @@ export async function applySidechainDuckingProxiesAsync(root, timeline, temporar
             '-i',
             sourcePath,
             '-i',
-            detector.path,
+            detector,
             '-filter_complex',
             filter,
             '-map',
@@ -169,9 +169,7 @@ export async function applySidechainDuckingProxiesAsync(root, timeline, temporar
 }
 
 function buildTrackStem(root, timeline, track, temporaryAssets, renderControl) {
-  const id = `sidechain-source-${track.id}-${randomUUID().slice(0, 8)}`;
-  const relativePath = `assets/.${id}-${randomUUID()}.wav`;
-  const absolutePath = join(root, ...relativePath.split('/'));
+  const absolutePath = join(root, 'assets', `sidechain-source-${randomUUID()}.wav`);
   const args = [];
   const filters = [];
   for (const [index, clip] of track.clips.entries()) {
@@ -194,13 +192,11 @@ function buildTrackStem(root, timeline, track, temporaryAssets, renderControl) {
   args.push('-map', '[stem]', '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', absolutePath);
   temporaryAssets.push(absolutePath);
   runFfmpeg(root, args, `Could not build sidechain detector stem for track ${track.id}`, renderControl);
-  return { id, path: absolutePath };
+  return absolutePath;
 }
 
 async function buildTrackStemAsync(root, timeline, track, temporaryAssets, renderControl) {
-  const id = `sidechain-source-${track.id}-${randomUUID().slice(0, 8)}`;
-  const relativePath = `assets/.${id}-${randomUUID()}.wav`;
-  const absolutePath = join(root, ...relativePath.split('/'));
+  const absolutePath = join(root, 'assets', `sidechain-source-${randomUUID()}.wav`);
   const args = [];
   const filters = [];
   for (const [index, clip] of track.clips.entries()) {
@@ -228,7 +224,7 @@ async function buildTrackStemAsync(root, timeline, track, temporaryAssets, rende
     `Could not build sidechain detector stem for track ${track.id}`,
     renderControl,
   );
-  return { id, path: absolutePath };
+  return absolutePath;
 }
 
 function runFfmpeg(cwd, args, message, renderControl) {

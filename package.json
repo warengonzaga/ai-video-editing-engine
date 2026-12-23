@@ -20,6 +20,7 @@
   },
   "files": [
     "src/",
+    "skills/",
     "README.md",
     "LICENSE",
     "docs/architecture.md",
@@ -32,16 +33,13 @@
   "description": "Local-first video editing CLI and JavaScript API for AI workflows.",
   "packageManager": "bun@1.4.4",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "gsap": "3.14.2",
-    "hyperframes": "0.9.17"
-  },
-  "overrides": {
-    "hyperframes": {
-      "undici": "7.30.2"
-    }
+    "hyperframes": "0.10.63",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   },
   "scripts": {
     "test": "bun test",
@@ -50,10 +48,12 @@
     "new-video": "bun src/cli.mjs project create",
     "retime": "bun src/cli.mjs retime",
     "lint": "biome lint .",
+    "lint:markdown": "markdownlint-cli2",
     "format": "biome format --write .",
-    "check": "biome check ."
+    "check": "biome check . && bun run lint:markdown"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6"
+    "@biomejs/biome": "2.6.6",
+    "markdownlint-cli2": "0.25.0"
   }
 }
