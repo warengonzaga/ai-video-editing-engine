@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["src/**/*.mjs", "test/**/*.mjs", "scripts/**/*.mjs", "package.json", "biome.json"]
+    "includes": [
+      "src/**/*.mjs",
+      "test/**/*.mjs",
+      "scripts/**/*.mjs",
+      "benchmarks/token-efficiency/context-study/verify-results.mjs",
+      "package.json",
+      "biome.json"
+    ]
   },
   "formatter": {
     "enabled": true,

@@ -1,12 +1,14 @@
 # Token efficiency benchmark
 
-This is a preparation harness for issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42). It does not contain measured results. The real benchmark should run after the featuring Reel is published and approved.
+This directory contains preparation for issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42), plus one narrow, measured synthetic context pilot in [`context-study/`](context-study/README.md). The pilot compares editable overlay data against four rendered frames for a text-and-location question. It is not a GUI editing comparison and does not satisfy the issue's full acceptance criteria. No end-to-end editing savings claim is supported.
+
+The pilot's sanitized text records and reproduction source are included in `context-study/`. `node benchmarks/token-efficiency/context-study/verify-results.mjs` independently recomputes saved text responses' scores, token totals, rate estimates, source block hashes, and reservation without network access. Source media/frame bytes were not transferred, so their hashes and render cannot be verified locally.
 
 ## Arms and versions
 
 The measured code arm is the published `aivee@0.5.0` package, invoked through `aivee timeline edit <timeline.json> <operation.json> <output.json>` and `aivee timeline validate <output.json>`. Pin the package integrity and runtime in the run record. Do not substitute the dev checkout. The GUI arm must use a visible Kdenlive window through the adapter contract in `gui-adapter.md`; project-file edits and hidden APIs are forbidden. Record exact Kdenlive, OS, resolution/scaling, adapter and tool versions.
 
-Both arms start from byte-identical copies of the same baseline. Give them the identical system instruction, model snapshot, reasoning effort, and five prompts in `prompts.json`, in order. Each arm sees only its own state and results. The pilot has one paired sequence to validate wiring; it is too small to support a general savings claim. Keep all failures and retries in the report.
+The future end-to-end benchmark arms must start from byte-identical copies of the same baseline. Give them the identical system instruction, model snapshot, reasoning effort, and five prompts in `prompts.json`, in order. Each arm sees only its own state and results. Keep all failures and retries in the report. The separate context pilot in `context-study/` used three independent calls per condition and retains its incomplete calibration response; do not combine its findings with a GUI editing result.
 
 ## Usage and spend
 

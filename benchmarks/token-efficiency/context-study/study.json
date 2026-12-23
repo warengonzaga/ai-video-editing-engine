@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "fixture": "synthetic AIVEE project rendered to 8-second 1080x1920 30fps MP4",
+  "render": "../video-projects/paired-context-pilot/renders/context.mp4",
+  "frames": [
+    {"timeSeconds": 0.75, "path": "frames/east.jpg"},
+    {"timeSeconds": 2.75, "path": "frames/gate.jpg"},
+    {"timeSeconds": 4.75, "path": "frames/lot.jpg"},
+    {"timeSeconds": 6.75, "path": "frames/total.jpg"}
+  ],
+  "answerKey": [
+    {"text": "Route 04 / EAST", "verticalRegion": "middle"},
+    {"text": "Gate B12 / 07:40", "verticalRegion": "middle"},
+    {"text": "Lot C-09 / 1250", "verticalRegion": "middle"},
+    {"text": "TOTAL $42.80", "verticalRegion": "middle"}
+  ]
+}
