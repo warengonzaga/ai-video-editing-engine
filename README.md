@@ -30,7 +30,7 @@ baseline. Linux passed all 137 tests, the full render smoke, and the production
 dependency audit in a Debian Bookworm Docker container with Node.js 22, FFmpeg,
 and the HyperFrames headless browser. Container rendering used software
 graphics. Repository development now uses Bun. The published `aivee` command
-still runs on Node.js 22 or newer.
+requires Node.js 22.19.0 or newer, matching the pinned HyperFrames runtime.
 
 macOS is not officially supported yet. The repository has a manual macOS
 workflow option, but native Mac validation is still required. Follow
@@ -42,7 +42,7 @@ that work.
 ### Requirements
 
 - Bun 1.4.4 for repository development (`packageManager` in `package.json`)
-- Node.js 22 or newer to run the published CLI
+- Node.js 22.19.0 or newer to run the published CLI
 - FFmpeg and ffprobe
 - HyperFrames browser runtime for rendering
 - Python and OpenTimelineIO only for timeline interchange
