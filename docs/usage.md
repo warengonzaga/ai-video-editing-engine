@@ -269,7 +269,9 @@ bun src/cli.mjs render video-projects/my-video renders/frames high png-options.j
 ```
 
 `timeline render-range` renders a selected project-time window from the source
-timeline without editing it. JavaScript consumers can use
+timeline without editing it. Timed caption renders keep the complete in-flight
+caption layout and shift word highlighting to the selected project-time window.
+JavaScript consumers can use
 `renderTimelineRangeAsync(projectPath, timeline, startSeconds, endSeconds,
 outputPath, quality, options)` or extract a reusable segment with
 `extractTimelineRange(timeline, startSeconds, endSeconds)` and pass it to

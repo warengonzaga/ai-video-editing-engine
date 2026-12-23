@@ -43,9 +43,14 @@ const escapeAttr = (value) =>
 const escapeCssString = (value) =>
   String(value).replace(/[\\"\n\r\f]/g, (char) => `\\${char.codePointAt(0).toString(16)} `);
 const RENDER_TIMELINE_RANGE = Symbol('renderTimelineRange');
+const RENDER_RANGE_CAPTION_CONTEXT = Symbol('renderRangeCaptionContext');
 
 export function renderTimeline(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
-  const { [RENDER_TIMELINE_RANGE]: isRangeRender = false, ...renderOptions } = options;
+  const {
+    [RENDER_TIMELINE_RANGE]: isRangeRender = false,
+    [RENDER_RANGE_CAPTION_CONTEXT]: rangeCaptionContext,
+    ...renderOptions
+  } = options;
   if (renderOptions.signal !== undefined || renderOptions.timeoutSeconds !== undefined) {
     throw new TypeError('Cancellation and render timeouts require renderTimelineAsync.');
   }
@@ -61,6 +66,7 @@ export function renderTimeline(projectPath, timeline, outputPath, quality = 'dra
     undefined,
     undefined,
     isRangeRender,
+    rangeCaptionContext,
   );
 }
 
@@ -70,6 +76,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     signal,
     onProgress,
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
+    [RENDER_RANGE_CAPTION_CONTEXT]: rangeCaptionContext,
     ...renderOptions
   } = options;
   if (onProgress !== undefined && typeof onProgress !== 'function')
@@ -108,6 +115,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderControl,
       prepared,
       isRangeRender,
+      rangeCaptionContext,
     );
   } finally {
     if (prepared) await cleanupTemporaryAssetsAsync(prepared.temporaryAssets);
@@ -125,9 +133,11 @@ export function renderTimelineRange(
   quality = 'draft',
   options = {},
 ) {
-  return renderTimeline(projectPath, extractTimelineRange(timeline, startSeconds, endSeconds), outputPath, quality, {
+  const { timeline: rangeTimeline, captionContext } = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  return renderTimeline(projectPath, rangeTimeline, outputPath, quality, {
     ...options,
     [RENDER_TIMELINE_RANGE]: true,
+    [RENDER_RANGE_CAPTION_CONTEXT]: captionContext,
   });
 }
 
@@ -141,13 +151,49 @@ export function renderTimelineRangeAsync(
   quality = 'draft',
   options = {},
 ) {
-  return renderTimelineAsync(
-    projectPath,
-    extractTimelineRange(timeline, startSeconds, endSeconds),
-    outputPath,
-    quality,
-    { ...options, [RENDER_TIMELINE_RANGE]: true },
-  );
+  const { timeline: rangeTimeline, captionContext } = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  return renderTimelineAsync(projectPath, rangeTimeline, outputPath, quality, {
+    ...options,
+    [RENDER_TIMELINE_RANGE]: true,
+    [RENDER_RANGE_CAPTION_CONTEXT]: captionContext,
+  });
+}
+
+function extractTimelineRangeForRender(timeline, startSeconds, endSeconds) {
+  const rangeTimeline = extractTimelineRange(timeline, startSeconds, endSeconds);
+  const captionContext = new Map();
+  for (const track of timeline.tracks) {
+    if (track.kind !== 'overlay') continue;
+    const rangeTrack = rangeTimeline.tracks.find((candidate) => candidate.id === track.id);
+    for (const clip of track.clips) {
+      if (clip.text === undefined || !clip.wordTimings) continue;
+      const overlapStart = Math.max(startSeconds, clip.timelineStart);
+      const overlapEnd = Math.min(endSeconds, clip.timelineStart + clip.durationSeconds);
+      if (overlapEnd <= overlapStart) continue;
+
+      captionContext.set(`${track.id}\u0000${clip.id}`, {
+        ...structuredClone(clip),
+        timelineStart: clip.timelineStart - startSeconds,
+      });
+      let rangeClip = rangeTrack.clips.find((candidate) => candidate.id === clip.id);
+      if (!rangeClip) {
+        rangeClip = {
+          ...structuredClone(clip),
+          timelineStart: overlapStart - startSeconds,
+          durationSeconds: overlapEnd - overlapStart,
+        };
+        for (const field of ['keyframes', 'fadeInSeconds', 'fadeOutSeconds', 'transitionIn', 'transitionOut']) {
+          delete rangeClip[field];
+        }
+        rangeTrack.clips.push(rangeClip);
+      }
+      delete rangeClip.wordTimings;
+      delete rangeClip.wordHighlightColor;
+      delete rangeClip.wordHighlightAnimation;
+      rangeClip.text = clip.text;
+    }
+  }
+  return { timeline: rangeTimeline, captionContext };
 }
 
 function renderTimelineWith(
@@ -160,6 +206,7 @@ function renderTimelineWith(
   renderControl,
   prepared,
   isRangeRender = false,
+  rangeCaptionContext,
 ) {
   const root = resolve(projectPath);
   if (options.useProxies !== undefined && typeof options.useProxies !== 'boolean')
@@ -204,6 +251,7 @@ function renderTimelineWith(
   for (const asset of timeline.assets) assetPath(asset.path);
   const temporaryAssets = prepared?.temporaryAssets ?? [];
   let deferTemporaryCleanup = false;
+  let restoreProjectHtml = () => {};
   const cleanupTemporaryAssets = () => {
     for (const asset of temporaryAssets) rmSync(asset, { force: true });
   };
@@ -282,9 +330,10 @@ function renderTimelineWith(
             const bubbleStyle = bubble
               ? `--bubble-tail-size:${bubble.tailSizePixels}px;--bubble-tail-position:${bubble.tailPosition * 100}%;--bubble-color:${backgroundColor};`
               : '';
-            const textMarkup = buildCaptionTextMarkup(clip, textAlign);
-            const highlightAttributes = clip.wordTimings
-              ? ` data-word-base-color="${color}" data-word-highlight-color="${escapeAttr(clip.wordHighlightColor)}" data-word-highlight-animation="${escapeAttr(clip.wordHighlightAnimation ?? 'scale')}"`
+            const caption = rangeCaptionContext?.get(`${track.id}\u0000${clip.id}`) ?? clip;
+            const textMarkup = buildCaptionTextMarkup(caption, textAlign);
+            const highlightAttributes = caption.wordTimings
+              ? ` data-word-base-color="${escapeAttr(caption.color ?? '#ffffff')}" data-word-highlight-color="${escapeAttr(caption.wordHighlightColor)}" data-word-highlight-animation="${escapeAttr(caption.wordHighlightAnimation ?? 'scale')}"`
               : '';
             const display = clip.wordsPerLine === undefined ? 'flex' : 'flex;flex-direction:column;row-gap:0.08em';
             const flexWrap = clip.wordsPerLine !== undefined ? 'nowrap' : clip.wordWrap ? 'wrap' : 'nowrap';
@@ -295,7 +344,7 @@ function renderTimelineWith(
             const bubblePanel = bubble
               ? `<span class="speech-bubble-panel" style="position:absolute;inset:0;z-index:1;border-radius:${bubble.cornerRadiusPixels}px;background:${backgroundColor}"></span>`
               : '';
-            return `<div ${common}${fadeAttributes(clip)}${highlightAttributes} role="text" aria-label="${escapeAttr(clip.text)}" style="position:absolute;display:${display};flex-wrap:${flexWrap};align-items:${itemAlignment};align-content:${alignContent};column-gap:${clip.wordWrap ? '0.25em' : '0'};justify-content:${textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center'};left:${x}%;top:${y}%;width:${width}%;height:${height}%;padding:${paddingPixels}px;font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};line-height:${lineHeight};color:${color};background:${bubble ? 'transparent' : backgroundColor};text-align:${textAlign};white-space:${whiteSpace};${bubbleStyle}${outline}${shadow}${maskStyle}${transitionStyle}${blendStyle}">${bubblePanel}${bubbleContent}</div>`;
+            return `<div ${common}${fadeAttributes(clip)}${highlightAttributes} role="text" aria-label="${escapeAttr(caption.text)}" style="position:absolute;display:${display};flex-wrap:${flexWrap};align-items:${itemAlignment};align-content:${alignContent};column-gap:${clip.wordWrap ? '0.25em' : '0'};justify-content:${textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center'};left:${x}%;top:${y}%;width:${width}%;height:${height}%;padding:${paddingPixels}px;font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};line-height:${lineHeight};color:${color};background:${bubble ? 'transparent' : backgroundColor};text-align:${textAlign};white-space:${whiteSpace};${bubbleStyle}${outline}${shadow}${maskStyle}${transitionStyle}${blendStyle}">${bubblePanel}${bubbleContent}</div>`;
           }
           const comp = assetPath(clip.composition);
           const compositionTimeOffset = clip.compositionTimeOffsetSeconds ?? 0;
@@ -355,7 +404,7 @@ function renderTimelineWith(
     const recordExists = existsSync(recordPath);
     const indexExisted = existsSync(indexPath);
     const originalHtml = indexExisted ? readFileSync(indexPath) : undefined;
-    const restoreProjectHtml = () => {
+    restoreProjectHtml = () => {
       if (originalHtml) writeFileAtomically(indexPath, originalHtml);
       else if (existsSync(indexPath)) unlinkSync(indexPath);
     };

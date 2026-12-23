@@ -67,8 +67,8 @@ test('matches punctuation and hyphen variants without collapsing symbols', () =>
 
 test('emphasizes matching words and keeps hyphenated tokens on one line', () => {
   assert.match(CAPTION_WORD_CSS, /white-space:nowrap/);
-  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /restingColor=word\.dataset\.emphasisColor\|\|baseColor/);
-  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /color:restingColor/);
+  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /restingColor\s*=\s*word\.dataset\.emphasisColor\s*\|\|\s*baseColor/);
+  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /color:\s*restingColor/);
 
   const simple = createCaptionTrack({
     schemaVersion: 1,
