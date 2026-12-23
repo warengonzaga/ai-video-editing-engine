@@ -2,6 +2,8 @@
 
 The pilot requires a separately running adapter backed by an actual Kdenlive GUI session and screenshot/action tools. The adapter is not an editor simulator. It must refuse operations unless the Kdenlive window is visible and the user has loaded the supplied baseline copy.
 
+No adapter implementation is included yet. The contract alone does not make the pilot runnable. In the available Cloud CUA environment, CUA cannot call a local HTTP bridge or transfer screenshot bytes to the local runner. A valid integration must provide both directions without changing or interpreting model actions: real screenshots must be supplied byte-for-byte as `input_image`, and exact tool actions/results must be returned. Do not substitute text descriptions or fabricated image/token counts.
+
 The runner sends JSON POST requests to the configured origin:
 
 - `POST /v1/session` body `{ "action":"start", "baseline":"<absolute path>", "width":1080,"height":1920,"fps":30 }`. Return `{ "sessionId":"...", "editor":"Kdenlive", "version":"...", "os":"...", "display":"...", "tools":[...] }`.

@@ -12,7 +12,7 @@ const config = JSON.parse(readFileSync(join(bench, 'pilot.json'), 'utf8'));
 const prompts = JSON.parse(readFileSync(join(bench, config.promptsFile), 'utf8'));
 const fixture = JSON.parse(readFileSync(join(bench, config.fixtureFile), 'utf8'));
 const aiveeBin = process.env.AIVEE_050_BIN;
-const apiKey = process.env.OPENAI_API_KEY;
+const apiKey = process.env.BENCHMARK_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
 const packageMetadataPath = process.env.AIVEE_050_PACKAGE_JSON;
 const guiOrigin = process.argv[process.argv.indexOf('--gui-adapter') + 1];
 
@@ -25,7 +25,7 @@ if (
   guiOrigin.startsWith('--')
 ) {
   throw new Error(
-    'Pilot requires --pilot, OPENAI_API_KEY, AIVEE_050_BIN, AIVEE_050_PACKAGE_JSON, and --gui-adapter <origin>.',
+    'Pilot requires --pilot, BENCHMARK_OPENAI_API_KEY or OPENAI_API_KEY, AIVEE_050_BIN, AIVEE_050_PACKAGE_JSON, and --gui-adapter <origin>.',
   );
 }
 const installedAivee = JSON.parse(readFileSync(packageMetadataPath, 'utf8'));
@@ -106,10 +106,11 @@ const post = async (path, body) => {
   const started = performance.now();
   const response = await fetch(`${guiOrigin}${path}`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(`GUI adapter HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`GUI adapter HTTP ${response.status}; response body omitted.`);
   return { value: await response.json(), elapsedMs: performance.now() - started };
 };
 const callAivee = (args) => {
@@ -127,6 +128,7 @@ const api = async (input, tools) => {
   const started = performance.now();
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
+    redirect: 'error',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: config.model,
@@ -136,7 +138,12 @@ const api = async (input, tools) => {
       tools,
     }),
   });
-  if (!response.ok) throw new Error(`Responses API HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`);
+  if (!response.ok) {
+    const requestId = response.headers.get('x-request-id');
+    throw new Error(
+      `Responses API HTTP ${response.status}; request_id=${requestId ?? 'unavailable'}; response body omitted.`,
+    );
+  }
   const raw = await response.json();
   const usage = readUsage(raw);
   if (usage.inputTokens > config.maxInputTokensPerRequest || usage.outputTokens > config.maxOutputTokens)

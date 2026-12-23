@@ -12,7 +12,7 @@ Both arms start from byte-identical copies of the same baseline. Give them the i
 
 The runner stores each raw Responses API response, including provider `usage` fields. It records provider input/output tokens and cached input when reported. Visual tokens and tool context are subsets of the provider input total; do not add them a second time. Unknown provider fields remain `null` with an explanation. The response endpoint does not return billing cost, so the runner labels any rate-derived dollar figure as an estimate, never actual spend. Confirm actual spend in the provider billing console.
 
-The pilot requires explicit `--pilot`, `OPENAI_API_KEY`, and a real GUI adapter. Dry-run makes no network calls. Before each request the runner reserves its configured worst-case input/output cost under a strict USD 2 maximum. It stops before exceeding that reserve. No API request or paid trial has run from this preparation session.
+The pilot requires explicit `--pilot`, `BENCHMARK_OPENAI_API_KEY` (or `OPENAI_API_KEY`), a verified `aivee@0.5.0` install, a frozen native project matching the JSON fixture, and a real GUI adapter. Dry-run makes no network calls. Before each request the runner reserves its configured worst-case input/output cost under a strict USD 2 maximum. It stops before exceeding that reserve. Redirects are rejected; error response bodies are omitted from logs. No API request or paid trial has run from this preparation session.
 
 ## Run
 
@@ -21,9 +21,9 @@ node scripts/benchmark-token-efficiency.mjs --dry-run
 node scripts/benchmark-token-efficiency.mjs --pilot --gui-adapter http://127.0.0.1:4317
 ```
 
-The second command is for the approved borrowed session with credentials and Kdenlive available. It writes a timestamped run directory below `benchmarks/token-efficiency/runs/`. Never add credentials or private media to that directory or commit raw screenshots without review.
+The second command is not runnable in the current environments: only the adapter contract exists, and CUA cannot connect to a local HTTP bridge or hand screenshot bytes to this process. It also requires the missing matching native baseline. It writes a timestamped run directory below `benchmarks/token-efficiency/runs/` only once those prerequisites exist. Never add credentials or private media to that directory or commit raw screenshots without review.
 
-The current fixture is a deterministic JSON timeline fixture for CLI behavior. Native Kdenlive project/media parity and independent rendered-output QA remain necessary before interpreting any measured pair as equivalent. The adapter must expose normalized timeline state for hard structural QA. Visual QA samples must be retained separately. Do not report savings unless both arms pass the equivalence rubric in `run-record.template.json`.
+The current fixture is a deterministic JSON timeline fixture for CLI behavior. The available Kdenlive baseline is a different one-clip, 12-second project; it is not this fixture. Native Kdenlive project/media parity and independent rendered-output QA remain necessary before interpreting any measured pair as equivalent. The adapter must expose normalized timeline state for hard structural QA. Visual QA samples must be retained separately. Do not report savings unless both arms pass the equivalence rubric in `run-record.template.json`.
 
 ## QA and reporting
 
