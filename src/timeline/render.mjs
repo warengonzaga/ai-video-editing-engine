@@ -15,7 +15,7 @@ import {
   resolveRenderFormat,
   resolveVideoEncoder,
 } from '../render/formats.mjs';
-import { renderProject, renderProjectAsync } from '../render/hyperframes.mjs';
+import { createRenderCheckpointFingerprint, renderProject, renderProjectAsync } from '../render/hyperframes.mjs';
 import { runProcess } from '../render/process.mjs';
 import { emitRenderProgress } from '../render/progress.mjs';
 import { createTimelineRenderControl } from '../render/timeline-control.mjs';
@@ -102,8 +102,29 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderTimeline.tracks.some((track) => track.kind === 'audio' && track.clips.length > 0)
     )
       throw new TypeError(`${outputFormat} output cannot include audio clips.`);
+    const checkpointFingerprint =
+      renderOptions.resumeCheckpoint === true
+        ? await createRenderCheckpointFingerprint(
+            projectPath,
+            {
+              timeline,
+              quality,
+              format: outputFormat,
+              fps: timeline.project.fps,
+              width: timeline.project.width,
+              height: timeline.project.height,
+              durationSeconds: timeline.project.durationSeconds,
+              renderOptions: {
+                ...renderOptions,
+                lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
+              },
+            },
+            { normalizeGeneratedAssetPaths: true },
+          )
+        : undefined;
     emitRenderProgress(onProgress, 'preprocessing', 'started');
     prepared = await prepareTimelineRenderAsync(projectPath, timeline, renderOptions, renderControl, onProgress);
+    prepared.checkpointFingerprint = checkpointFingerprint;
     emitRenderProgress(onProgress, 'preprocessing', 'completed');
     return await renderTimelineWith(
       projectPath,
@@ -482,10 +503,16 @@ function renderTimelineWith(
         return result;
       };
       renderControl?.assertActive();
-      const rendered = renderProjectFunction(root, outputPath, quality, {
-        ...renderOptions,
-        ...(onProgress ? { onProgress } : {}),
-      });
+      const rendered = renderProjectFunction(
+        root,
+        outputPath,
+        quality,
+        {
+          ...renderOptions,
+          ...(onProgress ? { onProgress } : {}),
+        },
+        prepared?.checkpointFingerprint,
+      );
       if (rendered && typeof rendered.then === 'function') {
         deferTemporaryCleanup = true;
         return rendered
