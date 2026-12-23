@@ -822,6 +822,24 @@ or modify project files. Computed clip end times in the summary are rounded to
 six decimal places to avoid floating-point display noise. Region flicker and
 safe-zone checks are separate commands; see [Region render checks](#region-render-checks).
 
+For bounded inspection, pass a versioned query file to the CLI or pass the same
+object as the second argument to `inspectTimeline`:
+
+```sh
+printf '%s\n' '{"schemaVersion":1,"view":"window","startFrame":240,"endFrame":288,"limit":20}' > query.json
+bun src/cli.mjs timeline inspect timeline.json query.json
+```
+
+`view` can be `summary`, `detail`, or `window`. Detail requires both `trackId`
+and `clipId`. A window uses half-open project-frame bounds and returns clips
+that intersect that range, ordered by track order, clip start, then clip ID.
+The default page size is 50 and the maximum is 200. If `truncated` is true,
+pass the returned `continuation` unchanged with the same window query to get
+the next page. Continuations are tied to the full timeline fingerprint and
+query; edits make them stale. Query results include only selected clip/track
+fields and summaries for referenced assets, without asset paths. The original
+no-query inspection remains available.
+
 Generic edit operations can add/remove/reorder tracks and add/remove/duplicate clips, detach clip audio,
 move clips within and between compatible tracks, trim/slip/split clips,
 insert a synchronized gap or ripple-delete a time range across every track,
