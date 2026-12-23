@@ -58,6 +58,7 @@ export {
   instantiateProjectTemplate,
   validateProjectTemplate,
 } from './project/templates.mjs';
+export { inspectAudioQuality } from './qa/audio-quality.mjs';
 export { inspectCanvasLayout } from './qa/canvas-layout.mjs';
 export { listSafeZonePresets, SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 export { inspectRegionFlicker } from './qa/region-flicker.mjs';
@@ -112,6 +113,7 @@ export {
   setTimelineAudioMix,
   setTimelineClipAudioEffects,
   setTimelineClipAudioState,
+  setTimelineClipColorGrade,
   setTimelineClipFraming,
   setTimelineClipKeyframes,
   setTimelineClipRegionEffects,
@@ -120,6 +122,7 @@ export {
   setTimelineClipState,
   setTimelineClipVideoState,
   setTimelineClipVolumeKeyframes,
+  setTimelineColorGradePresets,
   setTimelineMarker,
   setTimelineOverlay,
   setTimelineProjectState,

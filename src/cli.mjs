@@ -28,6 +28,7 @@ import {
   unregisterProjectAsset,
   verifyProjectAssetsAsync,
 } from './project/assets.mjs';
+import { readTimelineColorLuts } from './project/color-luts.mjs';
 import { composeProjectTemplates } from './project/compose.mjs';
 import { createVideoProject } from './project/create.mjs';
 import { openProjectPackage, saveProjectPackage } from './project/package.mjs';
@@ -38,6 +39,7 @@ import {
   instantiateProjectTemplate,
   validateProjectTemplate,
 } from './project/templates.mjs';
+import { inspectAudioQuality } from './qa/audio-quality.mjs';
 import { inspectCanvasLayout } from './qa/canvas-layout.mjs';
 import { inspectRegionFlicker } from './qa/region-flicker.mjs';
 import { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
@@ -276,8 +278,9 @@ async function main(args) {
     console.log(JSON.stringify({ project, studioData: join(project, 'studio-data', studioId) }, null, 2));
     return;
   }
-  if (command === 'timeline' && commandArgs[0] === 'validate' && commandArgs.length === 2) {
-    validateTimeline(readJson(resolve(commandArgs[1])));
+  if (command === 'timeline' && commandArgs[0] === 'validate' && [2, 3].includes(commandArgs.length)) {
+    const timeline = validateTimeline(readJson(resolve(commandArgs[1])));
+    if (commandArgs[2] !== undefined) readTimelineColorLuts(resolve(commandArgs[2]), timeline);
     console.log('Timeline valid.');
     return;
   }
@@ -294,8 +297,13 @@ async function main(args) {
     console.log(`Wrote ${destination}`);
     return;
   }
-  if (command === 'timeline' && commandArgs[0] === 'inspect' && commandArgs.length === 2) {
-    console.log(JSON.stringify(inspectTimeline(readJson(resolve(commandArgs[1]))), null, 2));
+  if (
+    command === 'timeline' &&
+    commandArgs[0] === 'inspect' &&
+    (commandArgs.length === 2 || commandArgs.length === 3)
+  ) {
+    const query = commandArgs[2] === undefined ? undefined : readJson(resolve(commandArgs[2]));
+    console.log(JSON.stringify(inspectTimeline(readJson(resolve(commandArgs[1])), query), null, 2));
     return;
   }
   if (command === 'timeline' && commandArgs[0] === 'export-otio' && commandArgs.length === 4) {
@@ -917,6 +925,20 @@ async function main(args) {
     if (!report.passed) process.exitCode = 1;
     return;
   }
+  if (command === 'qa' && commandArgs[0] === 'audio' && commandArgs.length >= 2 && commandArgs.length <= 3) {
+    const [, mediaPath, targetsPath] = commandArgs;
+    const report = await runWithInterrupt(
+      (signal) =>
+        inspectAudioQuality(resolve(mediaPath), {
+          ...(targetsPath ? { targets: readJson(resolve(targetsPath)) } : {}),
+          signal,
+        }),
+      'Audio quality inspection',
+    );
+    console.log(JSON.stringify(report, null, 2));
+    if (report.passed === false) process.exitCode = 1;
+    return;
+  }
   if (command === 'import-transcript' && commandArgs.length === 3) {
     const [projectPath, mediaPath, transcriptPath] = commandArgs;
     console.log(JSON.stringify(importProjectTranscript(projectPath, mediaPath, transcriptPath), null, 2));
@@ -936,7 +958,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json] | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>
@@ -949,7 +971,7 @@ async function main(args) {
   analyze <media> <provider-module.mjs> <new-analysis.json> [provider-options.json]
   detect-scenes <media> <new-analysis.json> [options.json]
   scene-review <media> <new-output-directory> [options.json]
-  qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa layout <timeline.json> <options.json>
+  qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa layout <timeline.json> <options.json> | qa audio <media> [targets.json]
   analysis-to-edl <analysis.json> <review-required-edl.json> [options.json]
   approve-edl <reviewed-edl.json> <new-approved-edl.json>
   mistake-candidates <transcript.json> | transcript correct <transcript.json> <corrections.json> <new-transcript.json>

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { hashFileSync as hashFile } from '../files.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { listProjectAssets, registerMediaAsset } from './assets.mjs';
+import { readTimelineColorLuts } from './color-luts.mjs';
 import { validateCompositionSources } from './composition-sources.mjs';
 
 const TEMPLATE_SCHEMA_VERSION = 1;
@@ -217,6 +218,7 @@ function validateManifest(manifest, projectPath) {
   const timeline = readJson(safeJoin(projectPath, manifest.timelinePath));
   validateTimeline(timeline);
   validateCompositionSources(projectPath, timeline, paths.keys());
+  readTimelineColorLuts(projectPath, timeline, paths.keys());
   for (const file of manifest.files) {
     const filePath = safeJoin(projectPath, file.path);
     assertNoSymlinkPath(projectPath, file.path);

@@ -287,6 +287,14 @@ export function getEngineCapabilities(options = {}) {
     },
     render: {
       requirementsAvailable: renderRuntimeAvailable,
+      colorGrading: {
+        available:
+          renderRuntimeAvailable &&
+          ['lut3d', 'lutrgb', 'blend'].every(supportsFilter) &&
+          ['libx264rgb', 'png'].every(supportsEncoder),
+        lutFormats: ['.cube'],
+        lutColorSpaces: ['srgb', 'linear-srgb'],
+      },
       progressCallbacks: {
         supported: true,
         asyncApiOnly: true,

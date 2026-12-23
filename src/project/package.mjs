@@ -20,6 +20,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
 import { validateTimeline } from '../timeline/validate.mjs';
+import { readTimelineColorLuts } from './color-luts.mjs';
 import { validateCompositionSources } from './composition-sources.mjs';
 
 const require = createRequire(import.meta.url);
@@ -145,6 +146,7 @@ export async function saveProjectPackage(projectPath, packagePath) {
   readProjectJson(join(root, 'meta.json'), 'Project metadata');
   const packagedPaths = new Set(files.map((file) => file.path));
   validateCompositionSources(root, timeline, packagedPaths);
+  readTimelineColorLuts(root, timeline, packagedPaths);
   for (const asset of timeline.assets) {
     if (!packagedPaths.has(asset.path)) throw new Error(`Project is missing registered timeline asset: ${asset.path}`);
     for (const proxy of asset.proxies ?? [])
@@ -342,6 +344,7 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
       const timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
       validateTimeline(timeline);
       validateCompositionSources(stagedProject, timeline, expected.keys());
+      readTimelineColorLuts(stagedProject, timeline, expected.keys());
       readProjectJson(join(stagedProject, 'meta.json'), 'Package metadata');
       for (const asset of timeline.assets) {
         const sourcePath = resolve(stagedProject, asset.path);

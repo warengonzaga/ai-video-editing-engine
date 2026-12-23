@@ -6,6 +6,7 @@ import { validateAudioTrackVolumeKeyframes, validateAudioVolumeKeyframes } from 
 import { validateProjectBackgroundColor } from './background.mjs';
 import { validateBlendMode } from './blend-mode.mjs';
 import { resolveCaptionEmphasis } from './captions.mjs';
+import { validateClipColorGrade, validateColorGradePresets } from './color-grade.mjs';
 import { validateVisualKeyframes } from './keyframes.mjs';
 import { validateVisualMask } from './mask.mjs';
 import { validateRegionEffects } from './region-effects.mjs';
@@ -69,6 +70,7 @@ export function validateTimeline(timeline) {
     }
   }
 
+  validateColorGradePresets(timeline.colorGradePresets);
   const assets = new Set();
   for (const asset of timeline.assets) {
     if (!asset || !/^[a-z][a-z0-9-]*$/.test(asset.id ?? '') || assets.has(asset.id))
@@ -221,6 +223,7 @@ export function validateTimeline(timeline) {
       validateTransitions(track, clip);
       validateBlendMode(clip, track.kind);
       validateVisualKeyframes(track, clip);
+      validateClipColorGrade(clip, track, timeline.colorGradePresets);
       if (clip.speedRamp !== undefined) {
         if (
           (track.kind !== 'video' && track.kind !== 'audio') ||

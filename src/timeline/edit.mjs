@@ -785,6 +785,24 @@ export function setTimelineClipKeyframes(timeline, trackId, clipId, keyframes) {
   return validateTimeline(next);
 }
 
+export function setTimelineClipColorGrade(timeline, trackId, clipId, colorGrade) {
+  if (colorGrade === undefined) throw new TypeError('Set colorGrade or use null to clear it.');
+  const next = structuredClone(timeline);
+  const { track, clip } = findClipEntry(next, trackId, clipId);
+  if (track.kind !== 'video') throw new TypeError('Color grades are supported only on video tracks.');
+  if (colorGrade === null) delete clip.colorGrade;
+  else clip.colorGrade = structuredClone(colorGrade);
+  return validateTimeline(next);
+}
+
+export function setTimelineColorGradePresets(timeline, colorGradePresets) {
+  if (colorGradePresets === undefined) throw new TypeError('Set colorGradePresets or use null to clear them.');
+  const next = structuredClone(timeline);
+  if (colorGradePresets === null) delete next.colorGradePresets;
+  else next.colorGradePresets = structuredClone(colorGradePresets);
+  return validateTimeline(next);
+}
+
 export function setTimelineClipRegionEffects(timeline, trackId, clipId, regionEffects) {
   if (regionEffects !== null && !Array.isArray(regionEffects))
     throw new TypeError('regionEffects must be an array or null.');
@@ -1017,6 +1035,8 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-video-state') return setTimelineClipVideoState(timeline, trackId, clipId, operation.state);
   if (type === 'set-clip-state') return setTimelineClipState(timeline, trackId, clipId, operation.state);
   if (type === 'set-keyframes') return setTimelineClipKeyframes(timeline, trackId, clipId, operation.keyframes);
+  if (type === 'set-color-grade') return setTimelineClipColorGrade(timeline, trackId, clipId, operation.colorGrade);
+  if (type === 'set-color-grade-presets') return setTimelineColorGradePresets(timeline, operation.colorGradePresets);
   if (type === 'set-region-effects')
     return setTimelineClipRegionEffects(timeline, trackId, clipId, operation.regionEffects);
   if (type === 'set-framing') return setTimelineClipFraming(timeline, trackId, clipId, operation.framing);
@@ -1028,7 +1048,7 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-project-state') return setTimelineProjectState(timeline, operation.state);
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-region-effects, set-framing, set-track-state, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, or set-overlay.',
   );
 }
 
@@ -1129,6 +1149,7 @@ export function previewTimelineEdit(timeline, operationOrOperations, options = {
   for (const [entity, key] of [
     ['audioMix', 'audioMix'],
     ['audioMastering', 'audioMastering'],
+    ['colorGradePresets', 'colorGradePresets'],
   ]) {
     const beforePresent = timeline[key] !== undefined;
     const afterPresent = edited[key] !== undefined;

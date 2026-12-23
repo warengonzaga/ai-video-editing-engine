@@ -822,6 +822,24 @@ or modify project files. Computed clip end times in the summary are rounded to
 six decimal places to avoid floating-point display noise. Region flicker and
 safe-zone checks are separate commands; see [Region render checks](#region-render-checks).
 
+For bounded inspection, pass a versioned query file to the CLI or pass the same
+object as the second argument to `inspectTimeline`:
+
+```sh
+printf '%s\n' '{"schemaVersion":1,"view":"window","startFrame":240,"endFrame":288,"limit":20}' > query.json
+bun src/cli.mjs timeline inspect timeline.json query.json
+```
+
+`view` can be `summary`, `detail`, or `window`. Detail requires both `trackId`
+and `clipId`. A window uses half-open project-frame bounds and returns clips
+that intersect that range, ordered by track order, clip start, then clip ID.
+The default page size is 50 and the maximum is 200. If `truncated` is true,
+pass the returned `continuation` unchanged with the same window query to get
+the next page. Continuations are tied to the full timeline fingerprint and
+query; edits make them stale. Query results include only selected clip/track
+fields and summaries for referenced assets, without asset paths. The original
+no-query inspection remains available.
+
 Generic edit operations can add/remove/reorder tracks and add/remove/duplicate clips, detach clip audio,
 move clips within and between compatible tracks, trim/slip/split clips,
 insert a synchronized gap or ripple-delete a time range across every track,
@@ -1225,6 +1243,87 @@ reviewable `set-keyframes` timeline operation. It works in a batch and with
 Set `keyframes` to `null` to remove the animation. The JavaScript API exposes
 `setTimelineClipKeyframes(timeline, trackId, clipId, keyframes)`.
 
+### Color correction and grading
+
+Use `colorGrade` on a clip on a video track. It accepts an inline grade object
+or a preset ID from the timeline's top-level `colorGradePresets` map. Both video
+and still images use the same grading controls.
+
+Use a batch with `timeline edit` or `timeline project-edit` to define and apply
+a reusable grade. The following batch uses an existing 3D LUT at
+`assets/looks/soft.cube` inside the project.
+
+```json
+[
+  {
+    "type": "set-color-grade-presets",
+    "colorGradePresets": {
+      "soft-warm": {
+        "exposure": 0.25,
+        "temperature": 0.2,
+        "tint": -0.05,
+        "lift": [0.01, 0.01, 0.02],
+        "gamma": [1.05, 1, 1],
+        "gain": [1, 1, 0.95],
+        "curves": { "rgb": [[0, 0], [0.5, 0.55], [1, 1]] },
+        "selectiveHue": [
+          { "centerDegrees": 210, "widthDegrees": 70, "saturation": 0.8 }
+        ],
+        "lut": { "path": "assets/looks/soft.cube", "colorSpace": "srgb", "intensity": 0.65 }
+      }
+    }
+  },
+  {
+    "type": "set-color-grade",
+    "trackId": "video-main",
+    "clipId": "b-roll",
+    "colorGrade": "soft-warm"
+  }
+]
+```
+
+The SDK exposes `setTimelineClipColorGrade(timeline, trackId, clipId, colorGrade)`
+and `setTimelineColorGradePresets(timeline, colorGradePresets)`. Pass `null` to
+clear a grade or the preset map. Setting the preset map replaces it in full.
+A preset must exist as long as any clip references it. Use `timeline inspect`
+to see the clip assignments and the preset map, or `timeline preview-edit` to
+review proposed changes.
+
+| Control | Range and behavior |
+| --- | --- |
+| `exposure` | −4 to +4 stops in linear light. Default 0. |
+| `temperature`, `tint` | −1 to +1, default 0. Positive temperature warms red relative to blue. Positive tint shifts green toward magenta. These controls balance RGB channels. |
+| `lift`, `gamma`, `gain` | RGB triplets in channel order. Lift is −1 to 1, gamma is 0.1 to 4, and gain is 0 to 4. Defaults are `[0, 0, 0]`, `[1, 1, 1]`, and `[1, 1, 1]`. |
+| `curves` | Use `rgb`, `red`, `green`, or `blue` with 2 to 32 normalized `[input, output]` points per channel. Inputs increase strictly from 0 to 1. Each curve interpolates linearly between points. |
+| `selectiveHue` | Up to eight HSV ranges, applied in order. Use `centerDegrees` from 0 to 360, `widthDegrees` from 30 to 360, optional `hueDegrees` from −180 to 180, and optional `saturation` from 0 to 2. The shift and saturation multiplier are strongest at the center and taper to zero adjustment at the edges. Gray pixels stay neutral. |
+| `lut` | A project-relative `.cube` path, an explicit `colorSpace` of `srgb` or `linear-srgb`, and optional `intensity` from 0 to 1 (default 1). Intensity blends the LUT result with the corrected image in display RGB. |
+
+The grade runs exposure and white balance first, then lift, gamma, and gain,
+the master and per-channel curves, selective hue, and the LUT. The correction
+stage uses a 33×33×33 interpolated grid. Existing visual keyframes still apply
+in the compositor after the grade.
+
+Use SDR media in the sRGB/BT.709 gamut, with source RGB values treated as
+sRGB-encoded after decoding. `linear-srgb` converts to linear light around the
+LUT lookup. Convert HDR, log, and wide-gamut footage to SDR before grading.
+Graded still images retain their alpha channel. The graded video proxy is opaque.
+
+The LUT reader accepts 3D cubes with an edge size of 2 to 65, red changing
+fastest, and optional `DOMAIN_MIN`/`DOMAIN_MAX` or `LUT_3D_INPUT_RANGE`.
+The renderer clamps values outside the LUT's input domain to its edge.
+Use `timeline validate <timeline.json> <project>` to validate LUT files and
+settings together. Keep LUT files inside the project so `.aivee` packages
+and templates can bundle them. Composition namespaces preset IDs and rebases
+LUT paths for each section.
+
+Use `timeline render-range <project> <timeline.json> <start> <end> <out.mp4>`
+to preview the grade, and `timeline render` for the whole timeline. Both use
+the same grade and preserve source timing and separate audio tracks. Each
+render prepares a temporary graded source per asset, stream, and grade in use,
+including range previews.
+
+### Clip framing and playback
+
 Use `set-framing` to reviewably change a video's static fit or normalized
 viewport after adding it to the timeline. Partial updates preserve unspecified
 fields; set a field to `null` to restore its inherited/default value:
@@ -1510,6 +1609,38 @@ requirements, and [`docs/handoff.md`](handoff.md) for the full project
 context, validation state, and consolidated remaining-work checklist.
 
 ## Region render checks
+
+`qa audio` measures decoded loudness in the delivered media file. It checks the
+selected audio stream after encoding and does not alter the file. Pass a JSON
+target object to compare the measured values; without targets it reports
+measurements and state only. A local preview does not certify whole-program
+delivery loudness. Missing FFmpeg tools or the `loudnorm` filter are reported as
+tool diagnostics, separately from failed targets.
+
+```sh
+bun src/cli.mjs qa audio renders/final.mp4
+bun src/cli.mjs qa audio renders/final.mp4 audio-targets.json
+```
+
+The target file can contain `integratedLoudnessLUFS` with optional
+`toleranceLU`, `maxTruePeakDBTP`, and `maxLoudnessRangeLU`. Integrated loudness
+uses an exact match when `toleranceLU` is omitted; the report records this as a
+zero tolerance. For example:
+
+```json
+{
+  "integratedLoudnessLUFS": -16,
+  "toleranceLU": 1,
+  "maxTruePeakDBTP": -1.5
+}
+```
+
+The JavaScript API is `inspectAudioQuality(mediaPath, { targets, audioStream })`.
+`audioStream` is the zero-based ordinal among audio streams and defaults to 0.
+The report includes stream identity, decoded integrated LUFS, true peak in dBTP,
+loudness range, timing deltas, explicit `measured`, `silent`, `missing`, or
+`unmeasurable` state, and named target violations. `passed` is `null` when no
+targets were supplied. The CLI exits 1 when a target fails or cannot be measured.
 
 `qa flicker` measures a rendered video inside one or more named regions.
 `qa safe-zone` checks timeline layer bounds, including captions, or
