@@ -351,6 +351,11 @@ try {
     ],
   };
 
+  const templatePath = join(root, 'render-roundtrip-template');
+  exportProjectTemplate(projectPath, templatePath, {
+    slots: [{ id: 'caption', type: 'text', clipId: 'smoke-caption', default: 'Engine render smoke' }],
+    renderSettings: { quality: 'draft', options: { useProxies: true } },
+  });
   const render = await renderSavedTimelineAsync(projectPath, timeline, outputPath, 'draft', {
     timeoutSeconds: 180,
     useProxies: true,
@@ -369,11 +374,6 @@ try {
   const atCue = readCenterPixel(render.output, visualCueFrame);
   assert.ok(beforeCue < 80, `Visual cue appeared before its expected start: luma ${beforeCue}`);
   assert.ok(atCue > 180, `Visual cue was missing at its expected start: luma ${atCue}`);
-  const templatePath = join(root, 'render-roundtrip-template');
-  exportProjectTemplate(projectPath, templatePath, {
-    slots: [{ id: 'caption', type: 'text', clipId: 'smoke-caption', default: 'Engine render smoke' }],
-    renderSettings: { quality: 'draft', options: { useProxies: true } },
-  });
   const roundtripProjectPath = instantiateProjectTemplate(
     templatePath,
     'render-roundtrip',
