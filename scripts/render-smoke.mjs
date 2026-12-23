@@ -1301,7 +1301,8 @@ async function checkComposedMixRender() {
     ['unmastered', source, { ...reference, audioMastering: undefined }],
   ]) {
     const output = join(directory, `${name}.mp4`);
-    const result = await renderTimelineAsync(project, timeline, output);
+    const render = project === reopened ? renderTimelineAsync : renderSavedTimelineAsync;
+    const result = await render(project, timeline, output);
     const media = probeMedia(output);
     assert.equal(media.frameRate, 30000 / 1001);
     const { videoStartSeconds, videoDurationSeconds, audioStartSeconds, audioDurationSeconds } = media.streamTiming;
