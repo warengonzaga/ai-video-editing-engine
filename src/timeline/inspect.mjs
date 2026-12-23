@@ -1,8 +1,11 @@
+import { frameRateNumber } from '../media/frame-rate.mjs';
+import { timelineFingerprint } from './fingerprint.mjs';
 import { validateTimeline } from './validate.mjs';
 
 /** Return a compact, deterministic editing overview for agents and review tools. */
-export function inspectTimeline(timeline) {
+export function inspectTimeline(timeline, query) {
   validateTimeline(timeline);
+  if (query !== undefined) return inspectTimelineQuery(timeline, query);
   const assets = new Map(timeline.assets.map((asset) => [asset.id, asset]));
   const tracks = [...timeline.tracks]
     .sort((left, right) => left.order - right.order)
@@ -81,7 +84,246 @@ export function inspectTimeline(timeline) {
   };
 }
 
-function inspectClip(track, clip, asset) {
+function inspectTimelineQuery(timeline, query) {
+  if (!query || typeof query !== 'object' || Array.isArray(query) || query.schemaVersion !== 1) {
+    throw new TypeError('Timeline inspection query must be an object with schemaVersion 1.');
+  }
+  const fingerprint = timelineFingerprint(timeline);
+  if (query.view === 'summary') {
+    assertQueryFields(query, ['schemaVersion', 'view']);
+    const clipCounts = Object.fromEntries(
+      ['video', 'audio', 'overlay'].map((kind) => [
+        kind,
+        timeline.tracks.filter((track) => track.kind === kind).reduce((total, track) => total + track.clips.length, 0),
+      ]),
+    );
+    return {
+      schemaVersion: 1,
+      view: 'summary',
+      timelineSha256: fingerprint,
+      totalMatches: Object.values(clipCounts).reduce((total, count) => total + count, 0),
+      truncated: false,
+      continuation: null,
+      summary: {
+        assetCount: timeline.assets.length,
+        trackCount: timeline.tracks.length,
+        clipCount: Object.values(clipCounts).reduce((total, count) => total + count, 0),
+        clipCounts,
+        markerCount: timeline.markers?.length ?? 0,
+      },
+      project: {
+        id: timeline.project.id,
+        width: timeline.project.width,
+        height: timeline.project.height,
+        fps: timeline.project.fps,
+        durationSeconds: timeline.project.durationSeconds,
+        ...(timeline.project.sourceFit === undefined ? {} : { sourceFit: timeline.project.sourceFit }),
+        ...(timeline.project.backgroundColor === undefined
+          ? {}
+          : { backgroundColor: timeline.project.backgroundColor }),
+      },
+    };
+  }
+  if (query.view === 'detail') {
+    assertQueryFields(query, ['schemaVersion', 'view', 'trackId', 'clipId']);
+    if (typeof query.trackId !== 'string' || !query.trackId || typeof query.clipId !== 'string' || !query.clipId) {
+      throw new TypeError('Timeline detail query requires non-empty trackId and clipId.');
+    }
+    const track = timeline.tracks.find((candidate) => candidate.id === query.trackId);
+    if (!track) throw new Error(`Unknown track ${query.trackId}.`);
+    const clip = track.clips.find((candidate) => candidate.id === query.clipId);
+    if (!clip) throw new Error(`Unknown clip ${query.clipId} on track ${query.trackId}.`);
+    const match = inspectQueryMatch(track, clip);
+    return {
+      schemaVersion: 1,
+      view: 'detail',
+      timelineSha256: fingerprint,
+      totalMatches: 1,
+      truncated: false,
+      continuation: null,
+      matches: [match],
+      assets:
+        clip.assetId === undefined
+          ? []
+          : [inspectAssetSummary(timeline.assets.find((candidate) => candidate.id === clip.assetId))],
+    };
+  }
+  if (query.view !== 'window') throw new TypeError('Timeline inspection view must be summary, detail, or window.');
+  assertQueryFields(query, ['schemaVersion', 'view', 'startFrame', 'endFrame', 'limit', 'continuation']);
+  if (
+    !Number.isSafeInteger(query.startFrame) ||
+    query.startFrame < 0 ||
+    !Number.isSafeInteger(query.endFrame) ||
+    query.endFrame <= query.startFrame
+  ) {
+    throw new TypeError('Timeline window requires safe integer bounds with 0 <= startFrame < endFrame.');
+  }
+  const limit = query.limit ?? 50;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
+    throw new TypeError('Timeline inspection limit must be an integer from 1 to 200.');
+  }
+  const queryKey = JSON.stringify({
+    schemaVersion: 1,
+    view: 'window',
+    startFrame: query.startFrame,
+    endFrame: query.endFrame,
+    limit,
+  });
+  const offset = decodeContinuation(query.continuation, fingerprint, queryKey);
+  const fps = frameRateNumber(timeline.project.fps);
+  const startSeconds = query.startFrame / fps;
+  const endSeconds = query.endFrame / fps;
+  const candidates = timeline.tracks
+    .slice()
+    .sort((left, right) => left.order - right.order || compareText(left.id, right.id))
+    .flatMap((track) =>
+      track.clips
+        .filter((clip) => clip.timelineStart < endSeconds && clip.timelineStart + clip.durationSeconds > startSeconds)
+        .sort((left, right) => left.timelineStart - right.timelineStart || compareText(left.id, right.id))
+        .map((clip) => ({ track, clip })),
+    );
+  if (offset > candidates.length) throw new TypeError('Timeline continuation offset is invalid.');
+  const matches = candidates.slice(offset, offset + limit).map(({ track, clip }) => inspectQueryMatch(track, clip));
+  const nextOffset = offset + matches.length;
+  const continuation =
+    nextOffset < candidates.length
+      ? encodeContinuation({ schemaVersion: 1, fingerprint, queryKey, offset: nextOffset })
+      : null;
+  return {
+    schemaVersion: 1,
+    view: 'window',
+    timelineSha256: fingerprint,
+    totalMatches: candidates.length,
+    truncated: continuation !== null,
+    continuation,
+    matches,
+    assets: [
+      ...new Map(
+        matches
+          .filter((match) => match.clip.assetId !== null)
+          .map((match) => [
+            match.clip.assetId,
+            inspectAssetSummary(timeline.assets.find((asset) => asset.id === match.clip.assetId)),
+          ]),
+      ).values(),
+    ],
+  };
+}
+
+function inspectQueryMatch(track, clip) {
+  return {
+    track: inspectTrack(track),
+    clip: inspectClip(track, clip, null, true),
+  };
+}
+
+function inspectTrack(track) {
+  const result = { id: track.id, kind: track.kind, order: track.order };
+  for (const field of [
+    'name',
+    'visible',
+    'muted',
+    'solo',
+    'locked',
+    'volume',
+    'volumeKeyframes',
+    'audioEffects',
+    'allowOverlap',
+  ]) {
+    if (track[field] !== undefined) result[field] = structuredClone(track[field]);
+  }
+  return result;
+}
+
+function inspectAssetSummary(asset) {
+  const result = { id: asset.id };
+  for (const field of [
+    'type',
+    'durationSeconds',
+    'width',
+    'height',
+    'frameRate',
+    'hasAudio',
+    'videoStreams',
+    'audioStreams',
+  ]) {
+    if (asset[field] === undefined) continue;
+    if (field === 'videoStreams') {
+      result[field] = asset[field].map((stream) =>
+        selectFields(stream, [
+          'index',
+          'streamIndex',
+          'codec',
+          'width',
+          'height',
+          'frameRate',
+          'startSeconds',
+          'durationSeconds',
+          'timeBase',
+        ]),
+      );
+    } else if (field === 'audioStreams') {
+      result[field] = asset[field].map((stream) =>
+        selectFields(stream, [
+          'index',
+          'streamIndex',
+          'codec',
+          'channels',
+          'channelLayout',
+          'sampleRate',
+          'startSeconds',
+          'durationSeconds',
+          'timeBase',
+          'language',
+          'title',
+        ]),
+      );
+    } else {
+      result[field] = structuredClone(asset[field]);
+    }
+  }
+  return result;
+}
+
+function selectFields(value, fields) {
+  return Object.fromEntries(
+    fields.filter((field) => value[field] !== undefined).map((field) => [field, structuredClone(value[field])]),
+  );
+}
+
+function assertQueryFields(query, allowed) {
+  for (const field of Object.keys(query)) {
+    if (!allowed.includes(field)) throw new TypeError(`Unknown timeline inspection query field ${field}.`);
+  }
+}
+
+function encodeContinuation(value) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function decodeContinuation(token, fingerprint, queryKey) {
+  if (token === undefined) return 0;
+  if (typeof token !== 'string' || !token) throw new TypeError('Timeline continuation must be a non-empty string.');
+  let value;
+  try {
+    value = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+  } catch {
+    throw new TypeError('Timeline continuation is invalid.');
+  }
+  if (value?.schemaVersion !== 1 || !Number.isSafeInteger(value.offset) || value.offset < 0) {
+    throw new TypeError('Timeline continuation is invalid.');
+  }
+  if (value.fingerprint !== fingerprint)
+    throw new Error('Timeline continuation is stale because the timeline fingerprint changed.');
+  if (value.queryKey !== queryKey) throw new Error('Timeline continuation does not match this query.');
+  return value.offset;
+}
+
+function compareText(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function inspectClip(track, clip, asset, complete = false) {
   const result = {
     id: clip.id,
     assetId: clip.assetId ?? null,
@@ -104,6 +346,7 @@ function inspectClip(track, clip, asset) {
       ...(clip.videoStreamIndex === undefined ? {} : { videoStreamIndex: clip.videoStreamIndex }),
     };
   }
+  if (complete && clip.audioStreamIndex !== undefined) result.audioStreamIndex = clip.audioStreamIndex;
   for (const field of [
     'text',
     'x',
@@ -143,6 +386,11 @@ function inspectClip(track, clip, asset) {
     'sourceFit',
   ]) {
     if (clip[field] !== undefined) result[field] = structuredClone(clip[field]);
+  }
+  if (complete) {
+    for (const field of ['composition', 'compositionTimeOffsetSeconds', 'fit', 'wordWrap', 'wordsPerLine']) {
+      if (clip[field] !== undefined) result[field] = structuredClone(clip[field]);
+    }
   }
   return result;
 }
