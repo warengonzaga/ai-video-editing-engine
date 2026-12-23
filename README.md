@@ -5,9 +5,14 @@
 </p>
 
 <p align="center">
-  <strong>A local-first video editing CLI and API for AI workflows.</strong><br>
-  Build timelines, review edits, compose layers, and render locally.
+  <strong>Command and preview. Your AI handles the editing.</strong><br>
+  AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>.
 </p>
+
+AI agents use the CLI, JavaScript API, or code to make targeted edits to an
+editable timeline and render previews. People direct the creative intent, review
+the result, and decide what to render. Agents can work with structured edits
+instead of operating a human timeline GUI.
 
 ## ✨ Features
 
