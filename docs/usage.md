@@ -81,7 +81,10 @@ sources, edit history, and other regular project files. It skips project
 saving or opening. It rejects symbolic links, unsafe or colliding archive
 paths, unsupported format versions, oversized entries, and integrity failures.
 Credential-looking filenames or small text files containing common credential
-patterns are refused. Remove or relocate sensitive files before saving.
+patterns are refused. Native composition clips must reference an included,
+regular project file, so missing, excluded, unsafe, or directory sources fail
+before save or open publishes a package or project. Remove or relocate sensitive
+files before saving.
 
 Packages use a versioned ZIP manifest and SHA-256 hashes for included files.
 Version 1 supports files up to 2 GiB each and 8 GiB total, and rejects entries
@@ -112,10 +115,12 @@ directory projects remain supported.
 An AIVEE template is a directory containing a versioned `template.json` and a
 checksummed copy of project source under `project/`. Export includes the
 timeline, project metadata, HTML/composition code, and assets, while omitting
-render outputs. It refuses symbolic links and credential-like files. AIVEE
-copies source code as data; it does not execute template code during export,
+render outputs and generated `.hyperframes/` state. It refuses symbolic links
+and credential-like files. AIVEE copies source code as data; it does not execute
+template code during export,
 validation, inspection, or instantiation. The current engine major version and
-template schema version must match when a template is opened.
+template schema version must match when a template is opened. Native composition
+clips must reference regular files included in the template manifest.
 
 Declare only values that should change in a slots JSON file. Text slots target
 an existing text overlay by stable clip ID; media slots target a typed asset

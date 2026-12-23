@@ -20,6 +20,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
 import { validateTimeline } from '../timeline/validate.mjs';
+import { validateCompositionSources } from './composition-sources.mjs';
 
 const require = createRequire(import.meta.url);
 const yauzl = require('yauzl');
@@ -135,13 +136,15 @@ export async function saveProjectPackage(projectPath, packagePath) {
   if (basename(output).toLowerCase().endsWith('.aivee') === false)
     throw new TypeError('Project package files must use the .aivee extension.');
   if (existsSync(output)) throw new Error(`Package already exists: ${output}`);
+  const timeline = readProjectJson(join(root, 'timeline.json'), 'Project timeline');
+  validateTimeline(timeline);
+  validateCompositionSources(root, timeline);
   const files = await projectFiles(root);
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   if (totalSize > MAX_TOTAL_BYTES) throw new RangeError('Project exceeds the 8 GiB package limit.');
   readProjectJson(join(root, 'meta.json'), 'Project metadata');
-  const timeline = readProjectJson(join(root, 'timeline.json'), 'Project timeline');
-  validateTimeline(timeline);
   const packagedPaths = new Set(files.map((file) => file.path));
+  validateCompositionSources(root, timeline, packagedPaths);
   for (const asset of timeline.assets) {
     if (!packagedPaths.has(asset.path)) throw new Error(`Project is missing registered timeline asset: ${asset.path}`);
     for (const proxy of asset.proxies ?? [])
@@ -338,6 +341,7 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
       }
       const timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
       validateTimeline(timeline);
+      validateCompositionSources(stagedProject, timeline, expected.keys());
       readProjectJson(join(stagedProject, 'meta.json'), 'Package metadata');
       for (const asset of timeline.assets) {
         const sourcePath = resolve(stagedProject, asset.path);

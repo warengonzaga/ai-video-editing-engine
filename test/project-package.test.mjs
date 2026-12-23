@@ -7,12 +7,15 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import test from 'node:test';
 import yazl from 'yazl';
 import {
   createVideoProject,
@@ -20,6 +23,7 @@ import {
   getTimelineFileHistory,
   openProjectPackage,
   registerMediaAsset,
+  renderTimelineAsync,
   saveProjectPackage,
   verifyProjectAssets,
 } from '../src/index.mjs';
@@ -238,6 +242,198 @@ test('refuses npm authentication config and token assignments before packaging',
   const archive = join(root, 'npm-auth-config.aivee');
   await assert.rejects(saveProjectPackage(project, archive), /credentials/);
   assert.equal(existsSync(archive), false);
+});
+
+test('validates native composition sources before save and staged open without executing source', async () => {
+  const projects = join(root, 'composition-projects');
+  const project = createVideoProject(root, 'composition-source', { durationSeconds: 1, width: 160, height: 90 });
+  const timelinePath = join(project, 'timeline.json');
+  const originalTimeline = readFileSync(timelinePath);
+  const timeline = JSON.parse(originalTimeline);
+  timeline.tracks[2].clips.push({
+    id: 'lower-third',
+    composition: 'compositions/nested/lower-third.html',
+    timelineStart: 0,
+    durationSeconds: 1,
+  });
+  writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+  mkdirSync(join(project, 'compositions', 'nested'), { recursive: true });
+  const source =
+    '<div id="lower-third" data-composition-id="lower-third" data-start="0" data-duration="1" data-width="160" data-height="90" style="position:absolute;inset:0;background:rgb(180,20,35)"></div><script>globalThis.__aiveeCompositionSideEffect = true;</script>\n';
+  writeFileSync(join(project, 'compositions', 'nested', 'lower-third.html'), source);
+  const archive = join(root, 'composition-source.aivee');
+  const saved = await saveProjectPackage(project, archive);
+  assert.ok(saved.fileCount > 0);
+  assert.equal(readFileSync(timelinePath, 'utf8'), `${JSON.stringify(timeline, null, 2)}\n`);
+  assert.equal(globalThis.__aiveeCompositionSideEffect, undefined);
+  const movedProjects = join(root, 'composition-moved-projects');
+  const opened = await openProjectPackage(archive, 'moved', { projectsDirectory: movedProjects });
+  assert.equal(readFileSync(join(opened.projectPath, 'compositions/nested/lower-third.html'), 'utf8'), source);
+  assert.equal(globalThis.__aiveeCompositionSideEffect, undefined);
+  const rejectedProject = createVideoProject(root, 'invalid-composition', { durationSeconds: 1 });
+  const rejectedTimelinePath = join(rejectedProject, 'timeline.json');
+  const before = readFileSync(rejectedTimelinePath);
+  const baseTimeline = JSON.parse(before);
+  const cases = [
+    ['missing', 'compositions/absent.html', 'COMPOSITION_SOURCE_MISSING'],
+    ['excluded', 'renders/excluded.html', 'COMPOSITION_SOURCE_NOT_INCLUDED'],
+    ['directory', 'compositions/source-directory', 'COMPOSITION_SOURCE_INVALID_ENTRY'],
+    ['escape', '../outside.html', 'COMPOSITION_SOURCE_ESCAPE'],
+    ['invalid', 'compositions//invalid.html', 'COMPOSITION_SOURCE_INVALID_PATH'],
+  ];
+  mkdirSync(join(rejectedProject, 'compositions', 'source-directory'), { recursive: true });
+  mkdirSync(join(rejectedProject, 'renders'), { recursive: true });
+  writeFileSync(join(rejectedProject, 'renders', 'excluded.html'), '<div>ignored by package</div>');
+  for (const [name, composition, code] of cases) {
+    const candidate = structuredClone(baseTimeline);
+    candidate.tracks[2].clips.push({ id: `bad-${name}`, composition, timelineStart: 0, durationSeconds: 1 });
+    writeFileSync(rejectedTimelinePath, `${JSON.stringify(candidate, null, 2)}\n`);
+    const rejectedArchive = join(root, `bad-${name}.aivee`);
+    await assert.rejects(saveProjectPackage(rejectedProject, rejectedArchive), (error) => {
+      assert.equal(error.code, code);
+      assert.match(error.message, /track .* clip/);
+      return true;
+    });
+    assert.equal(existsSync(rejectedArchive), false);
+    assert.equal(existsSync(join(projects, `bad-${name}`)), false);
+    if (name === 'missing') {
+      const cliArchive = join(root, 'bad-cli-composition.aivee');
+      const cliResult = runCli(['project', 'save', rejectedProject, cliArchive]);
+      assert.notEqual(cliResult.status, 0);
+      assert.match(cliResult.stderr, /COMPOSITION_SOURCE_MISSING/);
+      assert.equal(existsSync(cliArchive), false);
+    }
+  }
+  const symlinkSource = join(rejectedProject, 'compositions', 'linked.html');
+  try {
+    symlinkSync(join(project, 'compositions', 'nested', 'lower-third.html'), symlinkSource);
+    const candidate = structuredClone(baseTimeline);
+    candidate.tracks[2].clips.push({
+      id: 'bad-symlink',
+      composition: 'compositions/linked.html',
+      timelineStart: 0,
+      durationSeconds: 1,
+    });
+    writeFileSync(rejectedTimelinePath, `${JSON.stringify(candidate, null, 2)}\n`);
+    await assert.rejects(saveProjectPackage(rejectedProject, join(root, 'bad-symlink.aivee')), (error) => {
+      assert.equal(error.code, 'COMPOSITION_SOURCE_SYMLINK');
+      assert.equal(error.path, 'compositions/linked.html');
+      assert.equal(error.trackId, 'overlay-main');
+      assert.equal(error.clipId, 'bad-symlink');
+      return true;
+    });
+  } finally {
+    writeFileSync(rejectedTimelinePath, before);
+  }
+  assert.equal(readFileSync(rejectedTimelinePath).toString(), before.toString());
+});
+
+test('trusted native composition renders matching frames after package move and open', {
+  timeout: 30_000,
+}, async (context) => {
+  const browser = [
+    process.env.HYPERFRAMES_BROWSER_PATH,
+    process.env.CHROME_PATH,
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].find((candidate) => candidate && existsSync(candidate));
+  if (!browser) return context.skip('A local Chromium browser is not installed.');
+  const previousBrowser = process.env.HYPERFRAMES_BROWSER_PATH;
+  const previousCache = process.env.HYPERFRAMES_CACHE_DIR;
+  process.env.HYPERFRAMES_BROWSER_PATH = browser;
+  process.env.HYPERFRAMES_CACHE_DIR = join(root, '.hyperframes-cache');
+  try {
+    const project = createVideoProject(root, 'composition-render-source', {
+      durationSeconds: 1,
+      width: 160,
+      height: 90,
+    });
+    const timelinePath = join(project, 'timeline.json');
+    const timeline = JSON.parse(readFileSync(timelinePath, 'utf8'));
+    timeline.tracks[2].clips.push({
+      id: 'portable-lower-third',
+      composition: 'compositions/lower-third.html',
+      timelineStart: 0,
+      durationSeconds: 1,
+    });
+    writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+    mkdirSync(join(project, 'compositions'), { recursive: true });
+    writeFileSync(
+      join(project, 'compositions', 'lower-third.html'),
+      '<div id="lower-third" data-composition-id="lower-third" data-start="0" data-duration="1" data-width="160" data-height="90" style="position:absolute;inset:0;background:rgb(180,20,35)"></div>\n',
+    );
+    const archive = join(root, 'composition-render.aivee');
+    await saveProjectPackage(project, archive);
+    const opened = await openProjectPackage(archive, 'composition-render-copy', {
+      projectsDirectory: join(root, 'composition-render-projects'),
+    });
+    const originalRender = await renderTimelineAsync(
+      project,
+      timeline,
+      join(project, 'renders', 'original-frames'),
+      'draft',
+      { format: 'png-sequence', workers: 1 },
+    );
+    const movedTimeline = JSON.parse(readFileSync(join(opened.projectPath, 'timeline.json'), 'utf8'));
+    const movedRender = await renderTimelineAsync(
+      opened.projectPath,
+      movedTimeline,
+      join(opened.projectPath, 'renders', 'moved-frames'),
+      'draft',
+      { format: 'png-sequence', workers: 1 },
+    );
+    const firstFrame = (directory) =>
+      readdirSync(directory)
+        .filter((name) => name.endsWith('.png'))
+        .sort()[0];
+    const originalFrame = readFileSync(join(originalRender.output, firstFrame(originalRender.output)));
+    const movedFrame = readFileSync(join(movedRender.output, firstFrame(movedRender.output)));
+    assert.equal(
+      createHash('sha256').update(originalFrame).digest('hex'),
+      createHash('sha256').update(movedFrame).digest('hex'),
+    );
+  } finally {
+    if (previousBrowser === undefined) delete process.env.HYPERFRAMES_BROWSER_PATH;
+    else process.env.HYPERFRAMES_BROWSER_PATH = previousBrowser;
+    if (previousCache === undefined) delete process.env.HYPERFRAMES_CACHE_DIR;
+    else process.env.HYPERFRAMES_CACHE_DIR = previousCache;
+  }
+});
+
+test('staged open rejects an unresolved composition in an otherwise coherent archive', async () => {
+  const archiveProject = createVideoProject(root, 'archive-composition', {
+    durationSeconds: 1,
+    width: 160,
+    height: 90,
+  });
+  const timeline = JSON.parse(readFileSync(join(archiveProject, 'timeline.json'), 'utf8'));
+  timeline.tracks[2].clips.push({
+    id: 'missing-lower-third',
+    composition: 'compositions/absent.html',
+    timelineStart: 0,
+    durationSeconds: 1,
+  });
+  const files = [
+    ['meta.json', readFileSync(join(archiveProject, 'meta.json'), 'utf8')],
+    ['timeline.json', `${JSON.stringify(timeline, null, 2)}\n`],
+    ['compositions/available.html', '<main>present</main>\n'],
+  ];
+  const records = files.map(([path, data]) => ({
+    path,
+    size: Buffer.byteLength(data),
+    mode: 0o644,
+    sha256: createHash('sha256').update(data).digest('hex'),
+  }));
+  const manifest = JSON.stringify({ format: 'aivee-project', formatVersion: 1, files: records });
+  const archive = join(root, 'coherent-missing-composition.aivee');
+  await writeZip(archive, [['manifest.json', manifest], ...files]);
+  const projects = join(root, 'coherent-missing-opened');
+  await assert.rejects(openProjectPackage(archive, 'missing-native-source', { projectsDirectory: projects }), {
+    code: 'COMPOSITION_SOURCE_MISSING',
+  });
+  assert.equal(existsSync(join(projects, 'missing-native-source')), false);
+  assert.deepEqual((await import('node:fs')).readdirSync(projects), []);
 });
 
 test('rejects missing referenced assets and exercises CLI package save and open', async () => {
