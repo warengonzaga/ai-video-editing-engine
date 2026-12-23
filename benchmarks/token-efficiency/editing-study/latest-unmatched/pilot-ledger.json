@@ -1,0 +1,4238 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-23T08:37:40.714Z",
+  "note": "Sanitized local pilot evidence. No authorization headers, credential values, raw response bodies or private media are included.",
+  "model": "gpt-6-luna",
+  "runs": [
+    {
+      "id": "2026-12-23T08-01-37.788Z-b8a13393",
+      "summary": {
+        "status": "stopped",
+        "requestCount": 1,
+        "screenshotCount": 0,
+        "priorUnreconciledEstimateUsd": 0.00273145,
+        "unknownPriorUsageReserveUsd": 1,
+        "reservedWorstCaseUsd": 1.21426745,
+        "newlyMeasuredRateCostUsd": 0,
+        "knownPlusNewEstimateUsd": 0.00273145,
+        "error": "Stopped on one network/redirect failure. No automatic retry; details suppressed.",
+        "qa": []
+      },
+      "apiRecords": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 1,
+          "failed": true,
+          "reason": "network-or-redirect-error",
+          "requestBytes": 3370,
+          "screenshot": null
+        }
+      ],
+      "actions": [],
+      "qa": []
+    },
+    {
+      "id": "2026-12-23T08-04-51.402Z-ba2707cd",
+      "summary": {
+        "status": "stopped",
+        "requestCount": 10,
+        "screenshotCount": 5,
+        "priorUnreconciledEstimateUsd": 0.00273145,
+        "priorFailedRequestReserveUsd": 0.211536,
+        "unknownPriorUsageReserveUsd": 1,
+        "reservedWorstCaseUsd": 3.3296274500000007,
+        "newlyMeasuredRateCostUsd": 0.00158548,
+        "knownPlusNewEstimateUsd": 0.00431693,
+        "error": "Visible Kdenlive render did not complete within bound.",
+        "qa": [
+          {
+            "arm": "aivee",
+            "task": 1,
+            "renderElapsedMs": 35609,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-04-51.402Z-ba2707cd/aivee-task-1.mp4",
+            "durationSeconds": 4,
+            "qaPassed": true,
+            "qaErrors": [],
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "120",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "188",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              }
+            ]
+          }
+        ]
+      },
+      "apiRecords": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 1,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1159,
+          "requestBytes": 3370,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 597,
+            "cachedInputTokens": 0,
+            "outputTokens": 33
+          },
+          "rateCostUsd": 0.00007620000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "edit_current",
+              "arguments": "{\"operation\":{\"type\":\"trim-linked-pair\",\"sourceIn\":0,\"sourceOut\":4}}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 2,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 10765,
+          "requestBytes": 6796,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2012,
+            "cachedInputTokens": 0,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00020820000000000002,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "validate_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 3,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 8770,
+          "requestBytes": 2950,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2332,
+            "cachedInputTokens": 2009,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00005939,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 4,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1584,
+          "requestBytes": 4963,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 3161,
+            "cachedInputTokens": 2329,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00011349000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 5,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1645,
+          "requestBytes": 5515,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 4128,
+            "cachedInputTokens": 3158,
+            "outputTokens": 52
+          },
+          "rateCostUsd": 0.00015458,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": []
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 6,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 4395,
+          "requestBytes": 123984,
+          "screenshot": {
+            "sha256": "99feee75d9710e342b62289abc7dea3753f3ca14ed10e44d8c387bae2f02cb9b",
+            "bytes": 90570
+          },
+          "usage": {
+            "inputTokens": 847,
+            "cachedInputTokens": 0,
+            "outputTokens": 504
+          },
+          "rateCostUsd": 0.0003367,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"drag\",\"x\":296,\"y\":660,\"button\":\"left\",\"fromX\":296,\"fromY\":660,\"toX\":233,\"toY\":660,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 7,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 3238,
+          "requestBytes": 123419,
+          "screenshot": {
+            "sha256": "99feee75d9710e342b62289abc7dea3753f3ca14ed10e44d8c387bae2f02cb9b",
+            "bytes": 90570
+          },
+          "usage": {
+            "inputTokens": 1660,
+            "cachedInputTokens": 0,
+            "outputTokens": 312
+          },
+          "rateCostUsd": 0.000322,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"drag\",\"x\":295,\"y\":730,\"button\":\"left\",\"fromX\":295,\"fromY\":730,\"toX\":233,\"toY\":730,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 8,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2311,
+          "requestBytes": 130359,
+          "screenshot": {
+            "sha256": "9878c70e79722af1bd2b3ee553f95ce2d4600a72f3d929c5910c7f63f0b3aec4",
+            "bytes": 95773
+          },
+          "usage": {
+            "inputTokens": 2281,
+            "cachedInputTokens": 1657,
+            "outputTokens": 150
+          },
+          "rateCostUsd": 0.00015397,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"drag\",\"x\":79,\"y\":174,\"button\":\"left\",\"fromX\":79,\"fromY\":174,\"toX\":62,\"toY\":174,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 9,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1683,
+          "requestBytes": 129035,
+          "screenshot": {
+            "sha256": "6f7617ea5b5aa9488916e6e71a0f14f39118eedc5473ad0ad790ae7c750799a4",
+            "bytes": 94782
+          },
+          "usage": {
+            "inputTokens": 2740,
+            "cachedInputTokens": 2278,
+            "outputTokens": 46
+          },
+          "rateCostUsd": 0.00009198000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 10,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1517,
+          "requestBytes": 125168,
+          "screenshot": {
+            "sha256": "65d591f8ae0441978000f76e85fd7854fe56846fdff80bf9d2487670d3ac41b9",
+            "bytes": 91919
+          },
+          "usage": {
+            "inputTokens": 3083,
+            "cachedInputTokens": 2737,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00006897,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "edit_current",
+          "args": {
+            "operation": {
+              "type": "trim-linked-pair",
+              "sourceIn": 0,
+              "sourceOut": 4
+            }
+          },
+          "result": {
+            "appliedCliOperations": [
+              {
+                "trackId": "video-main",
+                "clipId": "camera-main",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-04-51.402Z-ba2707cd/aivee-task-1-next-1-video-main.json\n"
+              },
+              {
+                "trackId": "audio-main",
+                "clipId": "camera-audio",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-04-51.402Z-ba2707cd/aivee-task-1-next-1-audio-main.json\n"
+              },
+              {
+                "operation": "set-project-state",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-04-51.402Z-ba2707cd/aivee-task-1-project-state-next.json\n"
+              }
+            ],
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 311
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "validate_current",
+          "args": {},
+          "result": {
+            "cliOutput": "Timeline valid.\n",
+            "valid": true
+          },
+          "elapsedMs": 95
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true,
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 1
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 4,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "120"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "188"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": true,
+              "errors": []
+            },
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            }
+          },
+          "elapsedMs": 35612
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "drag",
+            "fromX": 296,
+            "fromY": 660,
+            "toX": 233,
+            "toY": 660,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "drag"
+          },
+          "elapsedMs": 10
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "drag",
+            "fromX": 295,
+            "fromY": 730,
+            "toX": 233,
+            "toY": 730,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "drag"
+          },
+          "elapsedMs": 12
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "drag",
+            "fromX": 79,
+            "fromY": 174,
+            "toX": 62,
+            "toY": 174,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "drag"
+          },
+          "elapsedMs": 6
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true
+          },
+          "elapsedMs": 43
+        }
+      ],
+      "qa": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-04-51.402Z-ba2707cd/aivee-task-1.mp4",
+          "renderElapsedMs": 35609,
+          "qa": {
+            "durationSeconds": 4,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "120"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "188"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": true,
+            "errors": []
+          },
+          "sourceContentQa": {
+            "passed": true,
+            "errors": [],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 4,
+            "actualVideoFrames": 120,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.995019,
+              "U": 0.987742,
+              "V": 0.968224,
+              "All": 0.989341
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 1,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2026-12-23T08-18-28.660Z-23750b56",
+      "summary": {
+        "status": "stopped",
+        "requestCount": 12,
+        "screenshotCount": 8,
+        "priorUnreconciledEstimateUsd": 0.00273145,
+        "priorMeasuredStudyCostUsd": 0.00158548,
+        "priorFailedRequestReserveUsd": 0.211536,
+        "unknownPriorUsageReserveUsd": 1,
+        "knownPlusUnresolvedUpperBoundUsd": 1.2177259499999995,
+        "newlyMeasuredRateCostUsd": 0.0018730200000000002,
+        "knownPlusNewEstimateUsd": 0.0061899500000000005,
+        "error": "Screenshot request ceiling reached before request.",
+        "qa": [
+          {
+            "arm": "aivee",
+            "task": 1,
+            "renderElapsedMs": 40017,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/aivee-task-1.mp4",
+            "durationSeconds": 4,
+            "qaPassed": true,
+            "qaErrors": [],
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "120",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "188",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              }
+            ]
+          },
+          {
+            "arm": "kdenlive",
+            "task": 1,
+            "renderElapsedMs": 18767,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/gui-task-1-render-11.mp4",
+            "durationSeconds": 8,
+            "qaPassed": false,
+            "qaErrors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ],
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 8,
+              "actualVideoFrames": 240,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993748,
+                "U": 0.992165,
+                "V": 0.994292,
+                "All": 0.993575
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999901,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "240",
+                "start_time": "0.000000",
+                "duration": "8.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "375",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "8.000000"
+              }
+            ]
+          }
+        ]
+      },
+      "apiRecords": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 1,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1345,
+          "requestBytes": 3493,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 620,
+            "cachedInputTokens": 0,
+            "outputTokens": 33
+          },
+          "rateCostUsd": 0.0000785,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "edit_current",
+              "arguments": "{\"operation\":{\"type\":\"trim-linked-pair\",\"sourceIn\":0,\"sourceOut\":4}}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 2,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1281,
+          "requestBytes": 6796,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2044,
+            "cachedInputTokens": 0,
+            "outputTokens": 43
+          },
+          "rateCostUsd": 0.00022590000000000002,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "validate_current",
+              "arguments": "{}"
+            },
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 3,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1062,
+          "requestBytes": 5110,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2924,
+            "cachedInputTokens": 2041,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00011571,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 4,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2394,
+          "requestBytes": 5515,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 3891,
+            "cachedInputTokens": 2921,
+            "outputTokens": 49
+          },
+          "rateCostUsd": 0.00015071,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": []
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 5,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 5828,
+          "requestBytes": 127655,
+          "screenshot": {
+            "sha256": "b12e9409ba2ed6ae9a655a258e55bdf00797bc33bb57a54a4639f5f4c6e39ef8",
+            "bytes": 93230
+          },
+          "usage": {
+            "inputTokens": 870,
+            "cachedInputTokens": 0,
+            "outputTokens": 544
+          },
+          "rateCostUsd": 0.000359,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":400,\"y\":790,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 6,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 4177,
+          "requestBytes": 126970,
+          "screenshot": {
+            "sha256": "b12e9409ba2ed6ae9a655a258e55bdf00797bc33bb57a54a4639f5f4c6e39ef8",
+            "bytes": 93230
+          },
+          "usage": {
+            "inputTokens": 1723,
+            "cachedInputTokens": 0,
+            "outputTokens": 141
+          },
+          "rateCostUsd": 0.00024280000000000002,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"drag\",\"x\":886,\"y\":774,\"button\":\"left\",\"fromX\":886,\"fromY\":774,\"toX\":530,\"toY\":774,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 7,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2868,
+          "requestBytes": 114403,
+          "screenshot": {
+            "sha256": "5bee6506a24449c2a282f16386b3b6104666efe25d29e523d9e4a8b8c28dc74a",
+            "bytes": 83806
+          },
+          "usage": {
+            "inputTokens": 2173,
+            "cachedInputTokens": 1720,
+            "outputTokens": 117
+          },
+          "rateCostUsd": 0.000121,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 8,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1885,
+          "requestBytes": 125068,
+          "screenshot": {
+            "sha256": "b27ad27bc7a9d3e207061ff074d89214ca1e1615b219c4633f8a9a73da79a9d6",
+            "bytes": 91843
+          },
+          "usage": {
+            "inputTokens": 2587,
+            "cachedInputTokens": 2170,
+            "outputTokens": 87
+          },
+          "rateCostUsd": 0.00010690000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":902,\"y\":560,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 9,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1386,
+          "requestBytes": 125122,
+          "screenshot": {
+            "sha256": "b27ad27bc7a9d3e207061ff074d89214ca1e1615b219c4633f8a9a73da79a9d6",
+            "bytes": 91843
+          },
+          "usage": {
+            "inputTokens": 2983,
+            "cachedInputTokens": 2584,
+            "outputTokens": 99
+          },
+          "rateCostUsd": 0.00011524000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 10,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1899,
+          "requestBytes": 125116,
+          "screenshot": {
+            "sha256": "b27ad27bc7a9d3e207061ff074d89214ca1e1615b219c4633f8a9a73da79a9d6",
+            "bytes": 91843
+          },
+          "usage": {
+            "inputTokens": 3391,
+            "cachedInputTokens": 2980,
+            "outputTokens": 131
+          },
+          "rateCostUsd": 0.0001364,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":900,\"y\":505,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 11,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1727,
+          "requestBytes": 106662,
+          "screenshot": {
+            "sha256": "e6f063565f32d73d695990626a970cb5304d3153864a61ce09b46c5a4a244c96",
+            "bytes": 78000
+          },
+          "usage": {
+            "inputTokens": 3831,
+            "cachedInputTokens": 3388,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00008518000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 12,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1196,
+          "requestBytes": 107918,
+          "screenshot": {
+            "sha256": "07020356973c5e1db10f1a1b3038b96afba3648522356e804aec7925bd1d9f2b",
+            "bytes": 77888
+          },
+          "usage": {
+            "inputTokens": 4512,
+            "cachedInputTokens": 3828,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00013568,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":525,\"y\":850,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Return\",\"text\":\"\"}"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "edit_current",
+          "args": {
+            "operation": {
+              "type": "trim-linked-pair",
+              "sourceIn": 0,
+              "sourceOut": 4
+            }
+          },
+          "result": {
+            "appliedCliOperations": [
+              {
+                "trackId": "video-main",
+                "clipId": "camera-main",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/aivee-task-1-next-1-video-main.json\n"
+              },
+              {
+                "trackId": "audio-main",
+                "clipId": "camera-audio",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/aivee-task-1-next-1-audio-main.json\n"
+              },
+              {
+                "operation": "set-project-state",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/aivee-task-1-project-state-next.json\n"
+              }
+            ],
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 403
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "validate_current",
+          "args": {},
+          "result": {
+            "cliOutput": "Timeline valid.\n",
+            "valid": true
+          },
+          "elapsedMs": 110
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true,
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 0
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 4,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "120"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "188"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": true,
+              "errors": []
+            },
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            }
+          },
+          "elapsedMs": 40019
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 400,
+            "y": 790,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 108
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "drag",
+            "fromX": 886,
+            "fromY": 774,
+            "toX": 530,
+            "toY": 774,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "drag"
+          },
+          "elapsedMs": 7
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true
+          },
+          "elapsedMs": 938
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 902,
+            "y": 560,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "Return"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 21
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 900,
+            "y": 505,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 8,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "8.000000",
+                  "nb_read_frames": "240"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "8.000000",
+                  "nb_read_frames": "375"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": false,
+              "errors": [
+                "video-frame-count",
+                "container-duration",
+                "audio-duration",
+                "frame-count",
+                "container-duration"
+              ]
+            },
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 8,
+              "actualVideoFrames": 240,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993748,
+                "U": 0.992165,
+                "V": 0.994292,
+                "All": 0.993575
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999901,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/gui-task-1-rendered.png",
+            "screenshotSha256": "07020356973c5e1db10f1a1b3038b96afba3648522356e804aec7925bd1d9f2b",
+            "screenshotBytes": 77888
+          },
+          "elapsedMs": 18769
+        }
+      ],
+      "qa": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/aivee-task-1.mp4",
+          "renderElapsedMs": 40017,
+          "qa": {
+            "durationSeconds": 4,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "120"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "188"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": true,
+            "errors": []
+          },
+          "sourceContentQa": {
+            "passed": true,
+            "errors": [],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 4,
+            "actualVideoFrames": 120,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.995019,
+              "U": 0.987742,
+              "V": 0.968224,
+              "All": 0.989341
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 1,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          }
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/gui-task-1-render-11.mp4",
+          "renderElapsedMs": 18767,
+          "qa": {
+            "durationSeconds": 8,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "8.000000",
+                "nb_read_frames": "240"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "8.000000",
+                "nb_read_frames": "375"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": false,
+            "errors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ]
+          },
+          "sourceContentQa": {
+            "passed": false,
+            "errors": [
+              "frame-count",
+              "container-duration"
+            ],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 8,
+            "actualVideoFrames": 240,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.993748,
+              "U": 0.992165,
+              "V": 0.994292,
+              "All": 0.993575
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 0.999901,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          },
+          "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-18-28.660Z-23750b56/gui-task-1-rendered.png",
+          "screenshotSha256": "07020356973c5e1db10f1a1b3038b96afba3648522356e804aec7925bd1d9f2b"
+        }
+      ]
+    },
+    {
+      "id": "2026-12-23T08-27-42.497Z-b1061395",
+      "summary": {
+        "status": "stopped",
+        "requestCount": 15,
+        "screenshotCount": 12,
+        "priorUnreconciledEstimateUsd": 0.00273145,
+        "priorMeasuredStudyCostUsd": 0.0034585,
+        "priorFailedRequestReserveUsd": 0.211536,
+        "unknownPriorUsageReserveUsd": 1,
+        "knownPlusUnresolvedUpperBoundUsd": 1.2236027899999995,
+        "newlyMeasuredRateCostUsd": 0.005876840000000001,
+        "knownPlusNewEstimateUsd": 0.01206679,
+        "error": "Screenshot request ceiling reached before request.",
+        "qa": [
+          {
+            "arm": "aivee",
+            "task": 1,
+            "renderElapsedMs": 35689,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/aivee-task-1.mp4",
+            "durationSeconds": 4,
+            "qaPassed": true,
+            "qaErrors": [],
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "120",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "188",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              }
+            ]
+          },
+          {
+            "arm": "kdenlive",
+            "task": 1,
+            "renderElapsedMs": 15240,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-render-15.mp4",
+            "durationSeconds": 3.968,
+            "qaPassed": false,
+            "qaErrors": [
+              "video-frame-count",
+              "frame-count",
+              "audio-content-or-sync"
+            ],
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "audio-content-or-sync"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 3.968,
+              "actualVideoFrames": 119,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993428,
+                "U": 0.991786,
+                "V": 0.993965,
+                "All": 0.993244
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999377,
+                "offsetSeconds": 0.05
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "119",
+                "start_time": "0.000000",
+                "duration": "3.966667"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "186",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "3.968000"
+              }
+            ]
+          },
+          {
+            "arm": "kdenlive",
+            "task": 1,
+            "renderElapsedMs": 15075,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-render-16.mp4",
+            "durationSeconds": 3.968,
+            "qaPassed": false,
+            "qaErrors": [
+              "video-frame-count",
+              "frame-count",
+              "audio-content-or-sync"
+            ],
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "audio-content-or-sync"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 3.968,
+              "actualVideoFrames": 119,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993428,
+                "U": 0.991786,
+                "V": 0.993965,
+                "All": 0.993244
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999377,
+                "offsetSeconds": 0.05
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "119",
+                "start_time": "0.000000",
+                "duration": "3.966667"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "186",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "3.968000"
+              }
+            ]
+          }
+        ]
+      },
+      "apiRecords": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 1,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1419,
+          "requestBytes": 3493,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 620,
+            "cachedInputTokens": 0,
+            "outputTokens": 33
+          },
+          "rateCostUsd": 0.0000785,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "edit_current",
+              "arguments": "{\"operation\":{\"type\":\"trim-linked-pair\",\"sourceIn\":0,\"sourceOut\":4}}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 2,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1411,
+          "requestBytes": 6796,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2035,
+            "cachedInputTokens": 0,
+            "outputTokens": 54
+          },
+          "rateCostUsd": 0.0002305,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "validate_current",
+              "arguments": "{}"
+            },
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            },
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 3,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1728,
+          "requestBytes": 6480,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 3255,
+            "cachedInputTokens": 2032,
+            "outputTokens": 52
+          },
+          "rateCostUsd": 0.00016862,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": []
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 4,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1357,
+          "requestBytes": 130180,
+          "screenshot": {
+            "sha256": "da23ad8e1b3377a7036b4014264fe74c8053759cf9833c13f27504a62ff9ce67",
+            "bytes": 95122
+          },
+          "usage": {
+            "inputTokens": 3146,
+            "cachedInputTokens": 0,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.0003436,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":420,\"y\":500,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 5,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1987,
+          "requestBytes": 129511,
+          "screenshot": {
+            "sha256": "8a8c64197617567b18ed9e5c5348894a943f08afc7779c6834db4976d046316e",
+            "bytes": 95135
+          },
+          "usage": {
+            "inputTokens": 5789,
+            "cachedInputTokens": 3143,
+            "outputTokens": 116
+          },
+          "rateCostUsd": 0.00035403,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":522,\"y\":501,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 6,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1753,
+          "requestBytes": 128751,
+          "screenshot": {
+            "sha256": "290124d399d18d3e0dac7f4c686d1ed1baaf2dc1b1f06a3e248e7420cd7b09cb",
+            "bytes": 94564
+          },
+          "usage": {
+            "inputTokens": 8490,
+            "cachedInputTokens": 5786,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00035726000000000003,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":486,\"y\":665,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 7,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1218,
+          "requestBytes": 130751,
+          "screenshot": {
+            "sha256": "36d5af9f99a8a11fe2e0a9dd22ab5a5bb845e97a636f3f112e625c98b184cc9e",
+            "bytes": 96065
+          },
+          "usage": {
+            "inputTokens": 11133,
+            "cachedInputTokens": 8487,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00037847000000000005,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":486,\"y\":735,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 8,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1761,
+          "requestBytes": 134971,
+          "screenshot": {
+            "sha256": "6ae675f012855be71b0532a360d6ea64e65eeaeacb51aa45df0f4d22c7c23a07",
+            "bytes": 99229
+          },
+          "usage": {
+            "inputTokens": 13776,
+            "cachedInputTokens": 11130,
+            "outputTokens": 80
+          },
+          "rateCostUsd": 0.0004159,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":450,\"y\":500,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 9,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1956,
+          "requestBytes": 139647,
+          "screenshot": {
+            "sha256": "d8cf3227a837f09fd36ab18e0185dabd079667115e2940230969f24b4152acd8",
+            "bytes": 102738
+          },
+          "usage": {
+            "inputTokens": 16441,
+            "cachedInputTokens": 13773,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00043352999999999995,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":600,\"y\":660,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Delete\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 10,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1633,
+          "requestBytes": 143759,
+          "screenshot": {
+            "sha256": "4e1e2fa053b5025655a736d2f2d0304288929e560b262fa9778cfaeed017bccf",
+            "bytes": 105821
+          },
+          "usage": {
+            "inputTokens": 19084,
+            "cachedInputTokens": 16438,
+            "outputTokens": 77
+          },
+          "rateCostUsd": 0.00046748000000000004,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Delete\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 11,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1853,
+          "requestBytes": 143737,
+          "screenshot": {
+            "sha256": "499c364c04403fbc29c3abbdd6e5e4f6deca06704a6f14e4510eda6d5e1f3616",
+            "bytes": 105810
+          },
+          "usage": {
+            "inputTokens": 21746,
+            "cachedInputTokens": 19081,
+            "outputTokens": 60
+          },
+          "rateCostUsd": 0.00048731,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Control_L+s\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 12,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1607,
+          "requestBytes": 134501,
+          "screenshot": {
+            "sha256": "b2396a0ce163b95bad960eddc837d90a8c028059f5b5144bbbe74e6b404e384d",
+            "bytes": 98882
+          },
+          "usage": {
+            "inputTokens": 24391,
+            "cachedInputTokens": 21743,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00048923,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 13,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2018,
+          "requestBytes": 142645,
+          "screenshot": {
+            "sha256": "61a703e654c25649b88d9ff0c781f86f680c2be0de0d77929331b86c3198d314",
+            "bytes": 105026
+          },
+          "usage": {
+            "inputTokens": 26978,
+            "cachedInputTokens": 24388,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00053188,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":868,\"y\":473,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Home\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 14,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1462,
+          "requestBytes": 126479,
+          "screenshot": {
+            "sha256": "ac0ed888abd1b3f61fd107e77b35c2fa3047031351dd31bcbf1a25244a4717ad",
+            "bytes": 92862
+          },
+          "usage": {
+            "inputTokens": 29621,
+            "cachedInputTokens": 26975,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00054135,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 15,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1598,
+          "requestBytes": 127002,
+          "screenshot": {
+            "sha256": "f0287e37246712b46dcf9dc5eead40efa4baf70cee0f3ca310825c473fb17ecd",
+            "bytes": 92218
+          },
+          "usage": {
+            "inputTokens": 32578,
+            "cachedInputTokens": 29618,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00059918,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "edit_current",
+          "args": {
+            "operation": {
+              "type": "trim-linked-pair",
+              "sourceIn": 0,
+              "sourceOut": 4
+            }
+          },
+          "result": {
+            "appliedCliOperations": [
+              {
+                "trackId": "video-main",
+                "clipId": "camera-main",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/aivee-task-1-next-1-video-main.json\n"
+              },
+              {
+                "trackId": "audio-main",
+                "clipId": "camera-audio",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/aivee-task-1-next-1-audio-main.json\n"
+              },
+              {
+                "operation": "set-project-state",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/aivee-task-1-project-state-next.json\n"
+              }
+            ],
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 330
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "validate_current",
+          "args": {},
+          "result": {
+            "cliOutput": "Timeline valid.\n",
+            "valid": true
+          },
+          "elapsedMs": 122
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true,
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 0
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 4,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "120"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "188"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": true,
+              "errors": []
+            },
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            }
+          },
+          "elapsedMs": 35691
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 420,
+            "y": 500,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 111
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 522,
+            "y": 501,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 110
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 486,
+            "y": 665,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 129
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 486,
+            "y": 735,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 105
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 450,
+            "y": 500,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 600,
+            "y": 660,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "Delete"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 18
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "Control_L+s"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 35
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true
+          },
+          "elapsedMs": 932
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 868,
+            "y": 473,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 107
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 3.968,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "3.966667",
+                  "nb_read_frames": "119"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "3.968000",
+                  "nb_read_frames": "186"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": false,
+              "errors": [
+                "video-frame-count",
+                "frame-count",
+                "audio-content-or-sync"
+              ]
+            },
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "audio-content-or-sync"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 3.968,
+              "actualVideoFrames": 119,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993428,
+                "U": 0.991786,
+                "V": 0.993965,
+                "All": 0.993244
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999377,
+                "offsetSeconds": 0.05
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-rendered.png",
+            "screenshotSha256": "f0287e37246712b46dcf9dc5eead40efa4baf70cee0f3ca310825c473fb17ecd",
+            "screenshotBytes": 92218
+          },
+          "elapsedMs": 15241
+        }
+      ],
+      "qa": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/aivee-task-1.mp4",
+          "renderElapsedMs": 35689,
+          "qa": {
+            "durationSeconds": 4,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "120"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "188"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": true,
+            "errors": []
+          },
+          "sourceContentQa": {
+            "passed": true,
+            "errors": [],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 4,
+            "actualVideoFrames": 120,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.995019,
+              "U": 0.987742,
+              "V": 0.968224,
+              "All": 0.989341
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 1,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          }
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-render-15.mp4",
+          "renderElapsedMs": 15240,
+          "qa": {
+            "durationSeconds": 3.968,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "3.966667",
+                "nb_read_frames": "119"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "3.968000",
+                "nb_read_frames": "186"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": false,
+            "errors": [
+              "video-frame-count",
+              "frame-count",
+              "audio-content-or-sync"
+            ]
+          },
+          "sourceContentQa": {
+            "passed": false,
+            "errors": [
+              "frame-count",
+              "audio-content-or-sync"
+            ],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 3.968,
+            "actualVideoFrames": 119,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.993428,
+              "U": 0.991786,
+              "V": 0.993965,
+              "All": 0.993244
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 0.999377,
+              "offsetSeconds": 0.05
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          },
+          "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-rendered.png",
+          "screenshotSha256": "f0287e37246712b46dcf9dc5eead40efa4baf70cee0f3ca310825c473fb17ecd"
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-render-16.mp4",
+          "renderElapsedMs": 15075,
+          "qa": {
+            "durationSeconds": 3.968,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "3.966667",
+                "nb_read_frames": "119"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "3.968000",
+                "nb_read_frames": "186"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": false,
+            "errors": [
+              "video-frame-count",
+              "frame-count",
+              "audio-content-or-sync"
+            ]
+          },
+          "sourceContentQa": {
+            "passed": false,
+            "errors": [
+              "frame-count",
+              "audio-content-or-sync"
+            ],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 3.968,
+            "actualVideoFrames": 119,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.993428,
+              "U": 0.991786,
+              "V": 0.993965,
+              "All": 0.993244
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 0.999377,
+              "offsetSeconds": 0.05
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          },
+          "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-27-42.497Z-b1061395/gui-task-1-rendered.png",
+          "screenshotSha256": "f0287e37246712b46dcf9dc5eead40efa4baf70cee0f3ca310825c473fb17ecd"
+        }
+      ]
+    },
+    {
+      "id": "2026-12-23T08-34-07.729Z-0cb1ae92",
+      "summary": {
+        "status": "stopped",
+        "requestCount": 20,
+        "screenshotCount": 16,
+        "priorUnreconciledEstimateUsd": 0.00273145,
+        "priorMeasuredStudyCostUsd": 0.00933534,
+        "priorFailedRequestReserveUsd": 0.211536,
+        "unknownPriorUsageReserveUsd": 1,
+        "knownPlusUnresolvedUpperBoundUsd": 1.2325416299999987,
+        "newlyMeasuredRateCostUsd": 0.00893884,
+        "knownPlusNewEstimateUsd": 0.021005629999999997,
+        "error": "Request-count ceiling reached before request.",
+        "qa": [
+          {
+            "arm": "aivee",
+            "task": 1,
+            "renderElapsedMs": 35164,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/aivee-task-1.mp4",
+            "durationSeconds": 4,
+            "qaPassed": true,
+            "qaErrors": [],
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "120",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "188",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "4.000000"
+              }
+            ]
+          },
+          {
+            "arm": "kdenlive",
+            "task": 1,
+            "renderElapsedMs": 17899,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-render-12.mp4",
+            "durationSeconds": 8,
+            "qaPassed": false,
+            "qaErrors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ],
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 8,
+              "actualVideoFrames": 240,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993748,
+                "U": 0.992165,
+                "V": 0.994292,
+                "All": 0.993575
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999901,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "240",
+                "start_time": "0.000000",
+                "duration": "8.000000"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "375",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "8.000000"
+              }
+            ]
+          },
+          {
+            "arm": "kdenlive",
+            "task": 1,
+            "renderElapsedMs": 15395,
+            "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-render-18.mp4",
+            "durationSeconds": 3.946,
+            "qaPassed": false,
+            "qaErrors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ],
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 3.946,
+              "actualVideoFrames": 118,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993143,
+                "U": 0.991357,
+                "V": 0.99358,
+                "All": 0.992918
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.997044,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "streams": [
+              {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "nb_read_frames": "118",
+                "start_time": "0.000000",
+                "duration": "3.933333"
+              },
+              {
+                "codec_type": "audio",
+                "codec_name": "aac",
+                "r_frame_rate": "0/0",
+                "nb_read_frames": "185",
+                "sample_rate": "48000",
+                "start_time": "0.000000",
+                "duration": "3.946000"
+              }
+            ]
+          }
+        ]
+      },
+      "apiRecords": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 1,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1169,
+          "requestBytes": 3493,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 620,
+            "cachedInputTokens": 0,
+            "outputTokens": 33
+          },
+          "rateCostUsd": 0.0000785,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "edit_current",
+              "arguments": "{\"operation\":{\"type\":\"trim-linked-pair\",\"sourceIn\":0,\"sourceOut\":4}}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 2,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1436,
+          "requestBytes": 6796,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2053,
+            "cachedInputTokens": 0,
+            "outputTokens": 43
+          },
+          "rateCostUsd": 0.0002268,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "validate_current",
+              "arguments": "{}"
+            },
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 3,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1073,
+          "requestBytes": 5110,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 2933,
+            "cachedInputTokens": 2050,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00011580000000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "requestIndex": 4,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1416,
+          "requestBytes": 5515,
+          "screenshot": null,
+          "usage": {
+            "inputTokens": 3900,
+            "cachedInputTokens": 2930,
+            "outputTokens": 41
+          },
+          "rateCostUsd": 0.00014680000000000002,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": []
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 5,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2210,
+          "requestBytes": 130048,
+          "screenshot": {
+            "sha256": "59ef3e99de73add07b53655f10a6d353717b79544c1782becfe791d6c84d74ed",
+            "bytes": 95023
+          },
+          "usage": {
+            "inputTokens": 3146,
+            "cachedInputTokens": 0,
+            "outputTokens": 160
+          },
+          "rateCostUsd": 0.0003946,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"drag\",\"x\":296,\"y\":666,\"button\":\"left\",\"fromX\":296,\"fromY\":666,\"toX\":222,\"toY\":666,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 6,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2826,
+          "requestBytes": 129360,
+          "screenshot": {
+            "sha256": "59ef3e99de73add07b53655f10a6d353717b79544c1782becfe791d6c84d74ed",
+            "bytes": 95023
+          },
+          "usage": {
+            "inputTokens": 5891,
+            "cachedInputTokens": 3143,
+            "outputTokens": 149
+          },
+          "rateCostUsd": 0.00038073,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":528,\"y\":500,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 7,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1808,
+          "requestBytes": 131303,
+          "screenshot": {
+            "sha256": "7945897a7bfb4dd855be4d0c60ce224a6868c9cfbaaa96c53b2a41311c24359c",
+            "bytes": 96478
+          },
+          "usage": {
+            "inputTokens": 8625,
+            "cachedInputTokens": 5888,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00036157999999999996,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":232,\"y\":665,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 8,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2084,
+          "requestBytes": 129823,
+          "screenshot": {
+            "sha256": "3b2aa9749f91f23cc1e943853ff4f067a7b22c0478255887f1a93e415cfbd6ce",
+            "bytes": 95369
+          },
+          "usage": {
+            "inputTokens": 11268,
+            "cachedInputTokens": 8622,
+            "outputTokens": 112
+          },
+          "rateCostUsd": 0.00040682000000000007,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":270,\"y\":660,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 9,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2081,
+          "requestBytes": 131095,
+          "screenshot": {
+            "sha256": "9e33e614592388c4437474911dd795024b3d4d54f0c2db22f12a0b9db9d3a593",
+            "bytes": 96324
+          },
+          "usage": {
+            "inputTokens": 13965,
+            "cachedInputTokens": 11265,
+            "outputTokens": 112
+          },
+          "rateCostUsd": 0.00043864999999999996,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Control_L+z\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 10,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1697,
+          "requestBytes": 131717,
+          "screenshot": {
+            "sha256": "c4f5e5bc6fbdddc548997733ab51157d4701e72dbcb78d0f9eb9476c87fce406",
+            "bytes": 96795
+          },
+          "usage": {
+            "inputTokens": 16662,
+            "cachedInputTokens": 13962,
+            "outputTokens": 28
+          },
+          "rateCostUsd": 0.00042362,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 11,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1500,
+          "requestBytes": 147421,
+          "screenshot": {
+            "sha256": "199152f38c2480b0d60a1398fcd3b8154cbae6dd6bfee0cd939744316c850522",
+            "bytes": 108609
+          },
+          "usage": {
+            "inputTokens": 19263,
+            "cachedInputTokens": 16659,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00045599000000000003,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":869,\"y\":473,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 12,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1260,
+          "requestBytes": 131051,
+          "screenshot": {
+            "sha256": "c32219329797c213705b60e80cc6fd7f75d905c831c58c88b491c8717e5b8ef6",
+            "bytes": 96291
+          },
+          "usage": {
+            "inputTokens": 21906,
+            "cachedInputTokens": 19260,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00046420000000000006,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 13,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1715,
+          "requestBytes": 131627,
+          "screenshot": {
+            "sha256": "f18ca64b3b02fc79e1f61b3afe84ca2c3d1e4ad9cd3d9b7ee723bb7297f6edca",
+            "bytes": 95669
+          },
+          "usage": {
+            "inputTokens": 24870,
+            "cachedInputTokens": 21903,
+            "outputTokens": 58
+          },
+          "rateCostUsd": 0.00054473,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":447,\"y\":500,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 14,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2561,
+          "requestBytes": 136339,
+          "screenshot": {
+            "sha256": "6e0fe78445db24ce1d9a8073d4ac6378cc0208812a567c5cf9cf31da99d7143f",
+            "bytes": 100255
+          },
+          "usage": {
+            "inputTokens": 27513,
+            "cachedInputTokens": 24867,
+            "outputTokens": 65
+          },
+          "rateCostUsd": 0.00054577,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": []
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 15,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2281,
+          "requestBytes": 137129,
+          "screenshot": {
+            "sha256": "4b3ba99f521d6b82e1b27eab5396f8d5426838f17581d25c9743e276856e593e",
+            "bytes": 100474
+          },
+          "usage": {
+            "inputTokens": 30299,
+            "cachedInputTokens": 27510,
+            "outputTokens": 104
+          },
+          "rateCostUsd": 0.000606,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":255,\"y\":659,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 16,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2489,
+          "requestBytes": 139399,
+          "screenshot": {
+            "sha256": "c4d7f9bed9d1c15369409f65d3c6f60340912dc306094f2b3e0c4e5f99bdf333",
+            "bytes": 102550
+          },
+          "usage": {
+            "inputTokens": 32988,
+            "cachedInputTokens": 30296,
+            "outputTokens": 89
+          },
+          "rateCostUsd": 0.00061666,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Delete\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 17,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2683,
+          "requestBytes": 139381,
+          "screenshot": {
+            "sha256": "dbe8452c9d130c1438f6efc9192be1aecd265f6d4cf8b374fd851e189ffa0ba9",
+            "bytes": 102541
+          },
+          "usage": {
+            "inputTokens": 35662,
+            "cachedInputTokens": 32985,
+            "outputTokens": 74
+          },
+          "rateCostUsd": 0.00063455,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"key\",\"x\":0,\"y\":0,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"BackSpace\",\"text\":\"\"}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 18,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2293,
+          "requestBytes": 125353,
+          "screenshot": {
+            "sha256": "6caec1a0a0347049cd502af46482611bfa634a830819b34f7772539478a97639",
+            "bytes": 92020
+          },
+          "usage": {
+            "inputTokens": 38321,
+            "cachedInputTokens": 35659,
+            "outputTokens": 106
+          },
+          "rateCostUsd": 0.00067579,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "save_current",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 19,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 1936,
+          "requestBytes": 123445,
+          "screenshot": {
+            "sha256": "082a899afed828ceca90234307d71997b904ea25cb02362be93e88cd5e68fd3a",
+            "bytes": 90626
+          },
+          "usage": {
+            "inputTokens": 41000,
+            "cachedInputTokens": 38318,
+            "outputTokens": 14
+          },
+          "rateCostUsd": 0.00065838,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "render_revision",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "requestIndex": 20,
+          "status": 200,
+          "failed": false,
+          "reason": null,
+          "elapsedMs": 2163,
+          "requestBytes": 124758,
+          "screenshot": {
+            "sha256": "fa7d0c0ff454fa996d5eeb02aeef29d7f4107a3d4369a666b51c0e5e64a58bfd",
+            "bytes": 90512
+          },
+          "usage": {
+            "inputTokens": 43966,
+            "cachedInputTokens": 40997,
+            "outputTokens": 112
+          },
+          "rateCostUsd": 0.0007628700000000001,
+          "usageWithinReservation": true,
+          "selectedFunctionCalls": [
+            {
+              "name": "gui_action",
+              "arguments": "{\"action\":\"click\",\"x\":1510,\"y\":884,\"button\":\"left\",\"fromX\":0,\"fromY\":0,\"toX\":0,\"toY\":0,\"key\":\"Left\",\"text\":\"\"}"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "edit_current",
+          "args": {
+            "operation": {
+              "type": "trim-linked-pair",
+              "sourceIn": 0,
+              "sourceOut": 4
+            }
+          },
+          "result": {
+            "appliedCliOperations": [
+              {
+                "trackId": "video-main",
+                "clipId": "camera-main",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/aivee-task-1-next-1-video-main.json\n"
+              },
+              {
+                "trackId": "audio-main",
+                "clipId": "camera-audio",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/aivee-task-1-next-1-audio-main.json\n"
+              },
+              {
+                "operation": "set-project-state",
+                "cliOutput": "Wrote <fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/aivee-task-1-project-state-next.json\n"
+              }
+            ],
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 330
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "validate_current",
+          "args": {},
+          "result": {
+            "cliOutput": "Timeline valid.\n",
+            "valid": true
+          },
+          "elapsedMs": 96
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true,
+            "timeline": {
+              "project": {
+                "id": "parity-fixture",
+                "width": 1080,
+                "height": 1920,
+                "fps": 30,
+                "durationSeconds": 4,
+                "sourceFit": "contain",
+                "backgroundColor": "#10141c"
+              },
+              "tracks": [
+                {
+                  "id": "video-main",
+                  "kind": "video",
+                  "clips": [
+                    {
+                      "id": "camera-main",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "audio-main",
+                  "kind": "audio",
+                  "clips": [
+                    {
+                      "id": "camera-audio",
+                      "assetId": "camera",
+                      "timelineStart": 0,
+                      "sourceIn": 0,
+                      "sourceOut": 4,
+                      "durationSeconds": 4,
+                      "audioStreamIndex": 0,
+                      "fadeInSeconds": 0,
+                      "fadeOutSeconds": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "overlay-main",
+                  "kind": "overlay",
+                  "clips": []
+                }
+              ]
+            }
+          },
+          "elapsedMs": 0
+        },
+        {
+          "arm": "aivee",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 4,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "120"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "4.000000",
+                  "nb_read_frames": "188"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": true,
+              "errors": []
+            },
+            "sourceContentQa": {
+              "passed": true,
+              "errors": [],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 4,
+              "actualVideoFrames": 120,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.995019,
+                "U": 0.987742,
+                "V": 0.968224,
+                "All": 0.989341
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 1,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            }
+          },
+          "elapsedMs": 35164
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "drag",
+            "fromX": 296,
+            "fromY": 666,
+            "toX": 222,
+            "toY": 666,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "drag"
+          },
+          "elapsedMs": 6
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 528,
+            "y": 500,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 107
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 232,
+            "y": 665,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 115
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 270,
+            "y": 660,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 109
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "Control_L+z"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 40
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true
+          },
+          "elapsedMs": 938
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 869,
+            "y": 473,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 8,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "8.000000",
+                  "nb_read_frames": "240"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "8.000000",
+                  "nb_read_frames": "375"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": false,
+              "errors": [
+                "video-frame-count",
+                "container-duration",
+                "audio-duration",
+                "frame-count",
+                "container-duration"
+              ]
+            },
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 8,
+              "actualVideoFrames": 240,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993748,
+                "U": 0.992165,
+                "V": 0.994292,
+                "All": 0.993575
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.999901,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-rendered.png",
+            "screenshotSha256": "f18ca64b3b02fc79e1f61b3afe84ca2c3d1e4ad9cd3d9b7ee723bb7297f6edca",
+            "screenshotBytes": 95669
+          },
+          "elapsedMs": 17903
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 447,
+            "y": 500,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 106
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "click",
+            "x": 255,
+            "y": 659,
+            "button": "left"
+          },
+          "result": {
+            "ok": true,
+            "action": "click"
+          },
+          "elapsedMs": 108
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "Delete"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 22
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "gui_action",
+          "args": {
+            "action": "key",
+            "key": "BackSpace"
+          },
+          "result": {
+            "ok": true,
+            "action": "key"
+          },
+          "elapsedMs": 39
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "save_current",
+          "args": {},
+          "result": {
+            "saved": true
+          },
+          "elapsedMs": 940
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "name": "render_revision",
+          "args": {},
+          "result": {
+            "rendered": true,
+            "qa": {
+              "durationSeconds": 3.946,
+              "streams": [
+                {
+                  "codec_name": "h264",
+                  "codec_type": "video",
+                  "width": 1080,
+                  "height": 1920,
+                  "r_frame_rate": "30/1",
+                  "start_time": "0.000000",
+                  "duration": "3.933333",
+                  "nb_read_frames": "118"
+                },
+                {
+                  "codec_name": "aac",
+                  "codec_type": "audio",
+                  "sample_rate": "48000",
+                  "channels": 2,
+                  "r_frame_rate": "0/0",
+                  "start_time": "0.000000",
+                  "duration": "3.946000",
+                  "nb_read_frames": "185"
+                }
+              ]
+            },
+            "qaCheck": {
+              "passed": false,
+              "errors": [
+                "video-frame-count",
+                "container-duration",
+                "audio-duration",
+                "frame-count",
+                "container-duration"
+              ]
+            },
+            "sourceContentQa": {
+              "passed": false,
+              "errors": [
+                "frame-count",
+                "container-duration"
+              ],
+              "targetSeconds": 4,
+              "expectedFrames": 120,
+              "actualDurationSeconds": 3.946,
+              "actualVideoFrames": 118,
+              "ssimAgainstSourcePrefix": {
+                "Y": 0.993143,
+                "U": 0.991357,
+                "V": 0.99358,
+                "All": 0.992918
+              },
+              "audioAgainstSourcePrefix": {
+                "correlation": 0.997044,
+                "offsetSeconds": 0
+              },
+              "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+            },
+            "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-rendered.png",
+            "screenshotSha256": "fa7d0c0ff454fa996d5eeb02aeef29d7f4107a3d4369a666b51c0e5e64a58bfd",
+            "screenshotBytes": 90512
+          },
+          "elapsedMs": 15398
+        }
+      ],
+      "qa": [
+        {
+          "arm": "aivee",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/aivee-task-1.mp4",
+          "renderElapsedMs": 35164,
+          "qa": {
+            "durationSeconds": 4,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "120"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "4.000000",
+                "nb_read_frames": "188"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": true,
+            "errors": []
+          },
+          "sourceContentQa": {
+            "passed": true,
+            "errors": [],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 4,
+            "actualVideoFrames": 120,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.995019,
+              "U": 0.987742,
+              "V": 0.968224,
+              "All": 0.989341
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 1,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          }
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-render-12.mp4",
+          "renderElapsedMs": 17899,
+          "qa": {
+            "durationSeconds": 8,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "8.000000",
+                "nb_read_frames": "240"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "8.000000",
+                "nb_read_frames": "375"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": false,
+            "errors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ]
+          },
+          "sourceContentQa": {
+            "passed": false,
+            "errors": [
+              "frame-count",
+              "container-duration"
+            ],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 8,
+            "actualVideoFrames": 240,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.993748,
+              "U": 0.992165,
+              "V": 0.994292,
+              "All": 0.993575
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 0.999901,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          },
+          "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-rendered.png",
+          "screenshotSha256": "f18ca64b3b02fc79e1f61b3afe84ca2c3d1e4ad9cd3d9b7ee723bb7297f6edca"
+        },
+        {
+          "arm": "kdenlive",
+          "task": 1,
+          "path": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-render-18.mp4",
+          "renderElapsedMs": 15395,
+          "qa": {
+            "durationSeconds": 3.946,
+            "streams": [
+              {
+                "codec_name": "h264",
+                "codec_type": "video",
+                "width": 1080,
+                "height": 1920,
+                "r_frame_rate": "30/1",
+                "start_time": "0.000000",
+                "duration": "3.933333",
+                "nb_read_frames": "118"
+              },
+              {
+                "codec_name": "aac",
+                "codec_type": "audio",
+                "sample_rate": "48000",
+                "channels": 2,
+                "r_frame_rate": "0/0",
+                "start_time": "0.000000",
+                "duration": "3.946000",
+                "nb_read_frames": "185"
+              }
+            ]
+          },
+          "qaCheck": {
+            "passed": false,
+            "errors": [
+              "video-frame-count",
+              "container-duration",
+              "audio-duration",
+              "frame-count",
+              "container-duration"
+            ]
+          },
+          "sourceContentQa": {
+            "passed": false,
+            "errors": [
+              "frame-count",
+              "container-duration"
+            ],
+            "targetSeconds": 4,
+            "expectedFrames": 120,
+            "actualDurationSeconds": 3.946,
+            "actualVideoFrames": 118,
+            "ssimAgainstSourcePrefix": {
+              "Y": 0.993143,
+              "U": 0.991357,
+              "V": 0.99358,
+              "All": 0.992918
+            },
+            "audioAgainstSourcePrefix": {
+              "correlation": 0.997044,
+              "offsetSeconds": 0
+            },
+            "scope": "decoded media technical QA; it cannot assess whether the edit is artistically appropriate"
+          },
+          "screenshotPath": "<fixture-root>/editing-study/runs/2026-12-23T08-34-07.729Z-0cb1ae92/gui-task-1-rendered.png",
+          "screenshotSha256": "fa7d0c0ff454fa996d5eeb02aeef29d7f4107a3d4369a666b51c0e5e64a58bfd"
+        }
+      ]
+    }
+  ]
+}

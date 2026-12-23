@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "paired-context-pilot",
+  "name": "paired-context-pilot",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "durationSeconds": 8,
+  "sourceFit": "contain",
+  "backgroundColor": "#10141c"
+}

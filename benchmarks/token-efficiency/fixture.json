@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "project": {"id":"benchmark-reel","width":1080,"height":1920,"fps":30,"durationSeconds":8},
+  "assets": [
+    {"id":"camera","path":"assets/camera.mp4","type":"video","durationSeconds":12,"hasAudio":true},
+    {"id":"music","path":"assets/music.wav","type":"audio","durationSeconds":12,"hasAudio":true}
+  ],
+  "tracks": [
+    {"id":"camera-track","kind":"video","order":0,"allowOverlap":true,"clips":[
+      {"id":"camera-one","assetId":"camera","sourceIn":0,"sourceOut":4,"timelineStart":0,"durationSeconds":4},
+      {"id":"camera-two","assetId":"camera","sourceIn":4,"sourceOut":9,"timelineStart":3,"durationSeconds":5}
+    ]},
+    {"id":"music-track","kind":"audio","order":1,"volume":0.8,"clips":[
+      {"id":"music-bed","assetId":"music","sourceIn":0,"sourceOut":8,"timelineStart":0,"durationSeconds":8}
+    ]},
+    {"id":"caption-track","kind":"overlay","order":2,"clips":[
+      {"id":"opening-caption","timelineStart":0,"durationSeconds":2,"text":"Original title","x":0.1,"y":0.2,"width":0.8,"height":0.15,"fontFamily":"Arial","fontSize":64,"color":"#ffffff"}
+    ]},
+    {"id":"logo-track","kind":"overlay","order":3,"clips":[
+      {"id":"brand-logo","composition":"compositions/logo-old.html","timelineStart":0,"durationSeconds":8}
+    ]}
+  ]
+}

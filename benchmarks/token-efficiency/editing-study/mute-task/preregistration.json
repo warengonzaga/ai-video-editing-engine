@@ -1,0 +1,26 @@
+{
+  "study": "narrow post-pilot AIVEE-versus-Kdenlive mute task",
+  "fixture": "parity-fixture-final6",
+  "source_sha256": "b8ffcd556d9f1b57a9c4620bd1df6fee04a7c43a40ecbff62ce70d96f57d2393",
+  "model": "gpt-6-luna",
+  "task": "Mute the A1 audio track in this 8-second project. Preserve the video, both clip positions, and the full 8-second duration. Do not trim, move, delete, or replace clips.",
+  "acceptance": {
+    "video": "1080x1920, 30fps, exactly 240 frames, 8.000 s; SSIM All >=0.98 versus source",
+    "audio": "no audible audio: stream may be absent (published AIVEE renderer omits it for a muted track), or, if present, must be 48 kHz, about 8 s, RMS <= -60 dBFS",
+    "both_arms": "same initial synthetic video/audio, same task wording, same pinned model and low reasoning; independent QA must pass in both arms"
+  },
+  "limits": {
+    "max_total_requests": 10,
+    "max_gui_screenshot_requests": 6,
+    "max_output_tokens": 2048,
+    "redirects": "error",
+    "automatic_retries": 0,
+    "per_request_reservation_usd": 0.211536,
+    "existing_known_plus_unresolved_upper_bound_usd": 1.23254163,
+    "maximum_if_all_10_requests_unknown_usd": 3.348,
+    "authorization_cap_usd": 5,
+    "held_unknown_prior_reserve_usd": 1
+  },
+  "measurement": "Report per-arm model calls, input/cached/output tokens from provider usage, rate-estimated cost, wall-clock time, all failed attempts, and independent media QA. No efficiency conclusion unless both arms pass.",
+  "offline_preflight": "Published AIVEE 0.5.0 set-track-state muted=true passed timeline validation and rendered 8 s / 240-frame video with SSIM All 0.989257. The renderer omitted the audio stream, so acceptance permits absence or retained silent stream; no model call occurred."
+}

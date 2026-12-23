@@ -2,6 +2,10 @@ node_modules/
 .env
 .env.*
 video-projects/
+!benchmarks/token-efficiency/video-projects/
+!benchmarks/token-efficiency/video-projects/paired-context-pilot/
+!benchmarks/token-efficiency/video-projects/paired-context-pilot/meta.json
+!benchmarks/token-efficiency/video-projects/paired-context-pilot/timeline.json
 *.mp4
 *.mov
 *.wav

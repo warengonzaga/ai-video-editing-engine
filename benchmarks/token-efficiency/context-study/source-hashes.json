@@ -1,0 +1,66 @@
+{
+  "scope": "Reported asset hashes from text evidence. Media bytes were not transferred into this repository, so these values have not been verified against files here.",
+  "publishedPackage": {
+    "name": "aivee",
+    "version": "0.5.0",
+    "reportedIntegrity": "sha512-q2QrOG4kuFw0HIYHBL2UcQ6XzRtl9LDz2IAKfQ/nC2caOT6hgHC83wDcOfn+EcRhGOzYflrPgmE3cjedSxAZcg==",
+    "npmRegistryIntegrityMatched": true
+  },
+  "assets": [
+    {
+      "path": "assets/camera.mp4",
+      "sha256": "acd5b5f19f635f104d75a563a20d41987685a7242588c6497b0314cadd525015",
+      "bytes": 14643716,
+      "verifiedLocally": false
+    },
+    {
+      "path": "assets/music.wav",
+      "sha256": "a2212ebcb968041305e129237417be1cb97ac3e6dd8da43f8bcbd75fedf13ebf",
+      "bytes": 1152078,
+      "verifiedLocally": false
+    },
+    {
+      "path": "renders/context.mp4",
+      "sha256": "bb94440068f78ed728595b4e36469f282ff04c20b7f1dd2cad68957283651051",
+      "verifiedLocally": false
+    },
+    {
+      "path": "frames/east.jpg",
+      "timeSeconds": 0.75,
+      "sha256": "00f5c55f4d259708dc96fba1e04fce3c7ee34e79c919cb50c66d491e0fe73b51",
+      "bytes": 131210,
+      "verifiedLocally": false
+    },
+    {
+      "path": "frames/gate.jpg",
+      "timeSeconds": 2.75,
+      "sha256": "4a7ec9c1528f3dcf89f333cacc8ada943fa7d49927d713be69001df108218daa",
+      "bytes": 136277,
+      "verifiedLocally": false
+    },
+    {
+      "path": "frames/lot.jpg",
+      "timeSeconds": 4.75,
+      "sha256": "ee222f431356c16104791a3dcb96587ace9a24b4c2c1f3647cb8128813a9ae4c",
+      "bytes": 134750,
+      "verifiedLocally": false
+    },
+    {
+      "path": "frames/total.jpg",
+      "timeSeconds": 6.75,
+      "sha256": "a382141607c2d017b58db8c4add891d280821a7277921b36ee70bfea95c75632",
+      "bytes": 137862,
+      "verifiedLocally": false
+    }
+  ],
+  "archive": {
+    "reportedSha256": "7de4198389b3c2d1e82a9956044e273db34b9ee6a5198e6294f1310f58f5b384",
+    "verifiedLocally": false,
+    "reason": "The multipart archive's media bytes were not transferred."
+  },
+  "report": {
+    "handoffReportedSha256": "003b086024756d4acbbbb85d1ef41e7ed332087dffd79f3569b64c5e75a85b51",
+    "verifiedLocally": false,
+    "reason": "The report source was read from a Page; the original report file bytes were not transferred."
+  }
+}
