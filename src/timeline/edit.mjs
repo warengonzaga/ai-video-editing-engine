@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
+import { timelineFingerprint } from './fingerprint.mjs';
 import { sliceVisualKeyframes } from './keyframes.mjs';
 import { sliceSpeedRamp, speedRampDuration, speedRampSourceAtTime } from './speed-ramp.mjs';
 import { validateClipTransition } from './transition.mjs';
@@ -47,6 +48,7 @@ export function removeTimelineMarker(timeline, markerId) {
   const index = (next.markers ?? []).findIndex((marker) => marker.id === markerId);
   if (index < 0) throw new TypeError(`Unknown timeline marker: ${markerId}`);
   next.markers.splice(index, 1);
+  if (next.markers.length === 0) delete next.markers;
   return validateTimeline(next);
 }
 
@@ -1028,11 +1030,23 @@ export function editTimelineBatch(timeline, operations) {
   }
   let next = timeline;
   for (const operation of operations) next = editTimeline(next, operation);
+  if (Array.isArray(timeline.markers) && timeline.markers.length === 0 && !Object.hasOwn(next, 'markers')) {
+    next.markers = [];
+  }
   return next;
 }
 
 /** Describe the exact result of an edit plan without changing the source timeline. */
-export function previewTimelineEdit(timeline, operationOrOperations) {
+export function previewTimelineEdit(timeline, operationOrOperations, options = {}) {
+  if (
+    !options ||
+    typeof options !== 'object' ||
+    Array.isArray(options) ||
+    Object.keys(options).some((key) => key !== 'includePlan') ||
+    (options.includePlan !== undefined && typeof options.includePlan !== 'boolean')
+  ) {
+    throw new TypeError('Timeline edit preview options may only set includePlan to a boolean.');
+  }
   const operations = Array.isArray(operationOrOperations) ? operationOrOperations : [operationOrOperations];
   const edited = editTimelineBatch(timeline, operations);
   const changes = [];
@@ -1049,8 +1063,8 @@ export function previewTimelineEdit(timeline, operationOrOperations) {
         entity: 'track',
         change: beforeTrack ? (afterTrack ? 'updated' : 'removed') : 'added',
         trackId,
-        before: beforeMetadata ?? null,
-        after: afterMetadata ?? null,
+        before: beforeMetadata ? structuredClone(beforeMetadata) : null,
+        after: afterMetadata ? structuredClone(afterMetadata) : null,
       });
     }
 
@@ -1065,21 +1079,89 @@ export function previewTimelineEdit(timeline, operationOrOperations) {
           change: before ? (after ? 'updated' : 'removed') : 'added',
           trackId,
           clipId,
-          before: before ?? null,
-          after: after ?? null,
+          before: before ? structuredClone(before) : null,
+          after: after ? structuredClone(after) : null,
         });
       }
     }
   }
 
-  return {
+  const beforeProject = timeline.project;
+  const afterProject = edited.project;
+  for (const field of new Set([...Object.keys(beforeProject), ...Object.keys(afterProject)])) {
+    const beforePresent = Object.hasOwn(beforeProject, field) && beforeProject[field] !== undefined;
+    const afterPresent = Object.hasOwn(afterProject, field) && afterProject[field] !== undefined;
+    addPreviewValueChange(
+      changes,
+      'project',
+      field,
+      beforeProject[field],
+      afterProject[field],
+      beforePresent,
+      afterPresent,
+    );
+  }
+
+  const beforeMarkers = new Map((timeline.markers ?? []).map((marker) => [marker.id, marker]));
+  const afterMarkers = new Map((edited.markers ?? []).map((marker) => [marker.id, marker]));
+  for (const markerId of new Set([...beforeMarkers.keys(), ...afterMarkers.keys()])) {
+    addPreviewValueChange(
+      changes,
+      'marker',
+      markerId,
+      beforeMarkers.get(markerId),
+      afterMarkers.get(markerId),
+      beforeMarkers.has(markerId),
+      afterMarkers.has(markerId),
+      { markerId },
+    );
+  }
+
+  for (const [entity, key] of [
+    ['audioMix', 'audioMix'],
+    ['audioMastering', 'audioMastering'],
+  ]) {
+    const beforePresent = timeline[key] !== undefined;
+    const afterPresent = edited[key] !== undefined;
+    addPreviewValueChange(changes, entity, key, timeline[key], edited[key], beforePresent, afterPresent);
+  }
+
+  const preview = {
     schemaVersion: 1,
     operationCount: operations.length,
+    baseTimelineSha256: timelineFingerprint(timeline),
+    resultTimelineSha256: timelineFingerprint(edited),
     durationBeforeSeconds: timeline.project.durationSeconds,
     durationAfterSeconds: edited.project.durationSeconds,
     durationDeltaSeconds: edited.project.durationSeconds - timeline.project.durationSeconds,
     changes,
   };
+
+  if (options.includePlan) {
+    if (operations.length > 2000) throw new TypeError('Review plans may contain at most 2000 operations.');
+    preview.reviewPlan = {
+      schemaVersion: 1,
+      type: 'timeline-edit',
+      reviewRequired: true,
+      baseTimelineSha256: preview.baseTimelineSha256,
+      operations: structuredClone(operations),
+    };
+  }
+  return preview;
+}
+
+function addPreviewValueChange(changes, entity, id, before, after, beforePresent, afterPresent, identifiers = {}) {
+  if (beforePresent === afterPresent && (!beforePresent || isDeepStrictEqual(before, after))) return;
+  changes.push({
+    entity,
+    change: beforePresent ? (afterPresent ? 'updated' : 'removed') : 'added',
+    ...identifiers,
+    ...(entity === 'project' ? { field: id } : {}),
+    beforePresent,
+    afterPresent,
+    before: beforePresent ? structuredClone(before) : null,
+    after: afterPresent ? structuredClone(after) : null,
+  });
 }
 
 function withoutClips(track) {
