@@ -15,6 +15,9 @@ editable timeline and render previews. People direct the creative intent, review
 the result, and decide what to render. Agents can work with structured edits
 instead of operating a human timeline GUI.
 
+Built with ChatGPT and Codex. Designed for AI agents that can use AIVEE's
+supported CLI or JavaScript API.
+
 ## See the work
 
 Inspect code-readable timeline edits to see what the agent changed, then review
