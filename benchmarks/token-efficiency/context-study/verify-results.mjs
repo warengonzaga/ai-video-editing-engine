@@ -20,7 +20,7 @@ for (const block of sourceEvidence.blocks) {
   const hash = createHash('sha256').update(block.markdown, 'utf8').digest('hex');
   assert.equal(hash, block.nativeBlockHash, `source evidence block hash mismatch: ${block.id}`);
 }
-assert.equal(sourceEvidence.blocks.map((block) => block.markdown).join('\n\n'), pageExport);
+assert.equal(`${sourceEvidence.blocks.map((block) => block.markdown).join('\n\n')}\n`, pageExport);
 assert.equal(sourceHashes.publishedPackage.name, 'aivee');
 assert.equal(sourceHashes.publishedPackage.version, '0.5.0');
 assert.equal(sourceHashes.publishedPackage.npmRegistryIntegrityMatched, true);
