@@ -39,7 +39,7 @@ export function createSceneCapture(root, scenes) {
   if (createHash('sha256').update(bundle).digest('hex') !== threeRuntime.sha256)
     throw sceneError('SCENE_RUNTIME_MISMATCH', 'Bundled Three.js failed its integrity check.');
   const captureId = `aivee-capture.tmp-${randomUUID()}`;
-  const bundlePath = `${captureId}.js`;
+  const bundlePath = `${captureId}-three.js`;
   const entry = `${captureId}.html`;
   const modules = [...scenes.values()];
   const moduleIndices = new Map(modules.map(({ source }, index) => [source, index]));
