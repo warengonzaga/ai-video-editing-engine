@@ -64,6 +64,7 @@ export function prepareRangeAudioTimeline(sourceTimeline, rangeTimeline, startSe
       startSeconds,
       endSeconds,
       status: limitations.length > 0 ? 'approximate' : 'exact',
+      silentAudioWindow: !hasActiveAudio,
       skippedRules: skippedRules.slice(0, MAX_SKIPPED_RULES),
       skippedRuleCount: skippedRules.length,
       skippedRulesTruncated: skippedRules.length > MAX_SKIPPED_RULES,

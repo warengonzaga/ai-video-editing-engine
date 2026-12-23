@@ -522,8 +522,9 @@ function renderTimelineWith(
             durationSeconds: mastered.durationSeconds,
             audioMastering: { ...audioMastering, mode: mastered.loudnessMode },
           };
+        } else {
+          emitRenderProgress(onProgress, 'mastering', 'skipped', { reason: 'audio-mastering-not-configured' });
         }
-        emitRenderProgress(onProgress, 'mastering', 'skipped', { reason: 'audio-mastering-not-configured' });
         return rangeDiagnostics ? { ...result, rangeDiagnostics } : result;
       };
       renderControl?.assertActive();

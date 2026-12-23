@@ -154,6 +154,22 @@ test('range audio previews preserve inactive sidechain windows across APIs and C
     assertActiveRangeDiagnostics(cliResult);
     assertRmsMatches(fullRms, decodeRms(cliResult.output, 0.2, 0.8), 'CLI');
 
+    const masteringEvents = [];
+    const masteredTimeline = structuredClone(timeline);
+    masteredTimeline.audioMastering = { integratedLoudnessLUFS: -20 };
+    const masteredRange = await renderTimelineRangeAsync(
+      projectPath,
+      masteredTimeline,
+      0,
+      1,
+      join(root, 'mastered-range.mp4'),
+      'draft',
+      { format: 'mp4', onProgress: (event) => masteringEvents.push(`${event.stage}:${event.phase}`) },
+    );
+    assert.ok(masteredRange.rangeDiagnostics.limitations.includes('mastering-reanalyzed-on-range'));
+    assert.ok(masteringEvents.includes('mastering:completed'));
+    assert.ok(!masteringEvents.includes('mastering:skipped'));
+
     const afterRelease = await renderTimelineRangeAsync(
       projectPath,
       timeline,
@@ -182,6 +198,7 @@ test('range audio previews preserve inactive sidechain windows across APIs and C
       'draft',
       { format: 'mp4' },
     );
+    assert.equal(silentRange.rangeDiagnostics.silentAudioWindow, true);
     assert.ok(silentRange.rangeDiagnostics.limitations.includes('mastering-skipped-no-active-audio'));
     assert.equal(silentRange.audioMastering, undefined);
     const audioStreams = spawnSync(

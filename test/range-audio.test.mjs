@@ -65,10 +65,12 @@ test('range mix diagnostics retain rules only when both tracks are active', () =
     ['neither', { music: false, voice: false }, false],
     ['both', { music: true, voice: true }, true],
   ]) {
-    const original = range(options);
-    const snapshot = structuredClone(original);
-    const prepared = prepareRangeAudioTimeline(original, original, 0, 1);
-    assert.deepEqual(original, snapshot, `${label} must not mutate the source timeline`);
+    const extracted = range(options);
+    const sourceSnapshot = structuredClone(source);
+    const extractedSnapshot = structuredClone(extracted);
+    const prepared = prepareRangeAudioTimeline(source, extracted, 0, 1);
+    assert.deepEqual(source, sourceSnapshot, `${label} must not mutate the source timeline`);
+    assert.deepEqual(extracted, extractedSnapshot, `${label} must not mutate the extracted timeline`);
     assert.equal(prepared.timeline.audioMix.sidechain.length, shouldKeep ? 1 : 0, label);
     assert.equal(prepared.timeline.audioMix.ducking.length, shouldKeep ? 1 : 0, label);
     assert.equal(prepared.diagnostics.status, 'approximate', label);
@@ -103,10 +105,12 @@ test('reports sidechain release windows, mastering context, and bounded skipped 
 
   const masteredSource = { ...source, audioMastering: { integratedLoudnessLUFS: -16 } };
   const mastered = prepareRangeAudioTimeline(masteredSource, range(), 0, 1);
+  assert.equal(mastered.diagnostics.silentAudioWindow, false);
   assert.ok(mastered.diagnostics.limitations.includes('mastering-reanalyzed-on-range'));
   assert.ok(mastered.diagnostics.limitations.includes('sidechain-compressor-context-is-range-local'));
 
   const silentMastered = prepareRangeAudioTimeline(masteredSource, range({ music: false, voice: false }), 2, 3);
+  assert.equal(silentMastered.diagnostics.silentAudioWindow, true);
   assert.equal(silentMastered.timeline.audioMastering, undefined);
   assert.ok(silentMastered.diagnostics.limitations.includes('mastering-skipped-no-active-audio'));
 
