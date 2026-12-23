@@ -55,6 +55,15 @@ export function removeTimelineMarker(timeline, markerId) {
 /** Create a renderable, non-destructive timeline window from project time. */
 export function extractTimelineRange(timeline, startSeconds, endSeconds) {
   validateTimeline(timeline);
+  return validateTimeline(sliceTimelineRange(timeline, startSeconds, endSeconds));
+}
+
+/** @internal Slice a previously validated timeline before render-only rule filtering. */
+export function extractTimelineRangeForRender(timeline, startSeconds, endSeconds) {
+  return sliceTimelineRange(timeline, startSeconds, endSeconds);
+}
+
+function sliceTimelineRange(timeline, startSeconds, endSeconds) {
   if (
     !Number.isFinite(startSeconds) ||
     !Number.isFinite(endSeconds) ||
@@ -93,7 +102,7 @@ export function extractTimelineRange(timeline, startSeconds, endSeconds) {
       return [segment];
     });
   }
-  return validateTimeline(next);
+  return next;
 }
 
 function assertRangeDoesNotCutEdgeEffects(clip, localStart, localEnd) {
