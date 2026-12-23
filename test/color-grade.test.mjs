@@ -260,8 +260,9 @@ test('reference frames match grade controls, LUT domain and intensity, and range
     ['combined', [40, 81, 81]],
     [undefined, [64, 64, 64]],
   ];
-  const clipDuration = 3 / 24;
-  const { root, project, timelinePath, timeline } = makeProject(context, looks.length * clipDuration);
+  const fps = 24;
+  const totalFrames = looks.length + 2;
+  const { root, project, timelinePath, timeline } = makeProject(context, totalFrames / fps);
   const previousBrowser = process.env.HYPERFRAMES_BROWSER_PATH;
   const previousCache = process.env.HYPERFRAMES_CACHE_DIR;
   process.env.HYPERFRAMES_BROWSER_PATH = browser;
@@ -308,15 +309,18 @@ test('reference frames match grade controls, LUT domain and intensity, and range
     { id: 'video', type: 'video', path: 'assets/video.mp4' },
   );
   timeline.colorGradePresets = { combined: { exposure: 1, lut } };
-  for (const [index, [grade]] of looks.entries()) {
+  let startFrame = 0;
+  const referenceFrames = looks.map(([grade], index) => {
     const isVideo = index === looks.length - 2;
+    const frames = isVideo ? 3 : 1;
+    const durationSeconds = frames / fps;
     const sourceIn = isVideo ? 0.25 : 0;
     addClip(timeline, isVideo ? 'video' : 'still', {
       id: `shot-${index}`,
-      timelineStart: index * clipDuration,
-      durationSeconds: clipDuration,
+      timelineStart: startFrame / fps,
+      durationSeconds,
       sourceIn,
-      sourceOut: sourceIn + clipDuration,
+      sourceOut: sourceIn + durationSeconds,
       ...(grade === undefined ? {} : { colorGrade: grade }),
       ...(isVideo
         ? {
@@ -327,17 +331,22 @@ test('reference frames match grade controls, LUT domain and intensity, and range
           }
         : {}),
     });
-  }
+    const reference = startFrame + Math.floor(frames / 2);
+    startFrame += frames;
+    return reference;
+  });
   writeJson(timelinePath, timeline);
   const options = { format: 'png-sequence', workers: 1 };
   const full = await renderTimelineAsync(project, timeline, join(root, 'full'), 'draft', options);
   const frames = pngFiles(full.output);
-  assert.equal(frames.length, looks.length * 3);
-  for (const [index, [, expected]] of looks.entries()) nearPixel(frames[index * 3 + 1], 48, expected);
-  nearPixel(frames[9 * 3 + 1], 16, [96, 192, 96]);
-  nearPixel(frames[9 * 3 + 1], 48, [60, 60, 60], 48);
-  assert.deepEqual(readFileSync(frames[1]), readFileSync(frames[4]));
-  const rangeStart = (looks.length - 3) * clipDuration;
+  assert.equal(frames.length, totalFrames);
+  for (const [index, [, expected]] of looks.entries()) nearPixel(frames[referenceFrames[index]], 48, expected);
+  nearPixel(frames[referenceFrames[9]], 16, [96, 192, 96]);
+  nearPixel(frames[referenceFrames[9]], 48, [60, 60, 60], 48);
+  assert.deepEqual(readFileSync(frames[0]), readFileSync(frames[1]));
+  const rangeFrameCount = 5;
+  const rangeStart = (totalFrames - rangeFrameCount) / fps;
+  const rangeDuration = rangeFrameCount / fps;
   const range = renderTimelineRange(
     project,
     timeline,
@@ -348,15 +357,15 @@ test('reference frames match grade controls, LUT domain and intensity, and range
     options,
   );
   const rangeFrames = pngFiles(range.output);
-  assert.equal(rangeFrames.length, 9);
+  assert.equal(rangeFrames.length, rangeFrameCount);
   for (const [index, frame] of rangeFrames.entries())
-    assert.deepEqual(readFileSync(frame), readFileSync(frames[frames.length - 9 + index]));
+    assert.deepEqual(readFileSync(frame), readFileSync(frames[frames.length - rangeFrameCount + index]));
   const withAudio = structuredClone(timeline);
   ffmpeg(
     '-f',
     'lavfi',
     '-i',
-    'sine=frequency=440:sample_rate=48000:duration=0.375',
+    `sine=frequency=440:sample_rate=48000:duration=${rangeDuration}`,
     join(project, 'assets', 'tone.wav'),
   );
   withAudio.assets.push({ id: 'tone', type: 'audio', path: 'assets/tone.wav' });
@@ -365,8 +374,8 @@ test('reference frames match grade controls, LUT domain and intensity, and range
     assetId: 'tone',
     timelineStart: rangeStart,
     sourceIn: 0,
-    sourceOut: 0.375,
-    durationSeconds: 0.375,
+    sourceOut: rangeDuration,
+    durationSeconds: rangeDuration,
   });
   const ungraded = structuredClone(withAudio);
   delete ungraded.colorGradePresets;
