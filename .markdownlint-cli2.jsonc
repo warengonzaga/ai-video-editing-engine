@@ -1,0 +1,15 @@
+{
+  "globs": [
+    "README.md",
+    "CHANGELOG.md",
+    "docs/**/*.md",
+    "skills/**/*.md"
+  ],
+  "config": {
+    "default": true,
+    "MD012": false,
+    "MD013": false,
+    "MD024": { "siblings_only": true },
+    "MD033": false
+  }
+}
