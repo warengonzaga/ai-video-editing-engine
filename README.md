@@ -14,6 +14,7 @@
 - **Generic timeline:** editable video, audio, and overlay tracks with validated clips, transitions, keyframes, masks, region-scoped blur and pixelation, speech-bubble captions, keyword emphasis, and other overlays.
 - **Executable project templates:** export a checksummed, versioned project package with typed input slots, then inspect, validate, and instantiate an independent editable project. See the [template workflow](docs/usage.md#reuse-an-editable-project-as-a-template) for the format, render settings, and reproducibility limits.
 - **Template composition:** compose reusable templates into one frame-aligned editable project and re-exportable template. Sections retain source files, editable tracks, clips, effects and slots; composition never executes template source.
+- **Portable projects:** save an editable project and its source files to a versioned `.aivee` archive, then reopen a separate writable copy and continue editing. This is project save/open, not template instantiation.
 - **Media workflow:** register and verify assets, create proxies and previews, inspect scenes, and plan reviewable B-roll edits.
 - **Studio workspaces:** initialize per-Studio libraries and create editable projects under a shared, user-selected AIVEE root.
 - **Audio and transcripts:** retime word-level transcripts, trim voiceover-only audio with optional join fades, place timed sound effects on a source, mix and master audio, apply fades and ducking, and export subtitle files.

@@ -50,6 +50,7 @@ export {
 } from './project/assets.mjs';
 export { composeProjectTemplates } from './project/compose.mjs';
 export { createVideoProject } from './project/create.mjs';
+export { openProjectPackage, saveProjectPackage } from './project/package.mjs';
 export { CANVAS_PRESETS, listCanvasPresets, resolveCanvasPreset } from './project/presets.mjs';
 export {
   exportProjectTemplate,

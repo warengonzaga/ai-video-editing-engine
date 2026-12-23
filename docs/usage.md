@@ -62,6 +62,51 @@ file, initialize one from its metadata and media catalog with:
 bun src/cli.mjs timeline create video-projects/my-video
 ```
 
+## Save and open an editable project
+
+Save a directory project to a single portable `.aivee` package, then open it
+under a new slug and continue editing the copied project:
+
+```sh
+aivee project save video-projects/my-video projects/my-video.aivee
+aivee project open projects/my-video.aivee my-video-resumed video-projects
+aivee timeline inspect video-projects/my-video-resumed/timeline.json
+```
+
+`project open` never changes the source project and refuses to replace an
+existing destination. The package carries the editable timeline, project
+metadata, registered source assets and proxies, captions, audio, composition
+sources, edit history, and other regular project files. It skips project
+`renders/`, caches, and `node_modules`; it does not render anything while
+saving or opening. It rejects symbolic links, unsafe or colliding archive
+paths, unsupported format versions, oversized entries, and integrity failures.
+Credential-looking filenames or small text files containing common credential
+patterns are refused. Remove or relocate sensitive files before saving.
+
+Packages use a versioned ZIP manifest and SHA-256 hashes for included files.
+Version 1 supports files up to 2 GiB each and 8 GiB total, and rejects entries
+with a compression ratio above 1000:1. It supports at most 10,000 files, and
+project metadata and timelines are limited to 16 MiB each. A Studio's opaque
+project data is copied as regular project files and is not interpreted by AIVEE.
+Studios such as Explainer Studio continue to own their workflow data and
+creative rules; this format does not introduce Studio-specific behavior.
+
+The JavaScript API has the same operations:
+
+```js
+import { openProjectPackage, saveProjectPackage } from 'aivee';
+
+await saveProjectPackage('video-projects/my-video', 'projects/my-video.aivee');
+const { projectPath } = await openProjectPackage('projects/my-video.aivee', 'my-video-resumed', {
+  projectsDirectory: 'video-projects',
+});
+```
+
+Use executable templates when you want a reusable blueprint with declared
+input slots. Use `.aivee` save/open when you want to resume the exact editable
+project state, including its existing timeline and project data. Existing
+directory projects remain supported.
+
 ## Reuse an editable project as a template
 
 An AIVEE template is a directory containing a versioned `template.json` and a
