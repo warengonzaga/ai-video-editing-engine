@@ -8,6 +8,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- record narrow matched mute task (#43)
+- portable project save and open (.aivee)
+- add bundled AIVEE usage manual (#47)
+- compose editable templates (#44)
+
+### Changed
+
+- accept canonical evidence newline
+- lint benchmark documentation
+- preserve composed audio mixes (#78)
+- preserve resolved composition inputs (#77)
+- clarify template history behavior
+- compare complete nested instance render output
+- write synthetic timeline before template export
+- export render fixture before runtime state
+- clarify agent access and provenance
+- show code edits and rendered previews
+- enforce Markdown lint checks
+- foreground free AI editing value
+- clarify external service costs
+- clarify AI-first editing workflow
+- record native macOS verification (#54)
+
+### Fixed
+
+- isolate history for template instances
+- reject unresolved native composition sources
+- upgrade HyperFrames and preserve renders
+- update guide version in wrapped sentence
+- align guide version and block npm credentials
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
