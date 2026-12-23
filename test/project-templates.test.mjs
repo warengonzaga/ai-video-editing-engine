@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -23,12 +24,16 @@ import {
   getTimelineFileHistory,
   inspectProjectTemplate,
   instantiateProjectTemplate,
+  listProjectAssets,
   redoTimelineFile,
+  resolveAssetProxies,
   undoTimelineFile,
   validateProjectTemplate,
+  verifyProjectAssets,
 } from '../src/index.mjs';
 import { registerMediaAsset } from '../src/project/assets.mjs';
 import { createVideoProject } from '../src/project/create.mjs';
+import { makeCompositionFixture, readTimeline } from './fixtures/composed-template.mjs';
 
 const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.mjs');
 
@@ -252,11 +257,20 @@ test('template media slots register replacement assets only for declared clips',
       timelineStart: 0,
       durationSeconds: 1,
     });
+    timeline.tracks[0].clips.push({
+      ...timeline.tracks[0].clips[0],
+      id: 'unbound-logo-shot',
+      timelineStart: 1,
+    });
     writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
     const template = join(root, 'media-template');
     exportProjectTemplate(source, template, {
       slots: [{ id: 'brand-mark', type: 'image', assetId: 'logo', clipIds: ['logo-shot'] }],
     });
+    assert.throws(
+      () => instantiateProjectTemplate(template, 'missing-mark', {}, { root }),
+      /must be a media file path/,
+    );
     const instance = instantiateProjectTemplate(
       template,
       'with-new-mark',
@@ -265,9 +279,31 @@ test('template media slots register replacement assets only for declared clips',
     );
     const result = JSON.parse(readFileSync(join(instance, 'timeline.json'), 'utf8'));
     assert.equal(result.tracks[0].clips[0].assetId, 'template-brand-mark');
+    assert.equal(result.tracks[0].clips[1].assetId, 'logo');
     assert.equal(result.assets.find(({ id }) => id === 'template-brand-mark').type, 'image');
     assert.equal(result.assets.find(({ id }) => id === 'logo').sha256, asset.sha256);
     assert.notEqual(result.assets.find(({ id }) => id === 'template-brand-mark').sha256, asset.sha256);
+    const rebound = join(root, 'rebound-template');
+    exportProjectTemplate(instance, rebound, {
+      slots: [
+        {
+          id: 'brand-mark',
+          type: 'image',
+          assetId: 'template-brand-mark',
+          clipIds: ['logo-shot'],
+          defaultAssetId: 'logo',
+        },
+      ],
+    });
+    const bundled = instantiateProjectTemplate(rebound, 'bundled-default', {}, { root });
+    assert.equal(readTimeline(bundled).tracks[0].clips[0].assetId, 'logo');
+    const replaced = instantiateProjectTemplate(
+      rebound,
+      'bundled-override',
+      { 'brand-mark': replacementImage },
+      { root },
+    );
+    assert.equal(readTimeline(replaced).tracks[0].clips[0].assetId, 'template-brand-mark-2');
     rmSync(join(template, 'project', asset.path), { force: true });
     assert.throws(() => validateProjectTemplate(template), /missing or unsafe/);
   } finally {
@@ -494,6 +530,12 @@ test('composition namespaces repeated template instances and preserves parent-cl
     assert.equal(timeline.tracks.find((track) => track.id === 's2-body-track-overlay-main').clips[0].timelineStart, 4);
     assert.equal(new Set(timeline.tracks.map((track) => track.id)).size, timeline.tracks.length);
     assert.ok(timeline.assets.every((asset) => asset.path.startsWith('sections/')));
+    assert.deepEqual(
+      listProjectAssets(instance).assets.map(({ id }) => id),
+      timeline.assets.map(({ id }) => id),
+    );
+    assert.equal(verifyProjectAssets(instance).length, 2);
+    assert.ok(verifyProjectAssets(instance).every(({ status }) => status === 'ok'));
     const sharedAudio = timeline.tracks.find((track) => track.id === 'shared-s1-hook-track-audio-main');
     assert.equal(sharedAudio.clips[0].timelineStart, 0);
     assert.equal(sharedAudio.clips[0].durationSeconds, 12);
@@ -503,6 +545,168 @@ test('composition namespaces repeated template instances and preserves parent-cl
     const cliResult = JSON.parse(execFileSync(process.execPath, [cliPath, 'template', 'compose', manifest, cliOutput]));
     assert.equal(cliResult.durationFrames, 360);
     assert.equal(validateProjectTemplate(cliOutput).valid, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('composition packages resolved media, validates bindings and isolates section overrides after relocation', {
+  timeout: 30_000,
+}, (t) => {
+  if (spawnSync('ffmpeg', ['-version']).error?.code === 'ENOENT') return t.skip('FFmpeg is not installed.');
+  const root = mkdtempSync(join(tmpdir(), 'aivee-template-bindings-'));
+  try {
+    const { sourceDirectory, head, manifestPath, manifest, cleanDirectory, inputs } = makeCompositionFixture(root);
+    const sourceHashes = hashTree(sourceDirectory);
+    const composed = join(root, 'composed');
+    assert.equal(composeProjectTemplates(manifestPath, composed).durationFrames, 192);
+    const cliComposed = join(root, 'cli-composed');
+    execFileSync(process.execPath, [cliPath, 'template', 'compose', manifestPath, cliComposed]);
+    assert.deepEqual(hashTree(cliComposed), hashTree(composed));
+    assert.deepEqual(hashTree(sourceDirectory), sourceHashes);
+    const composedHashes = hashTree(composed);
+    assert.throws(() => composeProjectTemplates(manifestPath, composed), /already exists/);
+    assert.deepEqual(hashTree(composed), composedHashes);
+    const slots = new Map(inspectProjectTemplate(composed).slots.map((slot) => [slot.id, slot]));
+    assert.equal(slots.get('s2-body-slot-headline').default, 'body');
+    assert.equal(slots.get('s2-body-slot-logo').defaultAssetId, 's2-body-asset-template-logo');
+    const theme = slots.get('s1-head-slot-theme');
+    assert.match(theme.clipIds[0], /^shared-/);
+    assert.equal(theme.defaultAssetId, 's1-head-asset-template-theme');
+    assert.ok(!readFileSync(join(composed, 'template.json'), 'utf8').includes(sourceDirectory));
+
+    const badOutput = join(root, 'bad-composed');
+    const badManifestPath = join(sourceDirectory, 'bad.json');
+    writeFileSync(
+      badManifestPath,
+      JSON.stringify({ ...manifest, sharedTracks: [{ sectionId: 'body', trackId: 'shared-theme' }] }),
+    );
+    assert.throws(() => composeProjectTemplates(badManifestPath, badOutput), /slot theme targets omitted clip theme/);
+    assert.ok(!readdirSync(root).some((path) => path.startsWith('bad-composed')));
+
+    const headManifest = join(head, 'template.json');
+    const saved = readFileSync(headManifest);
+    const badTemplate = JSON.parse(saved);
+    const badSlot = badTemplate.slots.find(({ id }) => id === 'logo');
+    for (const id of [inputs.head.logo, 'unknown', 'sound']) {
+      badSlot.defaultAssetId = id;
+      writeFileSync(headManifest, JSON.stringify(badTemplate));
+      assert.throws(() => validateProjectTemplate(head), /defaultAssetId must reference a bundled image asset/);
+    }
+    delete badSlot.defaultAssetId;
+    const headTimelinePath = join(head, 'project', 'timeline.json');
+    const savedTimeline = readFileSync(headTimelinePath);
+    const ambiguous = readTimeline(join(head, 'project'));
+    ambiguous.tracks[0].clips[0].id = 'logo';
+    const ambiguousJson = JSON.stringify(ambiguous);
+    writeFileSync(headTimelinePath, ambiguousJson);
+    badTemplate.files.find(({ path }) => path === 'timeline.json').sha256 = createHash('sha256')
+      .update(ambiguousJson)
+      .digest('hex');
+    writeFileSync(headManifest, JSON.stringify(badTemplate));
+    assert.throws(
+      () => composeProjectTemplates(manifestPath, badOutput),
+      /target must identify exactly one clip: logo/,
+    );
+    assert.ok(!readdirSync(root).some((path) => path.startsWith('bad-composed')));
+    writeFileSync(headTimelinePath, savedTimeline);
+    writeFileSync(headManifest, saved);
+    rmSync(badManifestPath);
+    assert.deepEqual(hashTree(sourceDirectory), sourceHashes);
+
+    const moved = join(cleanDirectory, 'template');
+    renameSync(composed, moved);
+    rmSync(sourceDirectory, { recursive: true });
+    assert.equal(validateProjectTemplate(moved).valid, true);
+    const projectsDirectory = join(cleanDirectory, 'instances');
+    const instance = instantiateProjectTemplate(moved, 'defaults', {}, { projectsDirectory });
+    const timeline = readTimeline(instance);
+    const catalog = listProjectAssets(instance).assets;
+    assert.deepEqual(
+      catalog.map(({ id, path }) => ({ id, path })),
+      timeline.assets.map(({ id, path }) => ({ id, path })),
+    );
+    const integrity = verifyProjectAssets(instance);
+    assert.equal(integrity.length, catalog.length + 2);
+    for (const { path, status, expectedSha256, actualSha256 } of integrity) {
+      assert.equal(status, 'ok', path);
+      assert.equal(actualSha256, expectedSha256);
+    }
+    const proxies = resolveAssetProxies(instance, timeline);
+    assert.deepEqual([...proxies.keys()], ['s1-head-asset-background', 's2-body-asset-background']);
+    assert.match(proxies.get('s2-body-asset-background').path, /^sections\/body\/assets\/proxies\//);
+    assert.equal(
+      timeline.tracks.flatMap(({ clips }) => clips).find(({ id }) => id === theme.clipIds[0]).assetId,
+      theme.defaultAssetId,
+    );
+
+    const override = {
+      's2-body-slot-headline': 'Changed',
+      's2-body-slot-logo': inputs.override.logo,
+      's2-body-slot-sound': inputs.override.sound,
+    };
+    const hashes = hashTree(instance);
+    const changed = instantiateProjectTemplate(moved, 'override', override, { projectsDirectory });
+    const inputsPath = join(cleanDirectory, 'override.json');
+    writeFileSync(inputsPath, JSON.stringify(override));
+    const cli = JSON.parse(
+      execFileSync(process.execPath, [
+        cliPath,
+        'template',
+        'instantiate',
+        moved,
+        'override',
+        inputsPath,
+        join(cleanDirectory, 'cli-instances'),
+      ]),
+    );
+    assert.deepEqual(hashTree(cli.project), hashTree(changed));
+    const changedTimeline = readTimeline(changed);
+    const headTracks = ({ tracks }) => tracks.filter(({ id }) => id.includes('s1-head-'));
+    assert.deepEqual(headTracks(changedTimeline), headTracks(timeline));
+    const findClip = ({ tracks }, id) => tracks.flatMap(({ clips }) => clips).find((clip) => clip.id === id);
+    assert.equal(findClip(timeline, 's1-head-clip-headline').text, 'head');
+    assert.equal(findClip(timeline, 's2-body-clip-headline').text, 'body');
+    assert.equal(findClip(changedTimeline, 's2-body-clip-headline').text, 'Changed');
+    for (const [slot, path] of [
+      ['logo', inputs.override.logo],
+      ['sound', inputs.override.sound],
+    ]) {
+      const id = findClip(changedTimeline, `s2-body-clip-${slot}`).assetId;
+      assert.equal(id, `template-s2-body-slot-${slot}`);
+      assert.equal(
+        listProjectAssets(changed).assets.find((asset) => asset.id === id).sha256,
+        createHash('sha256').update(readFileSync(path)).digest('hex'),
+      );
+    }
+    assert.throws(
+      () =>
+        instantiateProjectTemplate(
+          moved,
+          'bad-type',
+          { 's2-body-slot-logo': inputs.override.sound },
+          { projectsDirectory },
+        ),
+      /must be a file of type image/,
+    );
+    assert.ok(!readdirSync(projectsDirectory).some((path) => path.includes('bad-type')));
+    assert.deepEqual(hashTree(instance), hashes);
+    assert.deepEqual(hashTree(moved), composedHashes);
+    const nestedManifest = join(cleanDirectory, 'nested.json');
+    const nested = join(cleanDirectory, 'nested');
+    writeFileSync(
+      nestedManifest,
+      JSON.stringify({ schemaVersion: 1, sections: [{ id: 'nested', template: 'template' }] }),
+    );
+    composeProjectTemplates(nestedManifest, nested);
+    const nestedInstance = instantiateProjectTemplate(nested, 'nested', {}, { projectsDirectory });
+    const nestedTimeline = readTimeline(nestedInstance);
+    assert.equal(
+      nestedTimeline.tracks.flatMap(({ clips }) => clips).find(({ text }) => text === 'body').timelineStart,
+      4,
+    );
+    assert.ok(verifyProjectAssets(nestedInstance).every(({ status }) => status === 'ok'));
+    assert.equal(resolveAssetProxies(nestedInstance, nestedTimeline).size, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

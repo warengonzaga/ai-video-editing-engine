@@ -156,8 +156,11 @@ duration slot changes project duration:
 
 Instantiation inputs are an object keyed by slot ID. Text values are strings,
 duration values are positive seconds, and image/video/audio values are local
-media file paths. Missing values use defaults; asset slots require a supplied
-path. Template export copies project source as data and does not execute it.
+media file paths. Missing values use defaults. A media slot requires a path
+unless its `defaultAssetId` references a bundled asset of the declared type.
+Composition packages resolved media and retains resolved text as defaults.
+Use `template inspect` to find namespaced slot IDs for section-specific overrides.
+Template export copies project source as data and does not execute it.
 
 Composition manifest example:
 

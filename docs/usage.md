@@ -149,9 +149,10 @@ aivee timeline render video-projects/spring-campaign video-projects/spring-campa
 ```
 
 `inputs.json` maps slot IDs to text, positive duration seconds, or a local media
-file path for image/video/audio slots. Missing entries use slot defaults; an
-asset slot needs a supplied media path. Instantiation copies to a new project
-and fails if its destination already exists. It probes replacement media and
+file path for image/video/audio slots. Missing entries use slot defaults. A
+media slot requires a path unless it has a `defaultAssetId` that references a
+bundled timeline asset of the slot's declared type. Instantiation copies to a
+new project and fails if its destination already exists. It probes replacement media and
 copies it into the instance, leaving both the template and source project
 unchanged. Timeline validation also catches missing asset files, invalid slot
 types, traversal paths, and attempts to change undeclared values. Assets retain
@@ -173,6 +174,15 @@ background setting. Clip effects, keyframes, masks, audio tracks, assets, and
 slot bindings are retained with section-prefixed identifiers. Assets and
 executable composition sources are copied as data into `sections/<id>/`; AIVEE
 does not execute source code while composing.
+
+Section inputs become the composed template's defaults. Bound text is stored as
+the text default. Bound media is copied into the template and recorded as a
+`defaultAssetId` that references the section's bundled asset. The asset catalog
+includes the rebased source and proxy paths. Instantiate with no new inputs to
+reuse those bindings. To replace one section's media or text, get the namespaced
+slot IDs from `aivee template inspect` and pass only those keys. The JavaScript
+`composeProjectTemplates` and `instantiateProjectTemplate` functions use the same
+manifest and input format.
 
 ```json
 {
@@ -196,8 +206,10 @@ aivee template instantiate templates/finished-reel finished-reel
 
 `sharedTracks` keeps the referenced source track on the parent timeline clock
 instead of offsetting it with its section, and omits same-ID copies in the
-other sections. Add `durationFrames` to extend the
-track's last clip to a chosen parent-timeline frame; its media source must be
+other sections. Slots on the retained track target its final clips. Composition
+rejects slots that target omitted clips or have ambiguous targets.
+`durationFrames` extends the track's last clip to a chosen parent-timeline frame.
+Its media source must be
 long enough or validation rejects it. Without that field, the source clip keeps
 its original length. AIVEE does not loop media silently. The
 composition contains editable clips and source files, not flattened section
