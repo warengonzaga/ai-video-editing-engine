@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -10,6 +10,7 @@ import {
   renderTimelineAsync,
   renderTimelineRange,
   renderTimelineRangeAsync,
+  resetTimelineFileHistory,
 } from '../src/index.mjs';
 
 const cliPath = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
@@ -109,6 +110,31 @@ test('range audio previews preserve inactive sidechain windows across APIs and C
     const originalTimelineFile = readFileSync(timelinePath);
     const full = await renderTimelineAsync(projectPath, timeline, join(root, 'full.mp4'), 'draft', { format: 'mp4' });
     const fullRms = decodeRms(full.output, 0.2, 0.8);
+    const originalHtml = '<!doctype html><html><body>range-render-project-state</body></html>\n';
+    const indexPath = join(projectPath, 'index.html');
+    writeFileSync(indexPath, originalHtml);
+    resetTimelineFileHistory(timelinePath);
+    const historyPath = join(projectPath, '.timeline.json.history.json');
+    const originalHistory = readFileSync(historyPath);
+    const originalMeta = readFileSync(join(projectPath, 'meta.json'));
+    const originalAssets = readdirSync(assetsPath).sort();
+
+    const abortController = new AbortController();
+    const cancelledOutput = join(root, 'cancelled-range.mp4');
+    await assert.rejects(
+      renderTimelineRangeAsync(projectPath, timeline, 0, 1, cancelledOutput, 'draft', {
+        format: 'mp4',
+        signal: abortController.signal,
+        onProgress: (event) => {
+          if (event.stage === 'sidechain-processing' && event.phase === 'started') abortController.abort();
+        },
+      }),
+    );
+    assert.equal(existsSync(cancelledOutput), false);
+    assert.deepEqual(readdirSync(assetsPath).sort(), originalAssets, 'Cancellation must clean temporary audio assets.');
+    assert.equal(readFileSync(indexPath, 'utf8'), originalHtml);
+    assert.deepEqual(readFileSync(historyPath), originalHistory);
+    assert.deepEqual(readFileSync(join(projectPath, 'meta.json')), originalMeta);
 
     const asyncRange = await renderTimelineRangeAsync(
       projectPath,
@@ -220,6 +246,8 @@ test('range audio previews preserve inactive sidechain windows across APIs and C
     assert.equal(audioStreams.stdout.trim(), '', 'A range with no active audio must not invent an audio stream.');
     assert.deepEqual(readFileSync(timelinePath), originalTimelineFile);
     assert.equal(JSON.parse(readFileSync(join(projectPath, 'meta.json'), 'utf8')).durationSeconds, 5);
+    assert.equal(readFileSync(indexPath, 'utf8'), originalHtml);
+    assert.deepEqual(readFileSync(historyPath), originalHistory);
   } finally {
     if (previousBrowser === undefined) delete process.env.HYPERFRAMES_BROWSER_PATH;
     else process.env.HYPERFRAMES_BROWSER_PATH = previousBrowser;
