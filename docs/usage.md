@@ -1529,6 +1529,38 @@ context, validation state, and consolidated remaining-work checklist.
 
 ## Region render checks
 
+`qa audio` measures decoded loudness in the delivered media file. It checks the
+selected audio stream after encoding and does not alter the file. Pass a JSON
+target object to compare the measured values; without targets it reports
+measurements and state only. A local preview does not certify whole-program
+delivery loudness. Missing FFmpeg tools or the `loudnorm` filter are reported as
+tool diagnostics, separately from failed targets.
+
+```sh
+bun src/cli.mjs qa audio renders/final.mp4
+bun src/cli.mjs qa audio renders/final.mp4 audio-targets.json
+```
+
+The target file can contain `integratedLoudnessLUFS` with optional
+`toleranceLU`, `maxTruePeakDBTP`, and `maxLoudnessRangeLU`. Integrated loudness
+uses an exact match when `toleranceLU` is omitted; the report records this as a
+zero tolerance. For example:
+
+```json
+{
+  "integratedLoudnessLUFS": -16,
+  "toleranceLU": 1,
+  "maxTruePeakDBTP": -1.5
+}
+```
+
+The JavaScript API is `inspectAudioQuality(mediaPath, { targets, audioStream })`.
+`audioStream` is the zero-based ordinal among audio streams and defaults to 0.
+The report includes stream identity, decoded integrated LUFS, true peak in dBTP,
+loudness range, timing deltas, explicit `measured`, `silent`, `missing`, or
+`unmeasurable` state, and named target violations. `passed` is `null` when no
+targets were supplied. The CLI exits 1 when a target fails or cannot be measured.
+
 `qa flicker` measures a rendered video inside one or more named regions.
 `qa safe-zone` checks timeline layer bounds, including captions, or
 caller-supplied boxes against a safe rectangle. Both commands print JSON

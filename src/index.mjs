@@ -58,6 +58,7 @@ export {
   instantiateProjectTemplate,
   validateProjectTemplate,
 } from './project/templates.mjs';
+export { inspectAudioQuality } from './qa/audio-quality.mjs';
 export { listSafeZonePresets, SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 export { inspectRegionFlicker } from './qa/region-flicker.mjs';
 export { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
