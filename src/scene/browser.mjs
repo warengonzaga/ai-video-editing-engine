@@ -22,6 +22,7 @@ export function registerScenes(config, probeWebgl) {
     const canvas = host.querySelector('canvas');
     const label = `${instance.trackId}/${instance.clipId}`;
     let scene;
+    let camera;
     let renderer;
     let gl;
     let authored;
@@ -38,7 +39,7 @@ export function registerScenes(config, probeWebgl) {
       if (!gl) throw new Error(`SCENE_WEBGL_UNAVAILABLE: WebGL2 draw/readback failed for ${label}.`);
       try {
         scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+        camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
         renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true });
         renderer.setClearColor(0, 0);
         renderer.setSize(width, height, false);

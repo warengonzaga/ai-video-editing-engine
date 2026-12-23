@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
@@ -139,4 +139,26 @@ test('scene source stays data across inspection, packages, templates and untrust
   rmSync(entry);
   await assert.rejects(saveProjectPackage(project, join(root, 'missing.aivee')), { code: 'SCENE_SOURCE_MISSING' });
   assert.throws(() => exportProjectTemplate(project, join(root, 'missing-template')), { code: 'SCENE_SOURCE_MISSING' });
+});
+
+test('capture rechecks scene approval after progress callbacks and cleans staged files', async () => {
+  const { root, project, scene, timeline } = fixture();
+  writeFileSync(join(project, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
+  let changed = false;
+  const output = join(root, 'changed-at-launch.mp4');
+  await assert.rejects(
+    renderTimelineAsync(project, timeline, output, 'draft', {
+      trustedSceneDigests: [scene.sourceDigest],
+      onProgress(event) {
+        if (event.stage === 'capture' && event.phase === 'started') {
+          writeFileSync(join(project, scene.entry), "throw new Error('changed-before-launch');\n");
+          changed = true;
+        }
+      },
+    }),
+    { code: 'SCENE_TRUST_REQUIRED' },
+  );
+  assert(changed);
+  assert(!existsSync(output));
+  assert(readdirSync(project).every((path) => !path.startsWith('aivee-capture.tmp-')));
 });
