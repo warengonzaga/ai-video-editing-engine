@@ -58,6 +58,20 @@ export function doctorHyperframes(projectPath = process.cwd()) {
   return runHyperframes(['doctor'], projectPath);
 }
 
+export async function createRenderCheckpointFingerprint(projectPath, profile, options) {
+  return fingerprintRenderProject(
+    projectPath,
+    {
+      ...profile,
+      platform: process.platform,
+      arch: process.arch,
+      node: process.version,
+      hyperframes: JSON.parse(readFileSync(resolveHyperframesPackage(), 'utf8')).version,
+    },
+    options,
+  );
+}
+
 export function importProjectTranscript(projectPath, mediaPath, transcriptPath) {
   const project = resolve(projectPath);
   const media = probeMedia(mediaPath, { requireVideo: false });
@@ -230,7 +244,13 @@ export function renderProject(projectPath, outputPath, quality = 'draft', option
   }
 }
 
-export async function renderProjectAsync(projectPath, outputPath, quality = 'draft', options = {}) {
+export async function renderProjectAsync(
+  projectPath,
+  outputPath,
+  quality = 'draft',
+  options = {},
+  checkpointFingerprint,
+) {
   const project = resolve(projectPath);
   const indexPath = join(project, 'index.html');
   const metaPath = join(project, 'meta.json');
@@ -275,22 +295,20 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
   let checkpointArtifact;
   let resumedFromCheckpoint = false;
   if (resumeCheckpoint) {
-    const fingerprint = await fingerprintRenderProject(project, {
-      quality,
-      format,
-      fps: meta.fps,
-      width: meta.width,
-      height: meta.height,
-      durationSeconds: meta.durationSeconds,
-      encoder: encoderSettings,
-      colorProfile: colorProfile?.id,
-      workers: renderOptions.workers ?? 'auto',
-      lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
-      platform: process.platform,
-      arch: process.arch,
-      node: process.version,
-      hyperframes: JSON.parse(readFileSync(resolveHyperframesPackage(), 'utf8')).version,
-    });
+    const fingerprint =
+      checkpointFingerprint ??
+      (await createRenderCheckpointFingerprint(project, {
+        quality,
+        format,
+        fps: meta.fps,
+        width: meta.width,
+        height: meta.height,
+        durationSeconds: meta.durationSeconds,
+        encoder: encoderSettings,
+        colorProfile: colorProfile?.id,
+        workers: renderOptions.workers ?? 'auto',
+        lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
+      }));
     checkpoint = await prepareRenderCheckpoint(output, fingerprint, {
       ...(renderOptions.checkpointMaxBytes !== undefined ? { maxBytes: renderOptions.checkpointMaxBytes } : {}),
       ...(renderOptions.checkpointMaxAgeHours !== undefined
@@ -419,8 +437,7 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
     };
   } catch (error) {
     if (outputCreated && existsSync(output)) await rm(output, { recursive: true, force: true });
-    if (checkpointArtifact)
-      error.message += ' The completed capture is preserved for resume; retry the same render options to reuse it.';
+    if (checkpointArtifact) throw withCheckpointRecoveryInfo(error);
     throw error;
   } finally {
     if (temporaryOutput)
@@ -432,6 +449,19 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
     }
     control.dispose();
   }
+}
+
+function withCheckpointRecoveryInfo(error) {
+  const recoveryInfo = ' The completed capture is preserved for resume; retry the same render options to reuse it.';
+  const message = `${error instanceof Error ? error.message : String(error)}${recoveryInfo}`;
+  if (error instanceof DOMException) return new DOMException(message, error.name);
+  const enriched = new Error(message, { cause: error });
+  if (error instanceof Error) {
+    Object.setPrototypeOf(enriched, Object.getPrototypeOf(error));
+    enriched.name = error.name;
+    if ('code' in error) enriched.code = error.code;
+  }
+  return enriched;
 }
 
 async function hasExpectedPngHeader(path, width, height) {
