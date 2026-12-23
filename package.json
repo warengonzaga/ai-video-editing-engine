@@ -37,7 +37,9 @@
   },
   "dependencies": {
     "gsap": "3.14.2",
-    "hyperframes": "0.9.17"
+    "hyperframes": "0.9.17",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   },
   "overrides": {
     "hyperframes": {

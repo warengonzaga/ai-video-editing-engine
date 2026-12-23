@@ -91,6 +91,43 @@ equivalents are `timeline inspect`, `timeline edit`, and `timeline validate`.
 
 ## Templates, composition, and rendering
 
+### Save and reopen an editable project
+
+Save a project directory as a versioned `.aivee` archive, then open it under a
+new slug to continue from the same editable timeline:
+
+```sh
+aivee project save video-projects/launch projects/launch.aivee
+aivee project open projects/launch.aivee launch-resumed video-projects
+aivee timeline inspect video-projects/launch-resumed/timeline.json
+```
+
+The JavaScript API exposes the same asynchronous operations:
+
+```js
+import { openProjectPackage, saveProjectPackage } from 'aivee';
+
+await saveProjectPackage('video-projects/launch', 'projects/launch.aivee');
+const { projectPath } = await openProjectPackage('projects/launch.aivee', 'launch-resumed', {
+  projectsDirectory: 'video-projects',
+});
+```
+
+Opening creates a separate writable project and refuses an existing destination.
+Version 1 preserves project-relative regular files, including assets, the
+timeline, metadata, history, and opaque Studio data. It omits `renders/`,
+caches, and `node_modules`; save/open never renders. Packages use a versioned
+ZIP manifest and SHA-256 checks, with limits of 2 GiB per file, 8 GiB total,
+10,000 files, 16 MiB each for project metadata and timelines, and a 1000:1
+compression ratio.
+Unsafe paths, symlinks, collisions, incompatible versions, corrupt files, and
+credential-looking files are rejected. Studios retain ownership of their data
+and workflows; AIVEE does not interpret or branch on Studio-specific content.
+
+Use `.aivee` save/open to resume existing work. Use the executable project
+template commands below to create independent projects from reusable blueprints
+with declared input slots.
+
 Templates are executable project templates with typed slots. Export, inspect,
 validate, instantiate, and compose them with the CLI; inputs and composition
 manifests are JSON files:
