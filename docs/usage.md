@@ -948,12 +948,21 @@ optional overrides:
 The JavaScript API is `setTimelineOverlay(timeline, trackId, clipId, properties)`.
 Use `preview-edit` to inspect caption and layout changes before writing them.
 
-Review the exact result before writing an edit. `preview-edit` prints the
-duration change and each added, removed, or updated track and clip as JSON; it
-does not write a timeline file:
+Review the exact result before writing an edit. `preview-edit` prints the base
+and result fingerprints, duration change, and each added, removed, or updated
+project field, marker, track, clip, mix, or mastering setting as JSON. It does
+not write a timeline file:
 
 ```sh
 bun src/cli.mjs timeline preview-edit timeline.json edits/insert-gap.json
+```
+
+Add `--plan` to include an opt-in `reviewPlan` with the original operations and
+base fingerprint. Save that object as a review-plan JSON file to apply it with
+`timeline apply-plan`; the existing stale-revision check still applies:
+
+```sh
+bun src/cli.mjs timeline preview-edit timeline.json edits/insert-gap.json --plan
 ```
 
 After reviewing the preview, apply the same operation plan to a new timeline

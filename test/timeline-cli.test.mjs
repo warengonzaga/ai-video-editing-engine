@@ -173,6 +173,69 @@ test('timeline CLI previews an edit plan without writing or changing the timelin
   }
 });
 
+test('timeline CLI includes an opt-in review plan that applies through the existing stale check', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aive-timeline-cli-'));
+  try {
+    const inputPath = join(root, 'timeline.json');
+    const operationPath = join(root, 'operation.json');
+    const planPath = join(root, 'plan.json');
+    const originalText = JSON.stringify(timeline, null, 2);
+    writeFileSync(inputPath, originalText);
+    writeFileSync(
+      operationPath,
+      JSON.stringify({ type: 'set-marker', marker: { id: 'review-cue', timeSeconds: 1, label: 'Review' } }),
+    );
+
+    const stdout = execFileSync(
+      process.execPath,
+      [cliPath, 'timeline', 'preview-edit', inputPath, operationPath, '--plan'],
+      { encoding: 'utf8' },
+    );
+    const preview = JSON.parse(stdout);
+    assert.equal(preview.reviewPlan.reviewRequired, true);
+    assert.equal(preview.reviewPlan.baseTimelineSha256, preview.baseTimelineSha256);
+    assert.equal(readFileSync(inputPath, 'utf8'), originalText);
+
+    writeFileSync(planPath, JSON.stringify(preview.reviewPlan));
+    execFileSync(process.execPath, [cliPath, 'timeline', 'apply-plan', inputPath, planPath], { encoding: 'utf8' });
+    const applied = JSON.parse(readFileSync(inputPath, 'utf8'));
+    assert.deepEqual(applied.markers, [{ id: 'review-cue', timeSeconds: 1, label: 'Review' }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('timeline CLI rejects a stale preview plan without writing partial changes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aive-timeline-cli-'));
+  try {
+    const inputPath = join(root, 'timeline.json');
+    const operationPath = join(root, 'operation.json');
+    const planPath = join(root, 'plan.json');
+    writeFileSync(inputPath, JSON.stringify(timeline));
+    writeFileSync(
+      operationPath,
+      JSON.stringify({ type: 'set-marker', marker: { id: 'review-cue', timeSeconds: 1, label: 'Review' } }),
+    );
+    const preview = JSON.parse(
+      execFileSync(process.execPath, [cliPath, 'timeline', 'preview-edit', inputPath, operationPath, '--plan'], {
+        encoding: 'utf8',
+      }),
+    );
+    writeFileSync(planPath, JSON.stringify(preview.reviewPlan));
+    writeFileSync(inputPath, JSON.stringify({ ...timeline, project: { ...timeline.project, width: 1280 } }));
+    const changedText = readFileSync(inputPath, 'utf8');
+
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [cliPath, 'timeline', 'apply-plan', inputPath, planPath], { encoding: 'utf8' }),
+      /Review plan is stale because the timeline changed/,
+    );
+    assert.equal(readFileSync(inputPath, 'utf8'), changedText);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('timeline CLI moves a clip to another compatible layer', () => {
   const root = mkdtempSync(join(tmpdir(), 'aive-timeline-cli-'));
   try {

@@ -28,6 +28,7 @@ import {
   splitTimelineClip,
   trimTimelineClip,
 } from '../src/timeline/edit.mjs';
+import { timelineFingerprint } from '../src/timeline/fingerprint.mjs';
 import { timelineFromEdl } from '../src/timeline/from-edl.mjs';
 import { createTimelineHistory } from '../src/timeline/history.mjs';
 import { inspectTimeline } from '../src/timeline/inspect.mjs';
@@ -139,6 +140,16 @@ test('timeline edit preview reports exact clip and duration changes without muta
   assert.equal(preview.durationBeforeSeconds, 8);
   assert.equal(preview.durationAfterSeconds, 12);
   assert.equal(preview.durationDeltaSeconds, 4);
+  assert.equal(preview.baseTimelineSha256, timelineFingerprint(valid));
+  assert.equal(
+    preview.resultTimelineSha256,
+    timelineFingerprint(
+      editTimelineBatch(valid, [
+        { type: 'insert-gap', timelineStart: 1.5, durationSeconds: 2 },
+        { type: 'move', trackId: 'video-main', clipId: 'clip-two', timelineStart: 7 },
+      ]),
+    ),
+  );
   assert.ok(preview.changes.some((change) => change.entity === 'clip' && change.change === 'added'));
   assert.ok(
     preview.changes.some(
@@ -155,6 +166,115 @@ test('timeline edit preview reports exact clip and duration changes without muta
     /Unknown clip/,
   );
   assert.deepEqual(valid, original);
+});
+
+test('timeline edit preview reports project, marker, mix, and mastering changes with presence', () => {
+  const timeline = structuredClone(valid);
+  timeline.project.sourceFit = 'cover';
+  timeline.tracks.push({
+    id: 'voice',
+    kind: 'audio',
+    order: 3,
+    clips: [{ id: 'voice-clip', assetId: 'camera', sourceIn: 0, sourceOut: 1, timelineStart: 0, durationSeconds: 1 }],
+  });
+  const original = structuredClone(timeline);
+  const operations = [
+    { type: 'set-project-state', state: { sourceFit: null, backgroundColor: null } },
+    { type: 'set-marker', marker: { id: 'cue-one', timeSeconds: 1, label: 'Voice starts' } },
+    {
+      type: 'set-audio-mix',
+      audioMix: { ducking: [], sidechain: [{ sourceTrackId: 'voice', targetTrackId: 'music' }] },
+    },
+    { type: 'set-audio-mastering', audioMastering: { integratedLoudnessLUFS: -17 } },
+  ];
+  const preview = previewTimelineEdit(timeline, operations);
+  const applied = editTimelineBatch(timeline, operations);
+  const change = (entity, identifier) =>
+    preview.changes.find((candidate) => candidate.entity === entity && candidate.field === identifier);
+
+  const removedSourceFit = change('project', 'sourceFit');
+  assert.equal(removedSourceFit.change, 'removed');
+  assert.equal(removedSourceFit.beforePresent, true);
+  assert.equal(removedSourceFit.afterPresent, false);
+  assert.equal(removedSourceFit.before, 'cover');
+  assert.equal(removedSourceFit.after, null);
+
+  const transparentBackground = change('project', 'backgroundColor');
+  assert.equal(transparentBackground.change, 'added');
+  assert.equal(transparentBackground.beforePresent, false);
+  assert.equal(transparentBackground.afterPresent, true);
+  assert.equal(transparentBackground.before, null);
+  assert.equal(transparentBackground.after, null);
+  assert.ok(preview.changes.some((candidate) => candidate.entity === 'marker' && candidate.markerId === 'cue-one'));
+  assert.ok(preview.changes.some((candidate) => candidate.entity === 'audioMix' && candidate.change === 'added'));
+  assert.ok(preview.changes.some((candidate) => candidate.entity === 'audioMastering' && candidate.change === 'added'));
+  assert.equal(preview.baseTimelineSha256, timelineFingerprint(timeline));
+  assert.equal(preview.resultTimelineSha256, timelineFingerprint(applied));
+  assert.deepEqual(timeline, original);
+
+  transparentBackground.after = 'mutated preview';
+  assert.deepEqual(timeline, original);
+  assert.equal(applied.project.backgroundColor, null);
+});
+
+test('timeline edit preview diffs markers by id and omits net-reverted changes', () => {
+  const timeline = structuredClone(valid);
+  timeline.markers = [
+    { id: 'cue-one', timeSeconds: 1, label: 'First' },
+    { id: 'cue-remove', timeSeconds: 2, label: 'Remove me' },
+  ];
+  const preview = previewTimelineEdit(timeline, [
+    { type: 'set-marker', marker: { id: 'cue-one', timeSeconds: 1.5, label: 'Updated' } },
+    { type: 'remove-marker', markerId: 'cue-remove' },
+    { type: 'set-marker', marker: { id: 'cue-added', timeSeconds: 3, label: 'Added' } },
+  ]);
+  assert.deepEqual(
+    preview.changes.filter((change) => change.entity === 'marker').map(({ markerId, change }) => [markerId, change]),
+    [
+      ['cue-one', 'updated'],
+      ['cue-remove', 'removed'],
+      ['cue-added', 'added'],
+    ],
+  );
+
+  const revertedTimeline = structuredClone(valid);
+  revertedTimeline.project.sourceFit = 'cover';
+  revertedTimeline.markers = [{ id: 'cue', timeSeconds: 1, label: 'Original' }];
+  const reverted = previewTimelineEdit(revertedTimeline, [
+    { type: 'set-project-state', state: { sourceFit: 'contain' } },
+    { type: 'set-project-state', state: { sourceFit: 'cover' } },
+    { type: 'set-marker', marker: { id: 'cue', timeSeconds: 2, label: 'Changed' } },
+    { type: 'set-marker', marker: { id: 'cue', timeSeconds: 1, label: 'Original' } },
+  ]);
+  assert.deepEqual(reverted.changes, []);
+  assert.equal(reverted.resultTimelineSha256, reverted.baseTimelineSha256);
+
+  const addedThenRemoved = previewTimelineEdit(valid, [
+    { type: 'set-marker', marker: { id: 'temporary-cue', timeSeconds: 1, label: 'Temporary' } },
+    { type: 'remove-marker', markerId: 'temporary-cue' },
+  ]);
+  assert.deepEqual(addedThenRemoved.changes, []);
+  assert.equal(addedThenRemoved.resultTimelineSha256, addedThenRemoved.baseTimelineSha256);
+
+  const explicitlyEmpty = { ...structuredClone(valid), markers: [] };
+  const emptyMarkersReverted = previewTimelineEdit(explicitlyEmpty, [
+    { type: 'set-marker', marker: { id: 'temporary-cue', timeSeconds: 1, label: 'Temporary' } },
+    { type: 'remove-marker', markerId: 'temporary-cue' },
+  ]);
+  assert.deepEqual(emptyMarkersReverted.changes, []);
+  assert.equal(emptyMarkersReverted.resultTimelineSha256, emptyMarkersReverted.baseTimelineSha256);
+});
+
+test('timeline preview can include an existing review-required plan without changing the source', () => {
+  const operations = [{ type: 'set-marker', marker: { id: 'review-cue', timeSeconds: 1, label: 'Review this' } }];
+  const preview = previewTimelineEdit(valid, operations, { includePlan: true });
+  assert.equal(preview.reviewPlan.schemaVersion, 1);
+  assert.equal(preview.reviewPlan.type, 'timeline-edit');
+  assert.equal(preview.reviewPlan.reviewRequired, true);
+  assert.equal(preview.reviewPlan.baseTimelineSha256, timelineFingerprint(valid));
+  assert.deepEqual(preview.reviewPlan.operations, operations);
+  assert.notEqual(preview.reviewPlan.operations, operations);
+  assert.deepEqual(valid.markers ?? [], []);
 });
 
 test('validates a generic timeline with clips, audio, and composition overlays', () =>

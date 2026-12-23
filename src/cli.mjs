@@ -321,10 +321,20 @@ async function main(args) {
     console.log(`Wrote ${resolve(outputPath)}`);
     return;
   }
-  if (command === 'timeline' && commandArgs[0] === 'preview-edit' && commandArgs.length === 3) {
+  if (
+    command === 'timeline' &&
+    commandArgs[0] === 'preview-edit' &&
+    (commandArgs.length === 3 || (commandArgs.length === 4 && commandArgs[3] === '--plan'))
+  ) {
     const [, inputPath, operationPath] = commandArgs;
     console.log(
-      JSON.stringify(previewTimelineEdit(readJson(resolve(inputPath)), readJson(resolve(operationPath))), null, 2),
+      JSON.stringify(
+        previewTimelineEdit(readJson(resolve(inputPath)), readJson(resolve(operationPath)), {
+          includePlan: commandArgs.length === 4,
+        }),
+        null,
+        2,
+      ),
     );
     return;
   }
@@ -918,7 +928,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> | timeline preview-edit <timeline.json> <operation.json> | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>
