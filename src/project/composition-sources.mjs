@@ -16,37 +16,41 @@ export function validateCompositionSources(projectRoot, timeline, includedPaths)
       if (clip.composition === undefined) continue;
       const path = clip.composition;
       const detail = { path, trackId: track.id, clipId: clip.id };
-      const fullPath = typeof path === 'string' ? resolve(root, ...path.split('/')) : undefined;
-      if (fullPath && !fullPath.startsWith(`${root}${sep}`))
-        throw compositionError('COMPOSITION_SOURCE_ESCAPE', 'escapes the project directory', detail);
-      if (!isProjectRelativePath(path))
-        throw compositionError('COMPOSITION_SOURCE_INVALID_PATH', 'must be a valid project-relative path', detail);
-
-      let current = root;
-      for (const part of path.split('/')) {
-        current = resolve(current, part);
-        let info;
-        try {
-          info = lstatSync(current);
-        } catch (error) {
-          if (error.code === 'ENOENT') throw compositionError('COMPOSITION_SOURCE_MISSING', 'does not exist', detail);
-          throw error;
-        }
-        if (info.isSymbolicLink())
-          throw compositionError('COMPOSITION_SOURCE_SYMLINK', 'traverses a symbolic link', detail);
-        if (current !== fullPath && !info.isDirectory())
-          throw compositionError('COMPOSITION_SOURCE_INVALID_ENTRY', 'contains a non-directory path entry', detail);
-        if (current === fullPath && !info.isFile())
-          throw compositionError('COMPOSITION_SOURCE_INVALID_ENTRY', 'must resolve to a regular file', detail);
-      }
-
-      if (included && !included.has(path))
-        throw compositionError('COMPOSITION_SOURCE_NOT_INCLUDED', 'is not included in the portable project', detail);
+      resolveProjectSource(root, path, included, (code, message) => compositionError(code, message, detail));
     }
   }
 }
 
-function isProjectRelativePath(path) {
+export function resolveProjectSource(root, path, included, errorFor) {
+  const fullPath = typeof path === 'string' ? resolve(root, ...path.split('/')) : undefined;
+  if (fullPath && !fullPath.startsWith(`${root}${sep}`))
+    throw errorFor('COMPOSITION_SOURCE_ESCAPE', 'escapes the project directory');
+  if (!isProjectRelativePath(path))
+    throw errorFor('COMPOSITION_SOURCE_INVALID_PATH', 'must be a valid project-relative path');
+
+  let current = root;
+  for (const part of path.split('/')) {
+    current = resolve(current, part);
+    let info;
+    try {
+      info = lstatSync(current);
+    } catch (error) {
+      if (error.code === 'ENOENT') throw errorFor('COMPOSITION_SOURCE_MISSING', 'does not exist');
+      throw error;
+    }
+    if (info.isSymbolicLink()) throw errorFor('COMPOSITION_SOURCE_SYMLINK', 'traverses a symbolic link');
+    if (current !== fullPath && !info.isDirectory())
+      throw errorFor('COMPOSITION_SOURCE_INVALID_ENTRY', 'contains a non-directory path entry');
+    if (current === fullPath && !info.isFile())
+      throw errorFor('COMPOSITION_SOURCE_INVALID_ENTRY', 'must resolve to a regular file');
+  }
+
+  if (included && !included.has(path))
+    throw errorFor('COMPOSITION_SOURCE_NOT_INCLUDED', 'is not included in the portable project');
+  return fullPath;
+}
+
+export function isProjectRelativePath(path) {
   return (
     typeof path === 'string' &&
     path.length > 0 &&

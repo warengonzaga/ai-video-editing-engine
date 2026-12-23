@@ -1,4 +1,5 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { validateSceneInstance } from '../scene/sources.mjs';
 import { validateAudioClipEffects } from './audio-effects.mjs';
 import { validateAudioMastering } from './audio-mastering.mjs';
 import { validateAudioMix } from './audio-mix.mjs';
@@ -155,11 +156,26 @@ export function validateTimeline(timeline) {
       if (track.kind === 'overlay') {
         const hasComposition = typeof clip.composition === 'string' && clip.composition.trim();
         const hasText = typeof clip.text === 'string' && clip.text.trim();
-        if (Boolean(hasComposition) === Boolean(hasText))
-          throw new TypeError(`Overlay ${clip.id} must define either a composition or text.`);
-        if (hasText) validateTextClip(clip);
-      } else if (!assets.has(clip.assetId))
-        throw new TypeError(`Clip ${clip.id} is missing its asset for the ${track.kind} track.`);
+        if (clip.scene3d !== undefined) {
+          if (clip.composition !== undefined || clip.text !== undefined)
+            throw new TypeError(`Overlay ${clip.id} must define exactly one of composition, text, or scene3d.`);
+          validateSceneInstance(clip.scene3d, `Overlay ${clip.id}`);
+          if (
+            clip.compositionTimeOffsetSeconds !== undefined &&
+            (!Number.isFinite(clip.compositionTimeOffsetSeconds) || clip.compositionTimeOffsetSeconds < 0)
+          )
+            throw new TypeError(`Scene ${clip.id} source offset must be a non-negative number.`);
+        } else {
+          if (Boolean(hasComposition) === Boolean(hasText))
+            throw new TypeError(`Overlay ${clip.id} must define either a composition, text, or scene3d.`);
+          if (hasText) validateTextClip(clip);
+        }
+      } else {
+        if (clip.scene3d !== undefined)
+          throw new TypeError(`Clip ${clip.id} scene3d is supported only on overlay tracks.`);
+        if (!assets.has(clip.assetId))
+          throw new TypeError(`Clip ${clip.id} is missing its asset for the ${track.kind} track.`);
+      }
       const assetRecord = timeline.assets.find((item) => item.id === clip.assetId);
       if (track.kind === 'video' && assetRecord?.type === 'audio')
         throw new TypeError(`Video clip ${clip.id} references an audio-only asset.`);

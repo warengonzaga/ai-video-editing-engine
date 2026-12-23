@@ -36,6 +36,7 @@
     "node": ">=22.19.0"
   },
   "dependencies": {
+    "acorn": "8.19.0",
     "gsap": "3.14.2",
     "hyperframes": "0.10.63",
     "yauzl": "^3.4.0",

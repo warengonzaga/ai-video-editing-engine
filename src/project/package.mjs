@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
+import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { readTimelineColorLuts } from './color-luts.mjs';
 import { validateCompositionSources } from './composition-sources.mjs';
@@ -89,6 +90,7 @@ function isExcludedPath(path) {
     .split('/')
     .some(
       (part) =>
+        /^aivee-capture\.tmp-/.test(part) ||
         /^(?:renders|\.git|node_modules)$/i.test(part) ||
         /(?:^|[-_.])cache(?:$|[-_.])/i.test(part) ||
         /^(?:\.DS_Store|Thumbs\.db)$/i.test(part) ||
@@ -140,12 +142,14 @@ export async function saveProjectPackage(projectPath, packagePath) {
   const timeline = readProjectJson(join(root, 'timeline.json'), 'Project timeline');
   validateTimeline(timeline);
   validateCompositionSources(root, timeline);
+  readTimelineScenes(root, timeline);
   const files = await projectFiles(root);
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   if (totalSize > MAX_TOTAL_BYTES) throw new RangeError('Project exceeds the 8 GiB package limit.');
   readProjectJson(join(root, 'meta.json'), 'Project metadata');
   const packagedPaths = new Set(files.map((file) => file.path));
   validateCompositionSources(root, timeline, packagedPaths);
+  readTimelineScenes(root, timeline, packagedPaths);
   readTimelineColorLuts(root, timeline, packagedPaths);
   for (const asset of timeline.assets) {
     if (!packagedPaths.has(asset.path)) throw new Error(`Project is missing registered timeline asset: ${asset.path}`);
@@ -344,6 +348,7 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
       const timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
       validateTimeline(timeline);
       validateCompositionSources(stagedProject, timeline, expected.keys());
+      readTimelineScenes(stagedProject, timeline, expected.keys());
       readTimelineColorLuts(stagedProject, timeline, expected.keys());
       readProjectJson(join(stagedProject, 'meta.json'), 'Package metadata');
       for (const asset of timeline.assets) {

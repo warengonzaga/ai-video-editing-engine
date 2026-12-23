@@ -80,6 +80,8 @@ export {
   renderProjectAsync,
   transcribeProject,
 } from './render/hyperframes.mjs';
+export { probeSceneWebgl } from './scene/doctor.mjs';
+export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';
 export { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 export { assembleEditedTimeline, renderEditedProject, renderEditedProjectAsync } from './timeline/assemble.mjs';
 export { blendModeStyle, validateBlendMode } from './timeline/blend-mode.mjs';
@@ -148,6 +150,7 @@ export { inspectTimeline } from './timeline/inspect.mjs';
 export { alignCanvasBounds, createCanvasLayout, distributeCanvasBounds, snapCanvasBounds } from './timeline/layout.mjs';
 export { createProjectTimeline } from './timeline/project.mjs';
 export {
+  previewTimelineAsync,
   renderTimeline,
   renderTimelineAsync,
   renderTimelineRange,

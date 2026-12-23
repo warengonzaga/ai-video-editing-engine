@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { closeSync, existsSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getEngineCapabilities } from './capabilities.mjs';
 import { mediaAnalysisToEdl } from './edits/analysis-to-edl.mjs';
@@ -50,6 +50,8 @@ import {
   renderProjectAsync,
   transcribeProject,
 } from './render/hyperframes.mjs';
+import { probeSceneWebgl } from './scene/doctor.mjs';
+import { createScene3d, inspectScene3d, readTimelineScenes, validateScene3d } from './scene/sources.mjs';
 import { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 import { renderEditedProjectAsync } from './timeline/assemble.mjs';
 import { createCaptionTrack } from './timeline/captions.mjs';
@@ -65,7 +67,7 @@ import {
 } from './timeline/history-store.mjs';
 import { inspectTimeline } from './timeline/inspect.mjs';
 import { createProjectTimeline } from './timeline/project.mjs';
-import { renderTimelineAsync, renderTimelineRangeAsync } from './timeline/render.mjs';
+import { previewTimelineAsync, renderTimelineAsync, renderTimelineRangeAsync } from './timeline/render.mjs';
 import { validateTimeline } from './timeline/validate.mjs';
 import { applyTranscriptCorrections } from './transcript/corrections.mjs';
 import { formatSubtitleText } from './transcript/subtitles.mjs';
@@ -87,6 +89,18 @@ function readJson(path) {
   } catch (error) {
     throw new Error(`Could not read JSON file ${path}: ${error.message}`);
   }
+}
+
+function readTimelineRenderOptions(project, optionsPath) {
+  if (!optionsPath) return {};
+  const path = realpathSync(resolve(optionsPath));
+  const options = readJson(path);
+  if (options?.trustedSceneDigests !== undefined) {
+    const inside = relative(realpathSync(resolve(project)), path);
+    if (!inside.startsWith(`..${sep}`) && !isAbsolute(inside))
+      throw new TypeError('Scene execution approvals must be in an options file outside the project.');
+  }
+  return options;
 }
 
 function writeNewFile(path, data) {
@@ -204,6 +218,24 @@ function extractStudioRoot(args) {
 
 async function main(args) {
   const [command, ...commandArgs] = args;
+  if (
+    command === 'doctor' &&
+    commandArgs[0] === '--webgl' &&
+    (commandArgs.length === 1 || (commandArgs.length === 2 && commandArgs[1] === '--json'))
+  ) {
+    console.log(
+      JSON.stringify(await runWithInterrupt((signal) => probeSceneWebgl({ signal }), 'WebGL probe'), null, 2),
+    );
+    return;
+  }
+  if (command === 'scene' && commandArgs.length === 3) {
+    const [action, project, id] = commandArgs;
+    if (!['init', 'inspect', 'validate'].includes(action))
+      throw new TypeError('Usage: aivee scene init|inspect|validate <project> <id>');
+    const operation = { init: createScene3d, inspect: inspectScene3d, validate: validateScene3d }[action];
+    console.log(JSON.stringify(operation(resolve(project), id), null, 2));
+    return;
+  }
   if (command === 'guide' && commandArgs.length === 0) {
     const guidePath = new URL('../skills/aivee/SKILL.md', import.meta.url);
     const packagePath = new URL('../package.json', import.meta.url);
@@ -280,7 +312,10 @@ async function main(args) {
   }
   if (command === 'timeline' && commandArgs[0] === 'validate' && [2, 3].includes(commandArgs.length)) {
     const timeline = validateTimeline(readJson(resolve(commandArgs[1])));
-    if (commandArgs[2] !== undefined) readTimelineColorLuts(resolve(commandArgs[2]), timeline);
+    if (commandArgs[2] !== undefined) {
+      readTimelineColorLuts(resolve(commandArgs[2]), timeline);
+      readTimelineScenes(resolve(commandArgs[2]), timeline);
+    }
     console.log('Timeline valid.');
     return;
   }
@@ -319,13 +354,14 @@ async function main(args) {
     console.log(`Wrote ${resolve(outputPath)}`);
     return;
   }
-  if (command === 'timeline' && commandArgs[0] === 'edit' && commandArgs.length === 4) {
-    const [, inputPath, operationPath, outputPath] = commandArgs;
+  if (command === 'timeline' && commandArgs[0] === 'edit' && (commandArgs.length === 4 || commandArgs.length === 5)) {
+    const [, inputPath, operationPath, outputPath, project = dirname(resolve(inputPath))] = commandArgs;
     const timeline = readJson(resolve(inputPath));
     const operation = readJson(resolve(operationPath));
+    const options = { projectPath: resolve(project) };
     const edited = Array.isArray(operation)
-      ? editTimelineBatch(timeline, operation)
-      : editTimeline(timeline, operation);
+      ? editTimelineBatch(timeline, operation, options)
+      : editTimeline(timeline, operation, options);
     writeNewFile(resolve(outputPath), edited);
     console.log(`Wrote ${resolve(outputPath)}`);
     return;
@@ -333,13 +369,18 @@ async function main(args) {
   if (
     command === 'timeline' &&
     commandArgs[0] === 'preview-edit' &&
-    (commandArgs.length === 3 || (commandArgs.length === 4 && commandArgs[3] === '--plan'))
+    commandArgs.length >= 3 &&
+    commandArgs.length <= 5
   ) {
-    const [, inputPath, operationPath] = commandArgs;
+    const [, inputPath, operationPath, ...previewOptions] = commandArgs;
+    const projects = previewOptions.filter((option) => option !== '--plan');
+    if (projects.length > 1 || projects[0]?.startsWith('--') || new Set(previewOptions).size !== previewOptions.length)
+      throw new TypeError('Usage: aivee timeline preview-edit <timeline.json> <operation.json> [--plan] [project]');
     console.log(
       JSON.stringify(
         previewTimelineEdit(readJson(resolve(inputPath)), readJson(resolve(operationPath)), {
-          includePlan: commandArgs.length === 4,
+          includePlan: previewOptions.includes('--plan'),
+          projectPath: resolve(projects[0] ?? dirname(resolve(inputPath))),
         }),
         null,
         2,
@@ -436,7 +477,7 @@ async function main(args) {
   }
   if (command === 'timeline' && commandArgs[0] === 'render' && commandArgs.length >= 3 && commandArgs.length <= 6) {
     const [, project, timelinePath, outputPath, quality = 'draft', optionsPath] = commandArgs;
-    const options = optionsPath ? readJson(resolve(optionsPath)) : {};
+    const options = readTimelineRenderOptions(project, optionsPath);
     console.log(
       JSON.stringify(
         await runWithInterrupt((signal) =>
@@ -456,29 +497,24 @@ async function main(args) {
   }
   if (
     command === 'timeline' &&
-    commandArgs[0] === 'render-range' &&
-    commandArgs.length >= 6 &&
-    commandArgs.length <= 8
+    ((commandArgs[0] === 'render-range' && commandArgs.length >= 6 && commandArgs.length <= 8) ||
+      (commandArgs[0] === 'preview' && commandArgs.length >= 6 && commandArgs.length <= 7))
   ) {
-    const [, project, timelinePath, startText, endText, outputPath, quality = 'draft', optionsPath] = commandArgs;
+    const [action, project, timelinePath, startText, endText, outputPath, ...rest] = commandArgs;
     const startSeconds = Number(startText);
     const endSeconds = Number(endText);
     if (!Number.isFinite(startSeconds) || !Number.isFinite(endSeconds))
       throw new TypeError('Timeline range start and end must be numbers in seconds.');
+    const [quality, optionsPath] = action === 'preview' ? ['draft', rest[0]] : rest;
     const timeline = readJson(resolve(timelinePath));
-    const options = optionsPath ? readJson(resolve(optionsPath)) : {};
-    console.log(
-      JSON.stringify(
-        await runWithInterrupt((signal) =>
-          renderTimelineRangeAsync(resolve(project), timeline, startSeconds, endSeconds, resolve(outputPath), quality, {
-            ...options,
-            signal,
-          }),
-        ),
-        null,
-        2,
-      ),
+    const options = readTimelineRenderOptions(project, optionsPath);
+    const args = [resolve(project), timeline, startSeconds, endSeconds, resolve(outputPath)];
+    const result = await runWithInterrupt((signal) =>
+      action === 'preview'
+        ? previewTimelineAsync(...args, { ...options, signal })
+        : renderTimelineRangeAsync(...args, quality ?? 'draft', { ...options, signal }),
     );
+    console.log(JSON.stringify(result, null, 2));
     return;
   }
   if (command === 'timeline' && commandArgs[0] === 'from-edl' && commandArgs.length >= 4 && commandArgs.length <= 5) {
@@ -958,7 +994,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json] | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json] | timeline preview-edit <timeline.json> <operation.json> [--plan] [project] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json> [project]
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>
@@ -979,6 +1015,8 @@ async function main(args) {
   apply-edl <media> <approved-edl.json> <output.mp4|output.m4a|output.wav> [options.json] | retime <transcript.json> <approved-edl.json> <new-output.json>
   sfx <media> <cues.json> <output.mp4|output.m4a|output.wav> [options.json]
   asset preview <project> <asset-id> [options.json] |
+  scene init|inspect|validate <project> <id> | doctor --webgl [--json]
+  timeline preview <project> <timeline.json> <startSeconds> <endSeconds> <output.mp4> [options.json]
   lint <project> | preview <project> | render <project> [output.mp4|output.webm|output.mov|output.gif] [draft|standard|high]`);
 }
 

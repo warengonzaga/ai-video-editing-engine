@@ -332,7 +332,13 @@ function inspectClip(track, clip, asset, complete = false) {
     assetId: clip.assetId ?? null,
     ...(clip.enabled === undefined ? {} : { enabled: clip.enabled }),
     mediaType:
-      track.kind === 'overlay' ? (clip.text === undefined ? 'composition' : 'text') : (asset?.type ?? track.kind),
+      track.kind === 'overlay'
+        ? clip.scene3d
+          ? 'scene3d'
+          : clip.text === undefined
+            ? 'composition'
+            : 'text'
+        : (asset?.type ?? track.kind),
     timeline: {
       startSeconds: clip.timelineStart,
       endSeconds: roundInspectionSeconds(clip.timelineStart + clip.durationSeconds),
@@ -352,6 +358,7 @@ function inspectClip(track, clip, asset, complete = false) {
   if (complete && clip.audioStreamIndex !== undefined) result.audioStreamIndex = clip.audioStreamIndex;
   for (const field of [
     'text',
+    'scene3d',
     'x',
     'y',
     'width',
