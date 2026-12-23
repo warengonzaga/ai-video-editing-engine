@@ -29,7 +29,7 @@ import {
   speedRampDuration,
   timelineForRender,
 } from '../src/index.mjs';
-import { makeCompositionFixture, readTimeline } from '../test/fixtures/composed-template.mjs';
+import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '../test/fixtures/composed-template.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -1036,6 +1036,7 @@ try {
   const renderedVoiceAmplitude = measureToneAmplitude(mixedOutputSamples, 1000, 0.55, 0.65);
   await checkRegionPixelation();
   await checkComposedTemplateRender();
+  await checkComposedMixRender();
   console.log(
     JSON.stringify({
       audioOnlyRecoveryDiagnostics: {
@@ -1279,6 +1280,84 @@ async function checkComposedTemplateRender() {
   assert.deepEqual(samples.reopened[0].rgb, samples.override[0].rgb);
   assert.ok(Math.abs(samples.reopened[0].signal - samples.override[0].signal) < 0.005);
   console.log(JSON.stringify({ composedTemplateSamples: samples }));
+}
+
+async function checkComposedMixRender() {
+  const directory = join(root, 'composed-mix');
+  const { manifestPath, source, joinTime, durationSeconds, atFrame } = makeComposedMixFixture(directory);
+  const template = join(directory, 'composed');
+  composeProjectTemplates(manifestPath, template);
+  const projectsDirectory = join(directory, 'instances');
+  const instance = instantiateProjectTemplate(template, 'mixed', {}, { projectsDirectory });
+  const archive = join(directory, 'mixed.aivee');
+  await saveProjectPackage(instance, archive);
+  const { projectPath: reopened } = await openProjectPackage(archive, 'reopened', { projectsDirectory });
+  const reference = readTimeline(source);
+  const timing = [];
+  const samples = [];
+  for (const [name, project, timeline] of [
+    ['composed', reopened, readTimeline(reopened)],
+    ['authored', source, reference],
+    ['unmastered', source, { ...reference, audioMastering: undefined }],
+  ]) {
+    const output = join(directory, `${name}.mp4`);
+    const result = await renderTimelineAsync(project, timeline, output);
+    const media = probeMedia(output);
+    assert.equal(media.frameRate, 30000 / 1001);
+    const { videoStartSeconds, videoDurationSeconds, audioStartSeconds, audioDurationSeconds } = media.streamTiming;
+    assert.ok(Math.abs(videoDurationSeconds - durationSeconds) < atFrame(0.5));
+    assert.ok(Math.abs(audioDurationSeconds - durationSeconds) < atFrame(0.5));
+    assert.equal(videoStartSeconds, 0);
+    assert.equal(audioStartSeconds, 0);
+    timing.push({ videoStartSeconds, videoDurationSeconds, audioStartSeconds, audioDurationSeconds });
+    const red = readPixelAt(output, 119, 160, 90);
+    const blue = readPixelAt(output, 120, 160, 90);
+    assert.ok(red[0] > 180 && red[2] < 70 && blue[2] > 180 && blue[0] < 70, `${name}: ${red} to ${blue}`);
+    if (name === 'unmastered') continue;
+    assert.equal(result.audioMastering.integratedLoudnessLUFS, -18);
+    const audio = decodeMono(output);
+    const measure = (start, end, speech) => ({
+      music: measureToneAmplitude(audio, 220, start, end),
+      room: measureToneAmplitude(audio, 440, start, end),
+      voice: measureToneAmplitude(audio, speech, start, end),
+    });
+    samples.push({
+      sections: [0, joinTime].map((start, index) => {
+        const frequency = index === 0 ? 1000 : 1400;
+        return {
+          before: measure(start + 0.3, start + 0.55, frequency),
+          during: measure(start + 1.45, start + 1.7, frequency),
+          after: measure(start + 3.1, start + 3.35, frequency),
+        };
+      }),
+      join: measure(joinTime - 0.12, joinTime + 0.12, 1000),
+    });
+  }
+  const [composed, authored] = samples;
+  assert.deepEqual(timing[0], timing[1]);
+  assert.ok(Math.abs(timing[0].audioDurationSeconds - timing[2].audioDurationSeconds) < atFrame(0.5));
+  assert.equal(timing[0].videoDurationSeconds, timing[2].videoDurationSeconds);
+  const compare = (measured, expected) => {
+    for (const key of ['music', 'room', 'voice']) {
+      assert.ok(Math.abs(measured[key] - expected[key]) < 0.004, `${key}: ${measured[key]} vs ${expected[key]}`);
+    }
+  };
+  for (const [index, { before, during, after }] of composed.sections.entries()) {
+    for (const [window, measurement] of Object.entries({ before, during, after })) {
+      compare(measurement, authored.sections[index][window]);
+    }
+    for (const tone of ['music', 'room']) {
+      assert.ok(
+        during[tone] < 0.7 * before[tone] && during[tone] < 0.7 * after[tone],
+        JSON.stringify({ before, during, after }),
+      );
+    }
+    assert.ok(during.voice > 0.02 && before.voice < 0.002 && after.voice < 0.002);
+  }
+  assert.ok(composed.sections[1].after.room > 1.5 * composed.sections[1].before.room);
+  compare(composed.join, authored.join);
+  assert.ok(composed.join.music > 0.9 * composed.sections[0].after.music, JSON.stringify(composed.join));
+  console.log(JSON.stringify({ composedMixSamples: composed, authoredMixSamples: authored, timing }));
 }
 
 async function checkRegionPixelation() {
