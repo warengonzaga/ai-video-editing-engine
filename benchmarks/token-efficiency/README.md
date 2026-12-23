@@ -1,6 +1,6 @@
 # Token efficiency benchmark
 
-This directory contains preparation for issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42), plus one narrow, measured synthetic context pilot in [`context-study/`](context-study/README.md). The pilot compares editable overlay data against four rendered frames for a text-and-location question. It is not a GUI editing comparison and does not satisfy the issue's full acceptance criteria. No end-to-end editing savings claim is supported.
+This directory contains preparation for issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42), a narrow synthetic context pilot in [`context-study/`](context-study/README.md), a narrow editing pilot in [`editing-study/`](editing-study/README.md), and offline baseline parity/guard evidence in [`offline-parity/`](offline-parity/README.md). The context pilot compares editable overlay data against four rendered frames for a text-and-location question. The editing pilot is incomplete and does not establish equivalent full-task quality. Offline SSIM/audio checks cover simple baselines, not visible-GUI edits. No broad or end-to-end editing savings claim is supported.
 
 The pilot's sanitized text records and reproduction source are included in `context-study/`. `node benchmarks/token-efficiency/context-study/verify-results.mjs` independently recomputes saved text responses' scores, token totals, rate estimates, source block hashes, and reservation without network access. Source media/frame bytes were not transferred, so their hashes and render cannot be verified locally.
 
@@ -30,3 +30,9 @@ The current fixture is a deterministic JSON timeline fixture for CLI behavior. T
 ## QA and reporting
 
 Require clip source/timeline boundaries within one project frame, track order and state, caption wording/style/timing, logo identity/placement, and audio gain within 0.1 dB/alignment within one frame. Capture actual render and compare fixed-frame samples. Count tool calls by type. Record active editing and render durations separately. Include every attempt and failure. Report raw pairs and descriptive statistics only after the approved repeated study; do not generalize from the wiring pilot.
+
+## Additional pilot evidence
+
+The editing pilot ledger and offline verifier are in `editing-study/`; its report documents a measured but incomplete two-task synthetic pilot, including the failed 3-second GUI attempt and QA mismatch. One successful 4-second duration check alone is not full quality parity. One HTTP 200 response lacked recoverable usage, so historical cost and compliance with the spend ceiling remain uncertified. The offline parity report independently describes baseline technical checks (SSIM 0.989066 and decoded audio correlation 0.999933 at 0 ms); its Kdenlive output was rendered with MLT, not the visible editor. That offline work made no API requests and provides no paid GUI measurement.
+
+The later benchmark budget is $5 total, with a $4 operating ceiling and $1 held for unknown usage in the offline guard snapshot. This does not retroactively certify the earlier pilot's total usage. Image-bearing requests remained blocked by the missing validated image-token upper bound in that snapshot.
