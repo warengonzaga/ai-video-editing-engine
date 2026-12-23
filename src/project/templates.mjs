@@ -38,7 +38,7 @@ export function exportProjectTemplate(
   const staging = `${destination}.tmp-${randomUUID()}`;
   try {
     mkdirSync(join(staging, 'project'), { recursive: true });
-    const files = collectFiles(source);
+    const files = omitTimelineHistoryFiles(collectFiles(source));
     for (const path of files) {
       const sourceFile = safeJoin(source, path);
       assertPortableSource(sourceFile, path);
@@ -94,6 +94,8 @@ export function instantiateProjectTemplate(templatePath, slug, inputs = {}, opti
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new TypeError('Use a lowercase kebab-case project slug.');
   const { manifest, projectPath: templateProject } = readTemplate(templatePath);
   validateManifest(manifest, templateProject);
+  const files = omitTimelineHistoryFiles(manifest.files.map((file) => file.path));
+  const instanceManifest = { ...manifest, files: manifest.files.filter((file) => files.includes(file.path)) };
   const slotInputs = validateInputs(manifest.slots, inputs);
   const projectsDirectory = resolve(options.projectsDirectory ?? join(options.root ?? process.cwd(), 'video-projects'));
   const destination = join(projectsDirectory, slug);
@@ -101,12 +103,8 @@ export function instantiateProjectTemplate(templatePath, slug, inputs = {}, opti
   mkdirSync(projectsDirectory, { recursive: true });
   const staging = join(projectsDirectory, `.${slug}.template-${randomUUID()}`);
   try {
-    copyProjectTree(
-      templateProject,
-      staging,
-      manifest.files.map((file) => file.path),
-    );
-    validateManifest(manifest, staging);
+    copyProjectTree(templateProject, staging, files);
+    validateManifest(instanceManifest, staging);
     const metaPath = join(staging, 'meta.json');
     const meta = readJson(metaPath);
     meta.id = slug;
@@ -351,6 +349,20 @@ function collectFiles(root, current = root) {
     }
   }
   return files.sort();
+}
+
+function omitTimelineHistoryFiles(files) {
+  const paths = new Set(files);
+  const historyFiles = new Set();
+  for (const path of paths) {
+    if (path !== 'timeline.json' && !path.endsWith('/timeline.json')) continue;
+    const directory = dirname(path);
+    for (const sidecar of ['.timeline.json.history.json', '.timeline.json.history.lock']) {
+      const candidate = directory === '.' ? sidecar : `${directory}/${sidecar}`;
+      if (paths.has(candidate)) historyFiles.add(candidate);
+    }
+  }
+  return files.filter((path) => !historyFiles.has(path));
 }
 
 function copyProjectTree(source, destination, files) {
