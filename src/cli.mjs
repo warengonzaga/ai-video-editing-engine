@@ -28,6 +28,7 @@ import {
   unregisterProjectAsset,
   verifyProjectAssetsAsync,
 } from './project/assets.mjs';
+import { readTimelineColorLuts } from './project/color-luts.mjs';
 import { composeProjectTemplates } from './project/compose.mjs';
 import { createVideoProject } from './project/create.mjs';
 import { openProjectPackage, saveProjectPackage } from './project/package.mjs';
@@ -276,8 +277,9 @@ async function main(args) {
     console.log(JSON.stringify({ project, studioData: join(project, 'studio-data', studioId) }, null, 2));
     return;
   }
-  if (command === 'timeline' && commandArgs[0] === 'validate' && commandArgs.length === 2) {
-    validateTimeline(readJson(resolve(commandArgs[1])));
+  if (command === 'timeline' && commandArgs[0] === 'validate' && [2, 3].includes(commandArgs.length)) {
+    const timeline = validateTimeline(readJson(resolve(commandArgs[1])));
+    if (commandArgs[2] !== undefined) readTimelineColorLuts(resolve(commandArgs[2]), timeline);
     console.log('Timeline valid.');
     return;
   }
@@ -948,7 +950,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> | timeline inspect <timeline.json> [query.json] | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json] | timeline preview-edit <timeline.json> <operation.json> [--plan] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json>
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>

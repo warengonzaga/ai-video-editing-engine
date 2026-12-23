@@ -1243,6 +1243,87 @@ reviewable `set-keyframes` timeline operation. It works in a batch and with
 Set `keyframes` to `null` to remove the animation. The JavaScript API exposes
 `setTimelineClipKeyframes(timeline, trackId, clipId, keyframes)`.
 
+### Color correction and grading
+
+Use `colorGrade` on a clip on a video track. It accepts an inline grade object
+or a preset ID from the timeline's top-level `colorGradePresets` map. Both video
+and still images use the same grading controls.
+
+Use a batch with `timeline edit` or `timeline project-edit` to define and apply
+a reusable grade. The following batch uses an existing 3D LUT at
+`assets/looks/soft.cube` inside the project.
+
+```json
+[
+  {
+    "type": "set-color-grade-presets",
+    "colorGradePresets": {
+      "soft-warm": {
+        "exposure": 0.25,
+        "temperature": 0.2,
+        "tint": -0.05,
+        "lift": [0.01, 0.01, 0.02],
+        "gamma": [1.05, 1, 1],
+        "gain": [1, 1, 0.95],
+        "curves": { "rgb": [[0, 0], [0.5, 0.55], [1, 1]] },
+        "selectiveHue": [
+          { "centerDegrees": 210, "widthDegrees": 70, "saturation": 0.8 }
+        ],
+        "lut": { "path": "assets/looks/soft.cube", "colorSpace": "srgb", "intensity": 0.65 }
+      }
+    }
+  },
+  {
+    "type": "set-color-grade",
+    "trackId": "video-main",
+    "clipId": "b-roll",
+    "colorGrade": "soft-warm"
+  }
+]
+```
+
+The SDK exposes `setTimelineClipColorGrade(timeline, trackId, clipId, colorGrade)`
+and `setTimelineColorGradePresets(timeline, colorGradePresets)`. Pass `null` to
+clear a grade or the preset map. Setting the preset map replaces it in full.
+A preset must exist as long as any clip references it. Use `timeline inspect`
+to see the clip assignments and the preset map, or `timeline preview-edit` to
+review proposed changes.
+
+| Control | Range and behavior |
+| --- | --- |
+| `exposure` | −4 to +4 stops in linear light. Default 0. |
+| `temperature`, `tint` | −1 to +1, default 0. Positive temperature warms red relative to blue. Positive tint shifts green toward magenta. These controls balance RGB channels. |
+| `lift`, `gamma`, `gain` | RGB triplets in channel order. Lift is −1 to 1, gamma is 0.1 to 4, and gain is 0 to 4. Defaults are `[0, 0, 0]`, `[1, 1, 1]`, and `[1, 1, 1]`. |
+| `curves` | Use `rgb`, `red`, `green`, or `blue` with 2 to 32 normalized `[input, output]` points per channel. Inputs increase strictly from 0 to 1. Each curve interpolates linearly between points. |
+| `selectiveHue` | Up to eight HSV ranges, applied in order. Use `centerDegrees` from 0 to 360, `widthDegrees` from 30 to 360, optional `hueDegrees` from −180 to 180, and optional `saturation` from 0 to 2. The shift and saturation multiplier are strongest at the center and taper to zero adjustment at the edges. Gray pixels stay neutral. |
+| `lut` | A project-relative `.cube` path, an explicit `colorSpace` of `srgb` or `linear-srgb`, and optional `intensity` from 0 to 1 (default 1). Intensity blends the LUT result with the corrected image in display RGB. |
+
+The grade runs exposure and white balance first, then lift, gamma, and gain,
+the master and per-channel curves, selective hue, and the LUT. The correction
+stage uses a 33×33×33 interpolated grid. Existing visual keyframes still apply
+in the compositor after the grade.
+
+Use SDR media in the sRGB/BT.709 gamut, with source RGB values treated as
+sRGB-encoded after decoding. `linear-srgb` converts to linear light around the
+LUT lookup. Convert HDR, log, and wide-gamut footage to SDR before grading.
+Graded still images retain their alpha channel. The graded video proxy is opaque.
+
+The LUT reader accepts 3D cubes with an edge size of 2 to 65, red changing
+fastest, and optional `DOMAIN_MIN`/`DOMAIN_MAX` or `LUT_3D_INPUT_RANGE`.
+The renderer clamps values outside the LUT's input domain to its edge.
+Use `timeline validate <timeline.json> <project>` to validate LUT files and
+settings together. Keep LUT files inside the project so `.aivee` packages
+and templates can bundle them. Composition namespaces preset IDs and rebases
+LUT paths for each section.
+
+Use `timeline render-range <project> <timeline.json> <start> <end> <out.mp4>`
+to preview the grade, and `timeline render` for the whole timeline. Both use
+the same grade and preserve source timing and separate audio tracks. Each
+render prepares a temporary graded source per asset, stream, and grade in use,
+including range previews.
+
+### Clip framing and playback
+
 Use `set-framing` to reviewably change a video's static fit or normalized
 viewport after adding it to the timeline. Partial updates preserve unspecified
 fields; set a field to `null` to restore its inherited/default value:
