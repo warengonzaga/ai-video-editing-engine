@@ -25,9 +25,10 @@ import { buildAudioVolumeAutomation } from './audio-mix.mjs';
 import { applyAudioTrackEffectProxies, applyAudioTrackEffectProxiesAsync } from './audio-track-effects.mjs';
 import { blendModeStyle } from './blend-mode.mjs';
 import { buildCaptionTextMarkup, CAPTION_HIGHLIGHT_SCRIPT, CAPTION_WORD_CSS } from './captions.mjs';
-import { extractTimelineRange } from './edit.mjs';
+import { extractTimelineRangeForRender } from './edit.mjs';
 import { assignRenderTrackIndices } from './layers.mjs';
 import { visualMaskClipPath } from './mask.mjs';
+import { prepareRangeAudioTimeline } from './range-audio.mjs';
 import { applySidechainDuckingProxies, applySidechainDuckingProxiesAsync } from './sidechain-render.mjs';
 import { resolveSourceFit } from './source-fit.mjs';
 import { buildSpeedRampAudioAutomation, speedRampPtsExpression } from './speed-ramp.mjs';
@@ -44,11 +45,13 @@ const escapeCssString = (value) =>
   String(value).replace(/[\\"\n\r\f]/g, (char) => `\\${char.codePointAt(0).toString(16)} `);
 const RENDER_TIMELINE_RANGE = Symbol('renderTimelineRange');
 const RENDER_RANGE_CAPTION_CONTEXT = Symbol('renderRangeCaptionContext');
+const RENDER_RANGE_DIAGNOSTICS = Symbol('renderRangeDiagnostics');
 
 export function renderTimeline(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   const {
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
     [RENDER_RANGE_CAPTION_CONTEXT]: rangeCaptionContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
     ...renderOptions
   } = options;
   if (renderOptions.signal !== undefined || renderOptions.timeoutSeconds !== undefined) {
@@ -67,6 +70,7 @@ export function renderTimeline(projectPath, timeline, outputPath, quality = 'dra
     undefined,
     isRangeRender,
     rangeCaptionContext,
+    rangeDiagnostics,
   );
 }
 
@@ -77,6 +81,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     onProgress,
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
     [RENDER_RANGE_CAPTION_CONTEXT]: rangeCaptionContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
     ...renderOptions
   } = options;
   if (onProgress !== undefined && typeof onProgress !== 'function')
@@ -137,6 +142,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       prepared,
       isRangeRender,
       rangeCaptionContext,
+      rangeDiagnostics,
     );
   } finally {
     if (prepared) await cleanupTemporaryAssetsAsync(prepared.temporaryAssets);
@@ -154,11 +160,16 @@ export function renderTimelineRange(
   quality = 'draft',
   options = {},
 ) {
-  const { timeline: rangeTimeline, captionContext } = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  const {
+    timeline: rangeTimeline,
+    captionContext,
+    rangeDiagnostics,
+  } = buildRangeRenderTimeline(timeline, startSeconds, endSeconds);
   return renderTimeline(projectPath, rangeTimeline, outputPath, quality, {
     ...options,
     [RENDER_TIMELINE_RANGE]: true,
     [RENDER_RANGE_CAPTION_CONTEXT]: captionContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
   });
 }
 
@@ -172,16 +183,28 @@ export function renderTimelineRangeAsync(
   quality = 'draft',
   options = {},
 ) {
-  const { timeline: rangeTimeline, captionContext } = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  const {
+    timeline: rangeTimeline,
+    captionContext,
+    rangeDiagnostics,
+  } = buildRangeRenderTimeline(timeline, startSeconds, endSeconds);
   return renderTimelineAsync(projectPath, rangeTimeline, outputPath, quality, {
     ...options,
     [RENDER_TIMELINE_RANGE]: true,
     [RENDER_RANGE_CAPTION_CONTEXT]: captionContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
   });
 }
 
-function extractTimelineRangeForRender(timeline, startSeconds, endSeconds) {
-  const rangeTimeline = extractTimelineRange(timeline, startSeconds, endSeconds);
+function buildRangeRenderTimeline(timeline, startSeconds, endSeconds) {
+  validateTimeline(timeline);
+  const extractedRange = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  const { timeline: rangeTimeline, diagnostics: rangeDiagnostics } = prepareRangeAudioTimeline(
+    timeline,
+    extractedRange,
+    startSeconds,
+    endSeconds,
+  );
   const captionContext = new Map();
   for (const track of timeline.tracks) {
     if (track.kind !== 'overlay') continue;
@@ -214,7 +237,7 @@ function extractTimelineRangeForRender(timeline, startSeconds, endSeconds) {
       rangeClip.text = clip.text;
     }
   }
-  return { timeline: rangeTimeline, captionContext };
+  return { timeline: rangeTimeline, captionContext, rangeDiagnostics };
 }
 
 function renderTimelineWith(
@@ -228,6 +251,7 @@ function renderTimelineWith(
   prepared,
   isRangeRender = false,
   rangeCaptionContext,
+  rangeDiagnostics,
 ) {
   const root = resolve(projectPath);
   if (options.useProxies !== undefined && typeof options.useProxies !== 'boolean')
@@ -454,13 +478,13 @@ function renderTimelineWith(
         }
         if (audioMastering) {
           const mastered = masterAudioFile(result.output, format, audioMastering, timeline.project.fps);
-          return {
+          result = {
             ...result,
             durationSeconds: mastered.durationSeconds,
             audioMastering: { ...audioMastering, mode: mastered.loudnessMode },
           };
         }
-        return result;
+        return rangeDiagnostics ? { ...result, rangeDiagnostics } : result;
       };
       const finishResultAsync = async (result) => {
         renderedOutput = result.output;
@@ -493,14 +517,14 @@ function renderTimelineWith(
           );
           renderControl.assertActive();
           emitRenderProgress(onProgress, 'mastering', 'completed', { target: 'audio' });
-          return {
+          result = {
             ...result,
             durationSeconds: mastered.durationSeconds,
             audioMastering: { ...audioMastering, mode: mastered.loudnessMode },
           };
         }
         emitRenderProgress(onProgress, 'mastering', 'skipped', { reason: 'audio-mastering-not-configured' });
-        return result;
+        return rangeDiagnostics ? { ...result, rangeDiagnostics } : result;
       };
       renderControl?.assertActive();
       const rendered = renderProjectFunction(

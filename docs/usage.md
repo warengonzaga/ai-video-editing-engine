@@ -279,6 +279,16 @@ outputPath, quality, options)` or extract a reusable segment with
 available. A range must include at least one project frame and cannot cut
 through a clip fade or edge transition.
 
+Range render results include `rangeDiagnostics`. Its `status` is `exact` when
+the selected window can use every configured audio rule without changing
+mastering or compressor context; otherwise it is `approximate`. `skippedRules`
+lists up to 32 inactive ducking or sidechain rules with the inactive track and
+reason, while `skippedRuleCount` and `skippedRulesTruncated` show whether more
+were omitted. `limitations` identifies omitted rules, mastering reanalyzed on
+the range, or range-local sidechain compressor context. Original mix settings
+are validated before slicing and remain unchanged. Mastering is skipped when a
+range contains no active audio, so it cannot add an audio stream.
+
 `render-options.json` can choose a video `codec`, integer encoder `crf`, or
 `videoBitrate`, for example `{ "encoder": { "codec": "h265", "crf": 26 } }`
 or `{ "encoder": { "codec": "vp9", "videoBitrate": "8M" } }`. Bound
