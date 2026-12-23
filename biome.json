@@ -12,6 +12,7 @@
       "test/**/*.mjs",
       "scripts/**/*.mjs",
       "benchmarks/token-efficiency/context-study/verify-results.mjs",
+      "benchmarks/token-efficiency/editing-study/verify-ledger.mjs",
       "package.json",
       "biome.json"
     ]
