@@ -12,10 +12,11 @@ const skillPath = join(root, 'skills', 'aivee', 'SKILL.md');
 test('aivee guide prints the bundled versioned skill without changing it', () => {
   const before = readFileSync(skillPath, 'utf8');
   const output = execFileSync(process.execPath, [join(root, 'src', 'cli.mjs'), 'guide'], { encoding: 'utf8' });
-  assert.equal(output, before);
   assert.match(output, /^name: aivee$/m);
   const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.ok(output.includes(`engine-version: ${packageJson.version}`));
+  assert.ok(output.includes(`This manual matches AIVEE ${packageJson.version}.`));
+  assert.match(before, /^ {2}engine-version: 0\.1\.0$/m);
   assert.match(output, /does not install or register a skill/);
   assert.equal(readFileSync(skillPath, 'utf8'), before);
 });

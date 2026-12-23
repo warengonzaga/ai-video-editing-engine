@@ -203,7 +203,12 @@ async function main(args) {
   const [command, ...commandArgs] = args;
   if (command === 'guide' && commandArgs.length === 0) {
     const guidePath = new URL('../skills/aivee/SKILL.md', import.meta.url);
-    process.stdout.write(readFileSync(guidePath, 'utf8'));
+    const packagePath = new URL('../package.json', import.meta.url);
+    const version = JSON.parse(readFileSync(packagePath, 'utf8')).version;
+    const guide = readFileSync(guidePath, 'utf8')
+      .replace(/^ {2}engine-version: .*$/m, `  engine-version: ${version}`)
+      .replace(/^This manual matches AIVEE .*\.$/m, `This manual matches AIVEE ${version}.`);
+    process.stdout.write(guide);
     return;
   }
   if (command === 'template' && commandArgs[0] === 'compose' && commandArgs.length === 3) {

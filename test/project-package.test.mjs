@@ -231,6 +231,15 @@ test('rejects existing destinations and secret files; save and open refuse colli
   await assert.rejects(saveProjectPackage(cleanProject, cleanArchive), /already exists/);
 });
 
+test('refuses npm authentication config and token assignments before packaging', async () => {
+  const project = createVideoProject(root, 'npm-auth-config');
+  const authConfig = join(project, '.npmrc');
+  writeFileSync(authConfig, '//registry.npmjs.org/:_authToken=npm_SYNTHETIC_TOKEN_FOR_TEST_ONLY\n');
+  const archive = join(root, 'npm-auth-config.aivee');
+  await assert.rejects(saveProjectPackage(project, archive), /credentials/);
+  assert.equal(existsSync(archive), false);
+});
+
 test('rejects missing referenced assets and exercises CLI package save and open', async () => {
   const invalidTimeline = JSON.parse(
     JSON.stringify({
