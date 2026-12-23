@@ -48,10 +48,12 @@
     "new-video": "bun src/cli.mjs project create",
     "retime": "bun src/cli.mjs retime",
     "lint": "biome lint .",
+    "lint:markdown": "markdownlint-cli2",
     "format": "biome format --write .",
-    "check": "biome check ."
+    "check": "biome check . && bun run lint:markdown"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6"
+    "@biomejs/biome": "2.6.6",
+    "markdownlint-cli2": "0.25.0"
   }
 }
