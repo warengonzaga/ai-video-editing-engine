@@ -163,6 +163,11 @@ test('template validation rejects unlisted native composition sources', () => {
       .digest('hex');
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     assert.throws(() => validateProjectTemplate(template), { code: 'COMPOSITION_SOURCE_NOT_INCLUDED' });
+    const cliValidation = spawnSync(process.execPath, [cliPath, 'template', 'validate', template], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(cliValidation.status, 0);
+    assert.match(cliValidation.stderr, /COMPOSITION_SOURCE_NOT_INCLUDED/);
     const linkedTemplate = join(root, 'linked-template');
     exportProjectTemplate(source, linkedTemplate);
     const linkedSource = join(linkedTemplate, 'project', 'compositions', 'lower-third.html');

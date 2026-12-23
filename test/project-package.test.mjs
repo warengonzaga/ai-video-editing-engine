@@ -295,6 +295,13 @@ test('validates native composition sources before save and staged open without e
     });
     assert.equal(existsSync(rejectedArchive), false);
     assert.equal(existsSync(join(projects, `bad-${name}`)), false);
+    if (name === 'missing') {
+      const cliArchive = join(root, 'bad-cli-composition.aivee');
+      const cliResult = runCli(['project', 'save', rejectedProject, cliArchive]);
+      assert.notEqual(cliResult.status, 0);
+      assert.match(cliResult.stderr, /COMPOSITION_SOURCE_MISSING/);
+      assert.equal(existsSync(cliArchive), false);
+    }
   }
   const symlinkSource = join(rejectedProject, 'compositions', 'linked.html');
   try {
