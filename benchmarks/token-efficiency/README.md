@@ -1,28 +1,30 @@
-# Token efficiency benchmark (preparation)
+# Token efficiency benchmark
 
-This folder prepares issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42). It contains deterministic, synthetic timeline fixtures only. It does **not** run an agent, call a model, render video, or produce benchmark measurements. Run the measured study only after the featuring Reel is published and the benchmark is approved.
+This is a preparation harness for issue [#42](https://github.com/warengonzaga/ai-video-editing-engine/issues/42). It does not contain measured results. The real benchmark should run after the featuring Reel is published and approved.
 
-## Pinned setup
+## Arms and versions
 
-- AIVEE source: `dev` at `a257275afa096afb92089076f5a07db3f53cadc2` (2026-12-22 checkout); package metadata currently says `0.1.0`. This is newer than tag `v0.5.0` (`963a98ab6d653ab747e814785d391c83bb9589fc`), so use the `dev` commit and record it exactly.
-- Node.js: project requirement is `>=22`; repository package manager is Bun `1.4.4`. The preparation runtime is Node.js `v24.22.3`; Bun is unavailable here. Record exact installed versions for both arms in the study.
-- GUI baseline: record editor name/build, OS, display dimensions, agent harness/version, model/provider/version, and enabled UI tools. Do not claim equivalence if any are unavailable.
-- Fixtures are generated synthetic project JSON, with no source media. They verify command behavior only; use identical licensed source assets in both study arms after approval.
+The measured code arm is the published `aivee@0.5.0` package, invoked through `aivee timeline edit <timeline.json> <operation.json> <output.json>` and `aivee timeline validate <output.json>`. Pin the package integrity and runtime in the run record. Do not substitute the dev checkout. The GUI arm must use a visible Kdenlive window through the adapter contract in `gui-adapter.md`; project-file edits and hidden APIs are forbidden. Record exact Kdenlive, OS, resolution/scaling, adapter and tool versions.
 
-## Dry-run
+Both arms start from byte-identical copies of the same baseline. Give them the identical system instruction, model snapshot, reasoning effort, and five prompts in `prompts.json`, in order. Each arm sees only its own state and results. The pilot has one paired sequence to validate wiring; it is too small to support a general savings claim. Keep all failures and retries in the report.
 
-From the repository root, run `node scripts/benchmark-token-efficiency.mjs --dry-run`. This validates the task manifest, exact prompts, both arm instructions, and deterministic expected edit results. It writes no files and reports no token/time savings. The check runs with Node built-ins and the repository's AIVEE timeline modules.
+## Usage and spend
 
-## Matched protocol
+The runner stores each raw Responses API response, including provider `usage` fields. It records provider input/output tokens and cached input when reported. Visual tokens and tool context are subsets of the provider input total; do not add them a second time. Unknown provider fields remain `null` with an explanation. The response endpoint does not return billing cost, so the runner labels any rate-derived dollar figure as an estimate, never actual spend. Confirm actual spend in the provider billing console.
 
-For each matched sequence, begin both arms from the same immutable source project and asset hashes. Give each arm the exact `prompts.json` user prompt in order, carrying each accepted result into the next revision. Use the same model snapshot, system/developer instructions, temperature, context window, and maximum tool budget; save their literal values and hashes in the run record. The AIVEE arm uses `baseline.json`'s AIVEE instructions and CLI commands. The GUI arm uses its GUI instructions and equivalent visible editor actions; capture tool schemas, screenshots returned to the model, and all return text. Do not let either arm inspect the other arm's output.
+The pilot requires explicit `--pilot`, `OPENAI_API_KEY`, and a real GUI adapter. Dry-run makes no network calls. Before each request the runner reserves its configured worst-case input/output cost under a strict USD 2 maximum. It stops before exceeding that reserve. No API request or paid trial has run from this preparation session.
 
-The five steps cover clip move/trim, caption wording, BGM volume, logo replacement, and a multi-track change. For each prompt, carry the previous accepted project forward as the next step's initial state. Save every model request, response, tool call, and tool result. Rejected attempts and retries remain in the denominator. Run at least five matched pairs per task, randomized by arm order; report each raw run, failures, and median plus min/max across successful runs. Report failure rate separately. Keep setup and verification calls in totals.
+## Run
 
-Count model input and output tokens from provider usage records, splitting cached and uncached input when the provider reports it. Visual tokens and tool-returned context are subsets of provider totals, not additional tokens to sum; retain provider raw usage payloads and separately annotate context origin when exposed. If a provider does not expose a field, record `null` and the reason. Record actual model cost only from provider-reported usage/pricing. Count tool calls by type. Record wall time separately for active editing, preview/render, and final render; record render hardware and settings. Never convert media bytes or render CPU/GPU time into model tokens.
+```sh
+node scripts/benchmark-token-efficiency.mjs --dry-run
+node scripts/benchmark-token-efficiency.mjs --pilot --gui-adapter http://127.0.0.1:4317
+```
 
-QA equivalence is checked against a shared rubric: clip source and timeline frame boundaries (within one project frame), track membership/order/state, caption text/style and timing, logo asset identity/placement, audio gain within 0.1 dB and alignment within one frame, and visual similarity on the same fixed frame samples. Require all hard checks to pass before counting a pair as equivalent; include the exact QA artifacts and thresholds. A full render's time is reported separately and is not evidence of context savings.
+The second command is for the approved borrowed session with credentials and Kdenlive available. It writes a timestamped run directory below `benchmarks/token-efficiency/runs/`. Never add credentials or private media to that directory or commit raw screenshots without review.
 
-## Run record
+The current fixture is a deterministic JSON timeline fixture for CLI behavior. Native Kdenlive project/media parity and independent rendered-output QA remain necessary before interpreting any measured pair as equivalent. The adapter must expose normalized timeline state for hard structural QA. Visual QA samples must be retained separately. Do not report savings unless both arms pass the equivalence rubric in `run-record.template.json`.
 
-Copy `run-record.template.json` for each arm/run. Keep raw JSONL events and provider usage exports alongside it, one directory per matched pair. Use `null` for unreported fields; never fill them with estimates. The only current fixture outputs are deterministic expected JSON and dry-run pass/fail.
+## QA and reporting
+
+Require clip source/timeline boundaries within one project frame, track order and state, caption wording/style/timing, logo identity/placement, and audio gain within 0.1 dB/alignment within one frame. Capture actual render and compare fixed-frame samples. Count tool calls by type. Record active editing and render durations separately. Include every attempt and failure. Report raw pairs and descriptive statistics only after the approved repeated study; do not generalize from the wiring pilot.
