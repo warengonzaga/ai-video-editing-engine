@@ -592,7 +592,7 @@ async function alignOffsetAudioAssetsAsync(root, timeline, temporaryAssets, rend
             streamIndex === 0 ? `${asset.id}-aligned-audio` : `${asset.id}-audio-stream-${streamIndex}-aligned`;
           if (next.assets.some((item) => item.id === id))
             throw new TypeError(`Timeline already contains the reserved audio alignment asset id: ${id}`);
-          const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+          const relativePath = `assets/${id}-${randomUUID()}.wav`;
           const absolutePath = join(root, ...relativePath.split('/'));
           const duration = asset.durationSeconds;
           if (!Number.isFinite(duration) || duration <= 0)
@@ -669,7 +669,7 @@ export function alignOffsetAudioAssets(root, timeline, temporaryAssets, renderCo
             streamIndex === 0 ? `${asset.id}-aligned-audio` : `${asset.id}-audio-stream-${streamIndex}-aligned`;
           if (next.assets.some((item) => item.id === id))
             throw new TypeError(`Timeline already contains the reserved audio alignment asset id: ${id}`);
-          const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+          const relativePath = `assets/${id}-${randomUUID()}.wav`;
           const absolutePath = join(root, ...relativePath.split('/'));
           const duration = asset.durationSeconds;
           if (!Number.isFinite(duration) || duration <= 0)
@@ -800,7 +800,7 @@ function applyPlaybackRateProxies(root, timeline, temporaryAssets, renderControl
         if (next.assets.some((item) => item.id === id))
           throw new TypeError(`Timeline already contains the reserved playback proxy asset id: ${id}`);
         const extension = isVideo ? '.mp4' : '.wav';
-        const relativePath = `assets/.${id}-${randomUUID()}${extension}`;
+        const relativePath = `assets/${id}-${randomUUID()}${extension}`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const input = join(root, ...source.path.split('/'));
         let filters;
@@ -943,7 +943,7 @@ async function applyPlaybackRateProxiesAsync(root, timeline, temporaryAssets, re
         if (next.assets.some((item) => item.id === id))
           throw new TypeError(`Timeline already contains the reserved playback proxy asset id: ${id}`);
         const extension = isVideo ? '.mp4' : '.wav';
-        const relativePath = `assets/.${id}-${randomUUID()}${extension}`;
+        const relativePath = `assets/${id}-${randomUUID()}${extension}`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const input = join(root, ...source.path.split('/'));
         let filters;

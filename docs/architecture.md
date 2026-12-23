@@ -367,7 +367,7 @@ duration preceding each word. Source transcript and EDL files are never modified
 
 | Capability | Requirements |
 | --- | --- |
-| Transcript and EDL validation/retiming | Node.js 22+ for the published CLI, or Bun 1.4+ in this repository; current code uses built-ins only |
+| Transcript and EDL validation/retiming | Node.js 22.19+ for the published CLI, or Bun 1.4+ in this repository; current code uses built-ins only |
 | Probe, cut, and encode media | FFmpeg and ffprobe |
 | Render HTML compositions | HyperFrames, FFmpeg, and the browser runtime supported by the pinned HyperFrames version |
 | Animate compositions | GSAP, when the composition uses animation |
