@@ -87,10 +87,11 @@ test('template instances omit generated history state and start independent afte
       type: 'set-marker',
       marker: { id: 'source-edit', timeSeconds: 2, label: 'Source edit' },
     });
-    const nestedTimeline = join(source, 'compositions', 'nested', 'timeline.json');
-    mkdirSync(join(source, 'compositions', 'nested'), { recursive: true });
-    writeFileSync(join(source, 'compositions', 'nested', '.timeline.json.history.json'), '{"session":"nested"}\n');
-    writeFileSync(join(source, 'compositions', 'nested', '.timeline.json.history.lock'), '{"pid":1}\n');
+    const nestedSection = join(source, 'sections', 'section-one');
+    const nestedTimeline = join(nestedSection, 'timeline.json');
+    mkdirSync(nestedSection, { recursive: true });
+    writeFileSync(join(nestedSection, '.timeline.json.history.json'), '{"session":"nested"}\n');
+    writeFileSync(join(nestedSection, '.timeline.json.history.lock'), '{"pid":1}\n');
     writeFileSync(nestedTimeline, readFileSync(timelinePath));
     writeFileSync(join(source, '.timeline.json.history.lock'), '{"pid":1}\n');
     const sourceHashes = hashTree(source);

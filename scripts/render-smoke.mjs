@@ -406,10 +406,10 @@ try {
     timeoutSeconds: 180,
     useProxies: true,
   });
-  const identicalInstanceFrameDifference = compareRenderedFrame(roundtripOutputPath, secondRoundtripOutputPath, 12);
-  assert.ok(
-    identicalInstanceFrameDifference.meanAbsoluteDifference === 0,
-    `Identical template instances differ by ${identicalInstanceFrameDifference.meanAbsoluteDifference} RGB levels.`,
+  assert.equal(
+    decodeRenderedFrames(roundtripOutputPath).equals(decodeRenderedFrames(secondRoundtripOutputPath)),
+    true,
+    'Identical template instances must render identical decoded frames.',
   );
   assert.equal(
     decodeRenderedAudio(roundtripOutputPath).equals(decodeRenderedAudio(secondRoundtripOutputPath)),
@@ -1513,6 +1513,36 @@ function decodeRenderedAudio(path) {
   if (result.error || result.status !== 0 || result.stdout.length === 0)
     throw new Error(
       `Could not decode template render audio: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+    );
+  return result.stdout;
+}
+
+function decodeRenderedFrames(path) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0:v:0',
+      '-an',
+      '-fps_mode',
+      'passthrough',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ],
+    { windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (result.error || result.status !== 0 || result.stdout.length === 0)
+    throw new Error(
+      `Could not decode template render frames: ${result.error?.message ?? result.stderr?.toString().trim()}`,
     );
   return result.stdout;
 }
