@@ -18,6 +18,9 @@ test('aivee guide prints the bundled versioned skill without changing it', () =>
   assert.ok(output.includes(`This manual matches AIVEE ${packageJson.version}.`));
   assert.match(before, /^ {2}engine-version: 0\.1\.0$/m);
   assert.match(output, /does not install or register a skill/);
+  assert.ok(
+    output.includes(`This manual matches AIVEE ${packageJson.version}. Check \`aivee capabilities\` when a workflow`),
+  );
   assert.equal(readFileSync(skillPath, 'utf8'), before);
 });
 

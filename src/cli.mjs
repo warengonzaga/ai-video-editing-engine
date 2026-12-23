@@ -207,7 +207,7 @@ async function main(args) {
     const version = JSON.parse(readFileSync(packagePath, 'utf8')).version;
     const guide = readFileSync(guidePath, 'utf8')
       .replace(/^ {2}engine-version: .*$/m, `  engine-version: ${version}`)
-      .replace(/^This manual matches AIVEE .*\.$/m, `This manual matches AIVEE ${version}.`);
+      .replace(/^(This manual matches AIVEE )[^ ]+\./m, `$1${version}.`);
     process.stdout.write(guide);
     return;
   }
