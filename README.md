@@ -25,17 +25,19 @@
 
 ## 🖥️ Platform Support
 
-Windows and Linux are supported. Windows has a local test and render-smoke
-baseline. Linux passed all 137 tests, the full render smoke, and the production
-dependency audit in a Debian Bookworm Docker container with Node.js 22, FFmpeg,
-and the HyperFrames headless browser. Container rendering used software
-graphics. Repository development now uses Bun. The published `aivee` command
-still runs on Node.js 22 or newer.
+Windows and Linux have established test and render-smoke baselines. Linux
+passed the full suite, render smoke, and production dependency audit in a
+Debian Bookworm Docker container with Node.js 22, FFmpeg, and the HyperFrames
+headless browser. Container rendering used software graphics. Repository
+development uses Bun; the published `aivee` command runs on Node.js 22 or newer.
 
-macOS is not officially supported yet. The repository has a manual macOS
-workflow option, but native Mac validation is still required. Follow
-[issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2) for
-that work.
+Native macOS verification passed on released AIVEE v0.5.0, commit
+`bcd30f68ab00f129660c39788725e1a314d9bf18`, on one Apple Silicon M4 system
+running macOS 27.0.1 (26A434). The run used FFmpeg-full and ffprobe 9.1 with
+the `rubberband` filter. This verifies that specific Apple Silicon/macOS
+configuration. Intel Macs and other macOS versions remain untested; community
+verification is welcome. See the [recorded evidence and contributor checklist](docs/handoff.md#native-macos-verification)
+and [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2).
 
 ## 🚀 Getting Started
 
@@ -43,7 +45,7 @@ that work.
 
 - Bun 1.4.4 for repository development (`packageManager` in `package.json`)
 - Node.js 22 or newer to run the published CLI
-- FFmpeg and ffprobe
+- FFmpeg-full and ffprobe, with the FFmpeg `rubberband` filter available
 - HyperFrames browser runtime for rendering
 - Python and OpenTimelineIO only for timeline interchange
 
@@ -118,8 +120,8 @@ installs dependencies, Biome checks the tree, and `bun test` runs with FFmpeg
 installed. That CI job is the test gate before merge. Package artifacts publish
 on pull requests, `dev` pushes, and manual runs. The separate
 platform-validation workflow is manual-trigger only; use its selector for
-Linux, Windows, macOS, or the full matrix. A native macOS run is still required
-before claiming Mac support.
+Linux, Windows, macOS, or the full matrix. Native macOS evidence and its limits
+are recorded in the [handoff](docs/handoff.md#native-macos-verification).
 
 ## 🤝 Contributing
 
@@ -134,7 +136,7 @@ release decision.
 Report defects, request capabilities, or track platform validation through
 [GitHub Issues](https://github.com/warengonzaga/ai-video-editing-engine/issues).
 See [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2)
-for native macOS support validation.
+for open community verification of Intel Macs and other macOS versions.
 
 ## 📄 License
 
