@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Command and preview. Your AI handles the editing.</strong><br>
-  AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>.
+  Turn your AI agent into your video editor. Free and open source.<br>
+  AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>. External model and API services may have separate costs.
 </p>
 
 AI agents use the CLI, JavaScript API, or code to make targeted edits to an
