@@ -1,9 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve, sep } from 'node:path';
+import { hashFileSync as hashFile } from '../files.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
-import { instantiateProjectTemplate, validateProjectTemplate } from './templates.mjs';
+import { listProjectAssets } from './assets.mjs';
+import { instantiateTemplate, listPortableProjectFiles, validateProjectTemplate } from './templates.mjs';
 
 /** Compose executable AIVEE templates as editable tracks/clips on a frame-aligned timeline. */
 export function composeProjectTemplates(manifestPath, outputPath) {
@@ -33,12 +35,11 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     const template = resolve(base, section.template);
     if (template !== base && !template.startsWith(`${base}${sep}`))
       throw new Error(`Section ${section.id} template escapes the manifest directory.`);
-    validateProjectTemplate(template);
     sections.push({ ...section, template });
   }
   if (manifest.sharedTracks !== undefined && !Array.isArray(manifest.sharedTracks))
     throw new TypeError('sharedTracks must be an array.');
-  const sharedTrackIds = new Set();
+  const sharedTracks = new Map();
   for (const shared of manifest.sharedTracks ?? []) {
     if (!shared || typeof shared !== 'object' || !ids.has(shared.sectionId) || typeof shared.trackId !== 'string')
       throw new TypeError('Each shared track needs a sectionId and trackId.');
@@ -50,9 +51,9 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       (!Number.isSafeInteger(shared.durationFrames) || shared.durationFrames <= 0)
     )
       throw new TypeError('Shared track durationFrames must be a positive integer.');
-    if (sharedTrackIds.has(shared.trackId))
+    if (sharedTracks.has(shared.trackId))
       throw new TypeError(`Shared track is listed more than once: ${shared.trackId}`);
-    sharedTrackIds.add(shared.trackId);
+    sharedTracks.set(shared.trackId, shared);
   }
   const staging = `${output}.tmp-${randomUUID()}`;
   const work = join(staging, 'instances');
@@ -61,11 +62,14 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     mkdirSync(work, { recursive: true });
     mkdirSync(projectRoot, { recursive: true });
     const loaded = sections.map((section) => {
-      const project = instantiateProjectTemplate(section.template, `compose-${section.id}`, section.inputs ?? {}, {
-        projectsDirectory: work,
-      });
+      const { project, manifest: templateManifest } = instantiateTemplate(
+        section.template,
+        `compose-${section.id}`,
+        section.inputs ?? {},
+        { projectsDirectory: work },
+      );
       const timeline = readJson(join(project, 'timeline.json'));
-      return { ...section, project, timeline, frameRate: frameRateNumber(timeline.project.fps) };
+      return { ...section, project, timeline, templateManifest };
     });
     const first = loaded[0].timeline;
     for (const section of loaded) {
@@ -80,18 +84,20 @@ export function composeProjectTemplates(manifestPath, outputPath) {
           `Section ${section.id} has incompatible canvas, frame rate, source fit, or background settings.`,
         );
     }
-    const fps = loaded[0].frameRate;
+    const fps = frameRateNumber(first.project.fps);
     let cursor = 0;
     const assets = [];
+    const registeredAssets = [];
     const tracksByKind = { video: [], audio: [], overlay: [] };
+    const composedSharedTracks = new Map();
     const markers = [];
     const files = new Map();
     let durationFrames = 0;
     const slotBindings = [];
-    const templates = new Map(loaded.map((s) => [s.id, readJson(join(s.template, 'template.json'))]));
-    const renderSettings = JSON.stringify(templates.get(loaded[0].id).renderSettings);
+    const firstTemplate = loaded[0].templateManifest;
+    const renderSettings = JSON.stringify(firstTemplate.renderSettings);
     for (const section of loaded)
-      if (JSON.stringify(templates.get(section.id).renderSettings) !== renderSettings)
+      if (JSON.stringify(section.templateManifest.renderSettings) !== renderSettings)
         throw new Error(`Section ${section.id} has incompatible render settings.`);
     for (const [sectionIndex, section] of loaded.entries()) {
       const startFrame = section.startFrame ?? cursor;
@@ -99,39 +105,49 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       cursor = startFrame + sourceDurationFrames;
       durationFrames = Math.max(durationFrames, cursor);
       const prefix = `s${sectionIndex + 1}-${section.id}`;
+      const sectionPath = (path) => `sections/${section.id}/${path}`;
       const assetMap = new Map();
-      const trackMap = new Map();
-      for (const asset of section.timeline.assets) {
-        const id = `${prefix}-asset-${asset.id}`;
-        assetMap.set(asset.id, id);
-        const path = `sections/${section.id}/${asset.path}`;
-        assets.push({ ...asset, id, path });
-      }
-      for (const track of section.timeline.tracks) trackMap.set(track.id, `${prefix}-track-${track.id}`);
-      const sourceFiles = templates.get(section.id).files;
-      const sourcePaths = new Set(sourceFiles.map(({ path }) => path));
-      mkdirSync(join(projectRoot, 'sections', section.id), { recursive: true });
-      for (const file of sourceFiles) {
-        const target = `sections/${section.id}/${file.path}`;
-        const from = join(section.template, 'project', file.path);
+      const clipMap = new Map();
+      const sourcePaths = new Set(listPortableProjectFiles(section.project));
+      for (const path of sourcePaths) {
+        const target = sectionPath(path);
+        const from = join(section.project, path);
         const destination = join(projectRoot, target);
         mkdirSync(dirname(destination), { recursive: true });
-        if (/\.(?:html?|css|m?js)$/i.test(file.path)) {
+        if (/\.(?:html?|css|m?js)$/i.test(path)) {
           const source = readFileSync(from, 'utf8');
-          const namespaced = namespaceReferences(source, file.path, section.id, sourcePaths);
+          const namespaced = namespaceReferences(source, path, section.id, sourcePaths);
           writeFileSync(destination, namespaced);
-          files.set(target, hashFile(destination));
         } else {
-          cpSync(from, destination, { recursive: false, force: false });
-          files.set(target, file.sha256);
+          copyFileSync(from, destination);
+        }
+        files.set(target, hashFile(destination));
+      }
+      for (const asset of section.timeline.assets) {
+        const rebased = rebaseAsset(asset, prefix, sectionPath);
+        assetMap.set(asset.id, rebased);
+        assets.push(rebased);
+      }
+      if (sourcePaths.has('assets/manifest.json')) {
+        for (const asset of listProjectAssets(section.project).assets) {
+          const rebased = rebaseAsset(asset, prefix, sectionPath);
+          const timelineAsset = assetMap.get(asset.id);
+          if (
+            timelineAsset &&
+            (timelineAsset.path !== rebased.path ||
+              (timelineAsset.type !== undefined && timelineAsset.type !== rebased.type) ||
+              (timelineAsset.sha256 !== undefined && timelineAsset.sha256 !== rebased.sha256))
+          )
+            throw new Error(`Section ${section.id} timeline and catalog disagree for asset ${asset.id}.`);
+          for (const media of [rebased, ...(rebased.proxies ?? [])])
+            if (files.get(media.path) !== media.sha256)
+              throw new Error(`Section ${section.id} registered media is missing or modified: ${media.path}`);
+          registeredAssets.push(rebased);
         }
       }
       for (const track of section.timeline.tracks) {
-        const sharedSource = (manifest.sharedTracks ?? []).find((entry) => entry.trackId === track.id);
+        const sharedSource = sharedTracks.get(track.id);
         if (sharedSource && sharedSource.sectionId !== section.id) continue;
-        const isShared = (manifest.sharedTracks ?? []).some(
-          (entry) => entry.sectionId === section.id && entry.trackId === track.id,
-        );
         const clips = track.clips.map((clip) => {
           const localFrame = Math.round(clip.timelineStart * fps);
           const frames = Math.round(clip.durationSeconds * fps);
@@ -150,19 +166,25 @@ export function composeProjectTemplates(manifestPath, outputPath) {
               throw new Error(
                 `Section ${section.id} has an unsupported or missing composition source: ${clip.composition}`,
               );
-            composition = `sections/${section.id}/${sourcePath}`;
+            composition = sectionPath(sourcePath);
           }
-          return {
+          const id = `${prefix}-clip-${clip.id}`;
+          const merged = {
             ...clip,
-            id: `${prefix}-clip-${clip.id}`,
-            ...(clip.assetId ? { assetId: assetMap.get(clip.assetId) } : {}),
+            id: sharedSource ? `shared-${prefix}-clip-${id}` : id,
+            ...(clip.assetId ? { assetId: assetMap.get(clip.assetId)?.id } : {}),
             ...(composition ? { composition } : {}),
-            timelineStart: (isShared ? localFrame : startFrame + localFrame) / fps,
+            timelineStart: (sharedSource ? localFrame : startFrame + localFrame) / fps,
             durationSeconds: frames / fps,
           };
+          // Slot targets are globally unique in the source template.
+          clipMap.set(clip.id, merged);
+          return merged;
         });
-        const merged = { ...track, id: trackMap.get(track.id), order: 0, clips };
+        const id = `${prefix}-track-${track.id}`;
+        const merged = { ...track, id: sharedSource ? `shared-${id}` : id, order: 0, clips };
         tracksByKind[track.kind].push(merged);
+        if (sharedSource) composedSharedTracks.set(track.id, merged);
       }
       for (const marker of section.timeline.markers ?? []) {
         markers.push({
@@ -171,25 +193,24 @@ export function composeProjectTemplates(manifestPath, outputPath) {
           timeSeconds: (startFrame + Math.round(marker.timeSeconds * fps)) / fps,
         });
       }
-      for (const slot of templates.get(section.id).slots) {
+      for (const slot of section.templateManifest.slots) {
         const binding = { ...slot, id: `${prefix}-slot-${slot.id}` };
-        if (slot.clipId) binding.clipId = `${prefix}-clip-${slot.clipId}`;
-        if (slot.assetId) binding.assetId = assetMap.get(slot.assetId);
-        if (slot.clipIds) binding.clipIds = slot.clipIds.map((id) => `${prefix}-clip-${id}`);
+        if (slot.type === 'text') {
+          const clip = resolveSlotClip(clipMap, section.id, slot.id, slot.clipId);
+          binding.clipId = clip.id;
+          binding.default = clip.text;
+        } else if (slot.type !== 'duration') {
+          const clips = slot.clipIds.map((id) => resolveSlotClip(clipMap, section.id, slot.id, id));
+          binding.clipIds = clips.map(({ id }) => id);
+          binding.assetId = clips[0].assetId;
+          binding.defaultAssetId = binding.assetId;
+        }
         slotBindings.push(binding);
       }
     }
-    for (const shared of manifest.sharedTracks ?? []) {
-      const section = loaded.find((item) => item.id === shared.sectionId);
-      const track = section.timeline.tracks.find((item) => item.id === shared.trackId);
-      if (!track) throw new Error(`Shared track not found in section ${shared.sectionId}: ${shared.trackId}`);
-      const sectionIndex = loaded.findIndex((item) => item.id === section.id);
-      const namespace = `s${sectionIndex + 1}-${section.id}`;
-      const merged = tracksByKind[track.kind].find((item) => item.id === `${namespace}-track-${track.id}`);
-      if (!merged) throw new Error(`Could not compose shared track ${shared.trackId}.`);
-      // Keep the track on the parent clock, independent of where its section is placed.
-      merged.id = `shared-${namespace}-track-${track.id}`;
-      for (const clip of merged.clips) clip.id = `shared-${namespace}-clip-${clip.id}`;
+    for (const shared of sharedTracks.values()) {
+      const merged = composedSharedTracks.get(shared.trackId);
+      if (!merged) throw new Error(`Shared track not found in section ${shared.sectionId}: ${shared.trackId}`);
       if (shared.durationFrames !== undefined) {
         if (shared.durationFrames < durationFrames)
           throw new Error(`Shared track ${shared.trackId} durationFrames must cover the composed sections.`);
@@ -224,7 +245,6 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       tracks,
     };
     validateTimeline(timeline);
-    mkdirSync(staging, { recursive: true });
     writeFileSync(join(projectRoot, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
     writeFileSync(
       join(projectRoot, 'meta.json'),
@@ -232,24 +252,28 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     );
     writeFileSync(join(projectRoot, 'hyperframes.json'), readFileSync(join(loaded[0].project, 'hyperframes.json')));
     writeFileSync(join(projectRoot, 'index.html'), readFileSync(join(loaded[0].project, 'index.html')));
+    mkdirSync(join(projectRoot, 'assets'), { recursive: true });
+    writeFileSync(
+      join(projectRoot, 'assets', 'manifest.json'),
+      `${JSON.stringify({ schemaVersion: 1, assets: registeredAssets }, null, 2)}\n`,
+    );
     const compositionFiles = [
       ...files,
       ['meta.json', undefined],
       ['timeline.json', undefined],
       ['hyperframes.json', undefined],
       ['index.html', undefined],
+      ['assets/manifest.json', undefined],
     ].map(([path, hash]) => ({ path, sha256: hash ?? hashFile(join(projectRoot, path)) }));
-    const firstTemplate = templates.get(loaded[0].id);
     const engineScript = firstTemplate.files.find(({ path }) => path === 'assets/gsap.min.js');
     if (engineScript) {
       for (const section of loaded)
         if (
-          templates.get(section.id).files.find(({ path }) => path === 'assets/gsap.min.js')?.sha256 !==
+          section.templateManifest.files.find(({ path }) => path === 'assets/gsap.min.js')?.sha256 !==
           engineScript.sha256
         )
           throw new Error(`Section ${section.id} has an incompatible bundled GSAP runtime.`);
-      mkdirSync(join(projectRoot, 'assets'), { recursive: true });
-      cpSync(join(loaded[0].template, 'project', engineScript.path), join(projectRoot, engineScript.path));
+      copyFileSync(join(loaded[0].project, engineScript.path), join(projectRoot, engineScript.path));
       compositionFiles.push({ path: engineScript.path, sha256: engineScript.sha256 });
     }
     const outputManifest = {
@@ -266,6 +290,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     writeFileSync(join(staging, 'template.json'), `${JSON.stringify(outputManifest, null, 2)}\n`);
     rmSync(work, { recursive: true, force: true });
     validateProjectTemplate(staging);
+    if (existsSync(output)) throw new Error(`Composition output already exists: ${output}`);
     renameSync(staging, output);
     return {
       template: output,
@@ -305,6 +330,19 @@ function namespaceReferences(source, sourcePath, sectionId, sourcePaths) {
       (_match, before, value, after) => `${before}${rewrite(value.trim())}${after}`,
     );
 }
-function hashFile(path) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
+function rebaseAsset(asset, prefix, sectionPath) {
+  return {
+    ...asset,
+    id: `${prefix}-asset-${asset.id}`,
+    path: sectionPath(asset.path),
+    ...(asset.proxies === undefined
+      ? {}
+      : { proxies: asset.proxies.map((proxy) => ({ ...proxy, path: sectionPath(proxy.path) })) }),
+  };
+}
+
+function resolveSlotClip(clipMap, sectionId, slotId, clipId) {
+  const clip = clipMap.get(clipId);
+  if (!clip) throw new Error(`Section ${sectionId} slot ${slotId} targets omitted clip ${clipId}.`);
+  return clip;
 }

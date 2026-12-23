@@ -1,22 +1,35 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  composeProjectTemplates,
   createAssetProxy,
   createCaptionTrack,
   createVideoProject,
   editTimeline,
   exportProjectTemplate,
   instantiateProjectTemplate,
+  openProjectPackage,
   probeMedia,
   registerMediaAsset,
   renderTimelineAsync,
+  saveProjectPackage,
   speedRampDuration,
   timelineForRender,
 } from '../src/index.mjs';
+import { makeCompositionFixture, readTimeline } from '../test/fixtures/composed-template.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -1022,6 +1035,7 @@ try {
   const expectedVoiceAmplitude = measureToneAmplitude(voiceSourceSamples, 1000, 0.55, 0.65) * 0.35;
   const renderedVoiceAmplitude = measureToneAmplitude(mixedOutputSamples, 1000, 0.55, 0.65);
   await checkRegionPixelation();
+  await checkComposedTemplateRender();
   console.log(
     JSON.stringify({
       audioOnlyRecoveryDiagnostics: {
@@ -1204,6 +1218,67 @@ try {
 } catch (error) {
   console.error(`Render smoke failed. Debug project retained at ${projectPath}`);
   throw error;
+}
+
+async function checkComposedTemplateRender() {
+  const fixtureRoot = join(root, 'composition');
+  const { sourceDirectory, manifestPath, cleanDirectory, inputs } = makeCompositionFixture(fixtureRoot);
+  const composed = join(fixtureRoot, 'composed');
+  composeProjectTemplates(manifestPath, composed);
+  const moved = join(cleanDirectory, 'template');
+  renameSync(composed, moved);
+  await rm(sourceDirectory, { recursive: true });
+  const projectsDirectory = join(cleanDirectory, 'instances');
+  const defaults = instantiateProjectTemplate(moved, 'defaults', {}, { projectsDirectory });
+  const override = instantiateProjectTemplate(
+    moved,
+    'override',
+    {
+      's2-body-slot-headline': 'Override',
+      's2-body-slot-logo': inputs.override.logo,
+      's2-body-slot-sound': inputs.override.sound,
+    },
+    { projectsDirectory },
+  );
+  const archive = join(cleanDirectory, 'composed.aivee');
+  await saveProjectPackage(defaults, archive);
+  await rm(defaults, { recursive: true });
+  const { projectPath: reopened } = await openProjectPackage(archive, 'reopened', { projectsDirectory });
+
+  const samples = {};
+  for (const [name, project, secondChannel, secondTone] of [
+    ['reopened', reopened, 2, 660],
+    ['override', override, 1, 880],
+  ]) {
+    const output = join(cleanDirectory, `${name}.mp4`);
+    await renderTimelineAsync(project, readTimeline(project), output, 'draft', { useProxies: true });
+    const audio = decodeMono(output);
+    samples[name] = [
+      [24, 0, 440],
+      [120, secondChannel, secondTone],
+    ].map(([frame, colorChannel, frequency]) => {
+      const rgb = readPixelAt(output, frame, 160, 135);
+      assert.ok(
+        rgb.every((value, channel) => (channel === colorChannel ? value > 180 : value < 75)),
+        `${name} at frame ${frame}: ${rgb}`,
+      );
+      const start = frame / 24;
+      const signal = measureToneAmplitude(audio, frequency, start, start + 0.5);
+      const other = Math.max(
+        ...[220, 440, 660, 880]
+          .filter((tone) => tone !== frequency)
+          .map((tone) => measureToneAmplitude(audio, tone, start, start + 0.5)),
+      );
+      assert.ok(
+        signal > 0.02 && signal > 10 * other,
+        `${name} at ${start}s: ${frequency} Hz signal ${signal}, other tones ${other}`,
+      );
+      return { frame, rgb, frequency, signal };
+    });
+  }
+  assert.deepEqual(samples.reopened[0].rgb, samples.override[0].rgb);
+  assert.ok(Math.abs(samples.reopened[0].signal - samples.override[0].signal) < 0.005);
+  console.log(JSON.stringify({ composedTemplateSamples: samples }));
 }
 
 async function checkRegionPixelation() {

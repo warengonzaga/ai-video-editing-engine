@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  closeSync,
   copyFileSync,
   createReadStream,
   createWriteStream,
@@ -9,19 +8,17 @@ import {
   constants as fsConstants,
   lstatSync,
   mkdirSync,
-  openSync,
   readFileSync,
-  readSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { copyFile, rename } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { linkOrCopyAsync, linkOrCopySync } from '../files.mjs';
+import { hashFileSync as hashFile, linkOrCopyAsync, linkOrCopySync } from '../files.mjs';
 import { normalizeFrameRate } from '../media/frame-rate.mjs';
 import { normalizeVideoStreamMetadata, probeMedia, probeMediaAsync } from '../media/probe.mjs';
 import { runProcess } from '../render/process.mjs';
@@ -1220,20 +1217,7 @@ function inspectAssetProxyForTimeline(root, manifest, timeline, assetId) {
     !Number.isSafeInteger(proxy.crf)
   )
     throw new TypeError(`Proxy metadata is invalid for asset ${assetId}.`);
-  const parts = typeof proxy.path === 'string' ? proxy.path.split('/') : [];
-  if (
-    parts.length !== 3 ||
-    parts[0] !== 'assets' ||
-    parts[1] !== 'proxies' ||
-    parts.some((part) => !part || part === '.' || part === '..') ||
-    proxy.path.includes('\\')
-  ) {
-    throw new TypeError(`Proxy path is invalid for asset ${assetId}.`);
-  }
-  const path = resolve(root, proxy.path);
-  if (!path.startsWith(`${root}\\`) && !path.startsWith(`${root}/`))
-    throw new TypeError(`Proxy path escapes project: ${proxy.path}`);
-  return { asset, sourcePath, proxy, path };
+  return { asset, sourcePath, proxy, path: resolveProjectProxy(root, proxy.path) };
 }
 
 function isSafeRegularFile(path) {
@@ -1301,23 +1285,7 @@ function readAssetManifest(root) {
 }
 
 function resolveProjectProxy(root, relativePath) {
-  const parts = typeof relativePath === 'string' ? relativePath.split('/') : [];
-  if (
-    parts.length !== 3 ||
-    parts[0] !== 'assets' ||
-    parts[1] !== 'proxies' ||
-    relativePath.includes('\\') ||
-    parts.some((part) => !part || part === '.' || part === '..')
-  ) {
-    throw new TypeError('Proxy paths must stay inside assets/proxies.');
-  }
-  const path = resolve(root, relativePath);
-  if (!path.startsWith(`${resolve(root)}\\`) && !path.startsWith(`${resolve(root)}/`))
-    throw new TypeError('Proxy path escapes the project.');
-  const directory = dirname(path);
-  if (existsSync(directory) && lstatSync(directory).isSymbolicLink())
-    throw new TypeError('Proxy directory cannot be a symbolic link.');
-  return path;
+  return resolveCatalogPath(root, relativePath, /^(?:sections\/[a-z][a-z0-9-]*\/)*assets\/proxies\/[^/]+$/);
 }
 
 function writeAssetManifest(root, manifest) {
@@ -1402,18 +1370,23 @@ function writeFileAtomically(path, content) {
 }
 
 function resolveProjectAsset(root, relativePath) {
-  const parts = typeof relativePath === 'string' ? relativePath.split('/') : [];
-  if (
-    parts.length !== 2 ||
-    parts[0] !== 'assets' ||
-    relativePath.includes('\\') ||
-    parts.some((part) => !part || part === '.' || part === '..')
-  ) {
-    throw new TypeError('Registered asset paths must remain project-relative.');
-  }
+  return resolveCatalogPath(root, relativePath, /^(?:sections\/[a-z][a-z0-9-]*\/)*assets\/[^/]+$/);
+}
+
+function resolveCatalogPath(root, relativePath, layout) {
+  if (typeof relativePath !== 'string' || !layout.test(relativePath) || /[\\:\0]/.test(relativePath))
+    throw new TypeError('Registered media paths must stay in a project or section assets directory.');
+  const parts = relativePath.split('/');
+  const name = parts.pop();
+  if (name === '.' || name === '..') throw new TypeError('Registered media paths must remain project-relative.');
   const path = resolve(root, relativePath);
-  if (!path.startsWith(`${resolve(root)}\\`) && !path.startsWith(`${resolve(root)}/`))
-    throw new TypeError('Registered asset path escapes the project.');
+  if (!path.startsWith(`${resolve(root)}${sep}`)) throw new TypeError('Registered media path escapes the project.');
+  let directory = root;
+  for (const part of parts) {
+    directory = join(directory, part);
+    if (existsSync(directory) && lstatSync(directory).isSymbolicLink())
+      throw new TypeError('Registered media directories cannot be symbolic links.');
+  }
   return path;
 }
 
@@ -1471,22 +1444,6 @@ async function copyFileAndHash(source, destination, signal, onProgress) {
     },
   });
   await pipeline(createReadStream(source), hasher, createWriteStream(destination, { flags: 'wx' }), { signal });
-  return hash.digest('hex');
-}
-
-function hashFile(path) {
-  const hash = createHash('sha256');
-  const descriptor = openSync(path, 'r');
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  try {
-    let bytes = readSync(descriptor, buffer, 0, buffer.length, null);
-    while (bytes > 0) {
-      hash.update(buffer.subarray(0, bytes));
-      bytes = readSync(descriptor, buffer, 0, buffer.length, null);
-    }
-  } finally {
-    closeSync(descriptor);
-  }
   return hash.digest('hex');
 }
 
