@@ -351,6 +351,12 @@ try {
     ],
   };
 
+  writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
+  const templatePath = join(root, 'render-roundtrip-template');
+  exportProjectTemplate(projectPath, templatePath, {
+    slots: [{ id: 'caption', type: 'text', clipId: 'smoke-caption', default: 'Engine render smoke' }],
+    renderSettings: { quality: 'draft', options: { useProxies: true } },
+  });
   const render = await renderSavedTimelineAsync(projectPath, timeline, outputPath, 'draft', {
     timeoutSeconds: 180,
     useProxies: true,
@@ -369,14 +375,10 @@ try {
   const atCue = readCenterPixel(render.output, visualCueFrame);
   assert.ok(beforeCue < 80, `Visual cue appeared before its expected start: luma ${beforeCue}`);
   assert.ok(atCue > 180, `Visual cue was missing at its expected start: luma ${atCue}`);
-  const templatePath = join(root, 'render-roundtrip-template');
-  exportProjectTemplate(projectPath, templatePath, {
-    renderSettings: { quality: 'draft', options: { useProxies: true } },
-  });
   const roundtripProjectPath = instantiateProjectTemplate(
     templatePath,
     'render-roundtrip',
-    {},
+    { caption: 'Engine render smoke' },
     {
       projectsDirectory: join(root, 'template-instances'),
     },
@@ -391,6 +393,28 @@ try {
   assert.ok(
     frameDifference.meanAbsoluteDifference <= 2,
     `Template round-trip frame differs by ${frameDifference.meanAbsoluteDifference} RGB levels on average.`,
+  );
+  const secondRoundtripProjectPath = instantiateProjectTemplate(
+    templatePath,
+    'render-roundtrip-copy',
+    { caption: 'Engine render smoke' },
+    { projectsDirectory: join(root, 'template-instances') },
+  );
+  const secondRoundtripTimeline = JSON.parse(readFileSync(join(secondRoundtripProjectPath, 'timeline.json'), 'utf8'));
+  const secondRoundtripOutputPath = join(secondRoundtripProjectPath, 'renders', 'roundtrip.mp4');
+  await renderTimelineAsync(secondRoundtripProjectPath, secondRoundtripTimeline, secondRoundtripOutputPath, 'draft', {
+    timeoutSeconds: 180,
+    useProxies: true,
+  });
+  assert.equal(
+    decodeRenderedFrames(roundtripOutputPath).equals(decodeRenderedFrames(secondRoundtripOutputPath)),
+    true,
+    'Identical template instances must render identical decoded frames.',
+  );
+  assert.equal(
+    decodeRenderedAudio(roundtripOutputPath).equals(decodeRenderedAudio(secondRoundtripOutputPath)),
+    true,
+    'Identical template instances must render identical decoded audio.',
   );
   const blendedPixel = readPixelAt(render.output, visualCueFrame, 150, 90);
   assert.ok(
@@ -1460,6 +1484,67 @@ function compareRenderedFrame(firstPath, secondPath, frameNumber) {
   let total = 0;
   for (let index = 0; index < first.length; index++) total += Math.abs(first[index] - second[index]);
   return { meanAbsoluteDifference: total / first.length };
+}
+
+function decodeRenderedAudio(path) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0:a:0',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-f',
+      'f32le',
+      '-acodec',
+      'pcm_f32le',
+      'pipe:1',
+    ],
+    { windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+  );
+  if (result.error || result.status !== 0 || result.stdout.length === 0)
+    throw new Error(
+      `Could not decode template render audio: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+    );
+  return result.stdout;
+}
+
+function decodeRenderedFrames(path) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-hide_banner',
+      '-v',
+      'error',
+      '-i',
+      path,
+      '-map',
+      '0:v:0',
+      '-an',
+      '-fps_mode',
+      'passthrough',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ],
+    { windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (result.error || result.status !== 0 || result.stdout.length === 0)
+    throw new Error(
+      `Could not decode template render frames: ${result.error?.message ?? result.stderr?.toString().trim()}`,
+    );
+  return result.stdout;
 }
 
 function readPixelAt(path, frameNumber, x, y) {

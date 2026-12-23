@@ -1,16 +1,30 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   composeProjectTemplates,
+  editTimelineFile,
   exportProjectTemplate,
+  getTimelineFileHistory,
   inspectProjectTemplate,
   instantiateProjectTemplate,
+  redoTimelineFile,
+  undoTimelineFile,
   validateProjectTemplate,
 } from '../src/index.mjs';
 import { registerMediaAsset } from '../src/project/assets.mjs';
@@ -26,6 +40,131 @@ function makeProject(root) {
   writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
   return project;
 }
+
+function hashTree(root, current = root) {
+  const hashes = new Map();
+  for (const entry of readdirSync(current, { withFileTypes: true })) {
+    const path = join(current, entry.name);
+    if (entry.isDirectory()) {
+      for (const [child, hash] of hashTree(root, path)) hashes.set(child, hash);
+    } else if (entry.isFile()) {
+      const relativePath = path.slice(root.length + 1).replaceAll('\\', '/');
+      hashes.set(relativePath, createHash('sha256').update(readFileSync(path)).digest('hex'));
+    }
+  }
+  return hashes;
+}
+
+function assertIndependentHistory(project, slug) {
+  const timelinePath = join(project, 'timeline.json');
+  const initial = getTimelineFileHistory(timelinePath);
+  assert.equal(initial.undoDepth, 0);
+  assert.equal(initial.redoDepth, 0);
+  assert.equal(initial.canUndo, false);
+  assert.equal(initial.canRedo, false);
+  editTimelineFile(timelinePath, {
+    type: 'set-marker',
+    marker: { id: 'instance-edit', timeSeconds: 1, label: 'Instance edit' },
+  });
+  assert.equal(getTimelineFileHistory(timelinePath).undoDepth, 1);
+  undoTimelineFile(timelinePath);
+  assert.equal(getTimelineFileHistory(timelinePath).undoDepth, 0);
+  assert.equal(getTimelineFileHistory(timelinePath).redoDepth, 1);
+  redoTimelineFile(timelinePath);
+  assert.equal(getTimelineFileHistory(timelinePath).undoDepth, 1);
+  assert.ok(JSON.parse(readFileSync(timelinePath, 'utf8')).markers.some(({ id }) => id === 'instance-edit'));
+  undoTimelineFile(timelinePath);
+  assert.equal(JSON.parse(readFileSync(timelinePath, 'utf8')).project.id, slug);
+  assert.equal(getTimelineFileHistory(timelinePath).undoDepth, 0);
+}
+
+test('template instances omit generated history state and start independent after persistent source edits', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-template-history-'));
+  try {
+    const source = makeProject(root);
+    const timelinePath = join(source, 'timeline.json');
+    editTimelineFile(timelinePath, {
+      type: 'set-marker',
+      marker: { id: 'source-edit', timeSeconds: 2, label: 'Source edit' },
+    });
+    const nestedSection = join(source, 'sections', 'section-one');
+    const nestedTimeline = join(nestedSection, 'timeline.json');
+    mkdirSync(nestedSection, { recursive: true });
+    writeFileSync(join(nestedSection, '.timeline.json.history.json'), '{"session":"nested"}\n');
+    writeFileSync(join(nestedSection, '.timeline.json.history.lock'), '{"pid":1}\n');
+    writeFileSync(nestedTimeline, readFileSync(timelinePath));
+    writeFileSync(join(source, '.timeline.json.history.lock'), '{"pid":1}\n');
+    const sourceHashes = hashTree(source);
+    const template = join(root, 'history-template');
+    exportProjectTemplate(source, template, { slots: [{ id: 'headline', type: 'text', clipId: 'title-card' }] });
+    const manifest = JSON.parse(readFileSync(join(template, 'template.json'), 'utf8'));
+    assert.equal(
+      manifest.files.some(({ path }) => path.endsWith('.timeline.json.history.json')),
+      false,
+    );
+    assert.equal(
+      manifest.files.some(({ path }) => path.endsWith('.timeline.json.history.lock')),
+      false,
+    );
+    assert.deepEqual(hashTree(source), sourceHashes);
+    const projectsDirectory = join(root, 'instances');
+    const first = instantiateProjectTemplate(template, 'first-instance', { headline: 'First' }, { projectsDirectory });
+    const second = instantiateProjectTemplate(
+      template,
+      'second-instance',
+      { headline: 'Second' },
+      { projectsDirectory },
+    );
+    assertIndependentHistory(first, 'first-instance');
+    assertIndependentHistory(second, 'second-instance');
+    assert.deepEqual(hashTree(source), sourceHashes);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('legacy template manifests are fully checked before session sidecars are omitted', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-template-legacy-history-'));
+  try {
+    const source = makeProject(root);
+    editTimelineFile(join(source, 'timeline.json'), {
+      type: 'set-marker',
+      marker: { id: 'source-edit', timeSeconds: 2, label: 'Source edit' },
+    });
+    const template = join(root, 'legacy-template');
+    exportProjectTemplate(source, template);
+    const project = join(template, 'project');
+    const historyPath = join(project, '.timeline.json.history.json');
+    const lockPath = join(project, '.timeline.json.history.lock');
+    cpSync(join(source, '.timeline.json.history.json'), historyPath);
+    writeFileSync(lockPath, '{"pid":1}\n');
+    const manifestPath = join(template, 'template.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+    manifest.files.push(
+      { path: '.timeline.json.history.json', sha256: hash(historyPath) },
+      { path: '.timeline.json.history.lock', sha256: hash(lockPath) },
+    );
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(historyPath, '{"tampered":true}\n');
+    assert.throws(
+      () => instantiateProjectTemplate(template, 'legacy-bad', {}, { projectsDirectory: join(root, 'instances') }),
+      /integrity check failed/,
+    );
+    cpSync(join(source, '.timeline.json.history.json'), historyPath);
+    const instance = instantiateProjectTemplate(
+      template,
+      'legacy-good',
+      {},
+      { projectsDirectory: join(root, 'instances') },
+    );
+    assert.equal(existsSync(join(instance, '.timeline.json.history.json')), false);
+    assert.equal(existsSync(join(instance, '.timeline.json.history.lock')), false);
+    assertIndependentHistory(instance, 'legacy-good');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('template API exports, validates, inspects, and instantiates an editable project', () => {
   const root = mkdtempSync(join(tmpdir(), 'aivee-template-'));
