@@ -3,6 +3,7 @@
     "README.md",
     "CHANGELOG.md",
     "docs/**/*.md",
+    "benchmarks/**/*.md",
     "skills/**/*.md"
   ],
   "config": {
