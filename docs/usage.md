@@ -120,9 +120,8 @@ and credential-like files. AIVEE copies source code as data and never executes i
 during export, validation, inspection, or instantiation. The current engine
 major and template schema versions must match when a template is opened. Native
 composition clips must reference regular files included in the template
-manifest. Generated
-timeline undo-history and lock sidecars are omitted from templates and new
-instances, including nested project copies. Legacy template manifests are
+manifest. Generated timeline undo-history and lock sidecars are omitted from
+templates and new instances, including nested project copies. Legacy template manifests are
 verified before their history sidecars are omitted. Use `.aivee` save/open to
 preserve an existing project's history session.
 
