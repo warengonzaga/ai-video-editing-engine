@@ -822,6 +822,24 @@ or modify project files. Computed clip end times in the summary are rounded to
 six decimal places to avoid floating-point display noise. Region flicker and
 safe-zone checks are separate commands; see [Region render checks](#region-render-checks).
 
+For bounded inspection, pass a versioned query file to the CLI or pass the same
+object as the second argument to `inspectTimeline`:
+
+```sh
+printf '%s\n' '{"schemaVersion":1,"view":"window","startFrame":240,"endFrame":288,"limit":20}' > query.json
+bun src/cli.mjs timeline inspect timeline.json query.json
+```
+
+`view` can be `summary`, `detail`, or `window`. Detail requires both `trackId`
+and `clipId`. A window uses half-open project-frame bounds and returns clips
+that intersect that range, ordered by track order, clip start, then clip ID.
+The default page size is 50 and the maximum is 200. If `truncated` is true,
+pass the returned `continuation` unchanged with the same window query to get
+the next page. Continuations are tied to the full timeline fingerprint and
+query; edits make them stale. Query results include only selected clip/track
+fields and summaries for referenced assets, without asset paths. The original
+no-query inspection remains available.
+
 Generic edit operations can add/remove/reorder tracks and add/remove/duplicate clips, detach clip audio,
 move clips within and between compatible tracks, trim/slip/split clips,
 insert a synchronized gap or ripple-delete a time range across every track,
@@ -1591,6 +1609,38 @@ requirements, and [`docs/handoff.md`](handoff.md) for the full project
 context, validation state, and consolidated remaining-work checklist.
 
 ## Region render checks
+
+`qa audio` measures decoded loudness in the delivered media file. It checks the
+selected audio stream after encoding and does not alter the file. Pass a JSON
+target object to compare the measured values; without targets it reports
+measurements and state only. A local preview does not certify whole-program
+delivery loudness. Missing FFmpeg tools or the `loudnorm` filter are reported as
+tool diagnostics, separately from failed targets.
+
+```sh
+bun src/cli.mjs qa audio renders/final.mp4
+bun src/cli.mjs qa audio renders/final.mp4 audio-targets.json
+```
+
+The target file can contain `integratedLoudnessLUFS` with optional
+`toleranceLU`, `maxTruePeakDBTP`, and `maxLoudnessRangeLU`. Integrated loudness
+uses an exact match when `toleranceLU` is omitted; the report records this as a
+zero tolerance. For example:
+
+```json
+{
+  "integratedLoudnessLUFS": -16,
+  "toleranceLU": 1,
+  "maxTruePeakDBTP": -1.5
+}
+```
+
+The JavaScript API is `inspectAudioQuality(mediaPath, { targets, audioStream })`.
+`audioStream` is the zero-based ordinal among audio streams and defaults to 0.
+The report includes stream identity, decoded integrated LUFS, true peak in dBTP,
+loudness range, timing deltas, explicit `measured`, `silent`, `missing`, or
+`unmeasurable` state, and named target violations. `passed` is `null` when no
+targets were supplied. The CLI exits 1 when a target fails or cannot be measured.
 
 `qa flicker` measures a rendered video inside one or more named regions.
 `qa safe-zone` checks timeline layer bounds, including captions, or
