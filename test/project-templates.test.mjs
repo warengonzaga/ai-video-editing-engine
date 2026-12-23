@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -130,6 +131,53 @@ test('template media slots register replacement assets only for declared clips',
     assert.notEqual(result.assets.find(({ id }) => id === 'template-brand-mark').sha256, asset.sha256);
     rmSync(join(template, 'project', asset.path), { force: true });
     assert.throws(() => validateProjectTemplate(template), /missing or unsafe/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('template validation rejects unlisted native composition sources', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-template-composition-'));
+  try {
+    const source = makeProject(root);
+    const timelinePath = join(source, 'timeline.json');
+    const timeline = JSON.parse(readFileSync(timelinePath, 'utf8'));
+    timeline.tracks[2].allowOverlap = true;
+    timeline.tracks[2].clips.push({
+      id: 'template-lower-third',
+      composition: 'compositions/lower-third.html',
+      timelineStart: 0,
+      durationSeconds: 4,
+    });
+    writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+    writeFileSync(join(source, 'compositions', 'lower-third.html'), '<div>title</div>\n');
+    const template = join(root, 'template');
+    exportProjectTemplate(source, template);
+    const manifestPath = join(template, 'template.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    manifest.files = manifest.files.filter(({ path }) => path !== 'compositions/lower-third.html');
+    const templateTimelinePath = join(template, 'project', 'timeline.json');
+    const templateTimeline = readFileSync(templateTimelinePath);
+    manifest.files.find(({ path }) => path === 'timeline.json').sha256 = createHash('sha256')
+      .update(templateTimeline)
+      .digest('hex');
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    assert.throws(() => validateProjectTemplate(template), { code: 'COMPOSITION_SOURCE_NOT_INCLUDED' });
+    const linkedTemplate = join(root, 'linked-template');
+    exportProjectTemplate(source, linkedTemplate);
+    const linkedSource = join(linkedTemplate, 'project', 'compositions', 'lower-third.html');
+    rmSync(linkedSource);
+    symlinkSync(join(root, 'outside.html'), linkedSource);
+    assert.throws(
+      () => validateProjectTemplate(linkedTemplate),
+      (error) => {
+        assert.equal(error.code, 'COMPOSITION_SOURCE_SYMLINK');
+        assert.equal(error.path, 'compositions/lower-third.html');
+        assert.equal(error.trackId, 'overlay-main');
+        assert.equal(error.clipId, 'template-lower-third');
+        return true;
+      },
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -326,16 +374,9 @@ test('composition rejects missing and traversing source components clearly', () 
       durationSeconds: 4,
     });
     writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
-    exportProjectTemplate(source, join(root, 'unsafe-template'));
-    const manifest = join(root, 'composition.json');
-    writeFileSync(
-      manifest,
-      JSON.stringify({ schemaVersion: 1, sections: [{ id: 'hook', template: 'unsafe-template' }] }),
-    );
-    assert.throws(
-      () => composeProjectTemplates(manifest, join(root, 'composed')),
-      /unsupported or missing composition source/,
-    );
+    assert.throws(() => exportProjectTemplate(source, join(root, 'unsafe-template')), {
+      code: 'COMPOSITION_SOURCE_INVALID_PATH',
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

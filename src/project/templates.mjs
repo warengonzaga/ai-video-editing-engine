@@ -18,6 +18,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { registerMediaAsset } from './assets.mjs';
+import { validateCompositionSources } from './composition-sources.mjs';
 
 const TEMPLATE_SCHEMA_VERSION = 1;
 const TEMPLATE_FILE = 'template.json';
@@ -188,16 +189,19 @@ function validateManifest(manifest, projectPath) {
     safeJoin(projectPath, file.path);
     if (paths.has(file.path)) throw new TypeError(`Duplicate template file: ${file.path}`);
     paths.set(file.path, file.sha256);
+  }
+  if (!paths.has(manifest.timelinePath) || !paths.has('meta.json'))
+    throw new Error('Template must contain meta.json and timeline.json.');
+  const timeline = readJson(safeJoin(projectPath, manifest.timelinePath));
+  validateTimeline(timeline);
+  validateCompositionSources(projectPath, timeline, paths.keys());
+  for (const file of manifest.files) {
     const filePath = safeJoin(projectPath, file.path);
     assertNoSymlinkPath(projectPath, file.path);
     if (!existsSync(filePath) || lstatSync(filePath).isSymbolicLink() || !statSync(filePath).isFile())
       throw new Error(`Template file is missing or unsafe: ${file.path}`);
     if (hashFile(filePath) !== file.sha256) throw new Error(`Template file integrity check failed: ${file.path}`);
   }
-  if (!paths.has(manifest.timelinePath) || !paths.has('meta.json'))
-    throw new Error('Template must contain meta.json and timeline.json.');
-  const timeline = readJson(safeJoin(projectPath, manifest.timelinePath));
-  validateTimeline(timeline);
   const meta = readJson(safeJoin(projectPath, 'meta.json'));
   if (meta.id !== manifest.projectId || timeline.project.id !== manifest.projectId)
     throw new Error('Template project ids do not match.');
