@@ -4,7 +4,7 @@ The phased implementation plan and acceptance criteria are in
 [`implementation-plan.md`](implementation-plan.md). Keep this handoff current
 with verified capabilities, evidence, limits, and the next work.
 
-Last updated: 2026-11-08
+Last updated: 2026-12-23
 
 ## Explainer Studio migration
 
@@ -18,14 +18,16 @@ below describe the retired Engine-owned path.
 
 ## Current status
 
-- Official support is Windows and Linux. Windows has a previously completed
-  local suite and render-smoke baseline. On 2026-11-07, a Debian Bookworm Docker
-  container with Node.js 22, FFmpeg, OpenTimelineIO, and HyperFrames' headless
-  browser passed 137/137 tests, the full render smoke, and `npm audit --omit=dev`
-  with zero vulnerabilities. Rendering used software graphics.
-- macOS is not officially supported yet. The manual workflow can target it, but
-  native Mac validation is required; track this in
-  [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2).
+- Windows and Linux have established test and render-smoke baselines. On
+  2026-11-07, a Debian Bookworm Docker container with Node.js 22, FFmpeg,
+  OpenTimelineIO, and HyperFrames' headless browser passed 137/137 tests, the
+  full render smoke, and `npm audit --omit=dev` with zero vulnerabilities.
+  Rendering used software graphics.
+- Native macOS verification passed on Apple Silicon with macOS 27.0.1
+  (26A434); evidence and exact coverage are recorded in
+  [Native macOS verification](#native-macos-verification). Intel Macs and other
+  macOS versions have not been tested and remain open for community validation
+  in [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2).
 - PR #1 was reviewed and squash-merged into `dev` as `71c4bdf` on 2026-11-07.
 - The Engine is a generic, local-first Node.js CLI/API. Explainer Studio is a
   future consumer, not part of the Engine's timeline contract.
@@ -649,8 +651,9 @@ passed against the real OTIO adapter. The package is not installed globally.
 ### Reliability and editing capability
 
 - Broaden variable-frame-rate seek, long-form audio clock drift, and media
-  boundary validation with more real sources. Windows and Linux now pass the
-  full test suite and render smoke; macOS native testing is tracked in issue #2.
+  boundary validation with more real sources. Windows, Linux, and the recorded
+  Apple Silicon/macOS 27.0.1 configuration pass their listed checks; other Mac
+  combinations remain unverified in issue #2.
 - Validate codec quality and audio behavior with varied real footage and audio.
 - Review Rec.2020 SDR output on a color-managed display and compare decoded
   color patches to reference values; current local checks validate conversion
@@ -663,9 +666,9 @@ passed against the real OTIO adapter. The package is not installed globally.
   audio, B-roll, still image, and captions. A synthetic integration render now
   covers that exact layer combination; real-source quality and listening review
   remain open.
-- macOS-specific rendering, installation, cancellation, and codec behavior are
-  unverified until a native Mac run is completed (issue #2). JSON/SRT/VTT
-  transcript import and SRT/VTT export have local coverage.
+- Intel Mac and other macOS-version rendering, installation, cancellation, and
+  codec behavior remain unverified (issue #2). JSON/SRT/VTT transcript import
+  and SRT/VTT export have local coverage.
 
 ### Consumer integration and delivery
 
@@ -673,15 +676,73 @@ passed against the real OTIO adapter. The package is not installed globally.
   mouth-size correction is a user-deferred asset-scale follow-up.
 - Decide a distribution model. The private package exposes an installable CLI
   binary for local/Git dependency use; public npm installation is not enabled.
-- A native Mac run remains open in issue #2. A local packed-tarball install into
-  a disposable Windows
-  consumer now passes: package dependencies install, the `ai-video-engine`
-  binary reports capabilities, the ESM API imports, and a new blank project
-  timeline validates. This is local packaging evidence only; no npm publish or
-  cross-platform installation claim is made. Review dependency versions before
-  upgrading.
+- Broader native Mac coverage remains open in issue #2. A local packed-tarball
+  install into a disposable Windows consumer now passes: package dependencies
+  install, the `ai-video-engine` binary reports capabilities, the ESM API
+  imports, and a new blank project timeline validates. This is local packaging
+  evidence only; no npm publish or cross-platform installation claim is made.
+  Review dependency versions before upgrading.
 - Integrate Explainer Studio only after Engine behavior and outputs pass the
   agreed visual and audio review.
+
+## Native macOS verification
+
+### Verified run (2026-12-23)
+
+- Hardware and OS: private Apple M4 system, arm64, macOS 27.0.1 (26A434). No
+  machine name or private filesystem path is recorded here.
+- Software under test: released AIVEE v0.5.0 at commit
+  `bcd30f68ab00f129660c39788725e1a314d9bf18`, with HyperFrames 0.9.17.
+- Toolchain: Node.js 22.24.0, Bun 1.4.4, Python 3.9.6 virtual environment with
+  OpenTimelineIO 0.18.1, Google Chrome 158.0.8127.108, and Homebrew arm64
+  FFmpeg-full/ffprobe 9.1 with `rubberband` available. The evidence did not
+  record an Xcode or Apple Clang version.
+- A clean checkout installed with
+  `npm install --ignore-scripts --no-audit --no-fund --package-lock=false`.
+  `npm ci` is not applicable: the repository uses `bun.lock` and has no
+  `package-lock.json`.
+- `node src/doctor.mjs` exited 0 and detected all checked core requirements.
+  Optional local speech/music packages and Docker were not running and are not
+  part of this result.
+- `bun test --timeout=30000 --max-concurrency=2`: 164 passed, 0 failed,
+  0 skipped. `node --test --test-concurrency=2 test/*.test.mjs`: 164 passed,
+  0 failed, 0 skipped. Biome checked 106 files.
+- `bun run test:render-smoke` exited 0 across 19 native render pipelines,
+  covering MP4, WebM, MOV, video/audio, alpha, color, offsets, and A/V sync.
+  The long sync check measured 0.000021 seconds of drift.
+- An initial temporary static FFmpeg 6.0 build lacked `rubberband`, and the
+  smoke test rejected it as a required filter. Installing Homebrew
+  `ffmpeg-full` 9.1 resolved that prerequisite; the complete smoke then passed.
+- This is one Apple Silicon and macOS version only. No Intel Mac or other
+  macOS-version run is claimed. Issue #2 remains open for that community
+  verification.
+
+### Reproducible contributor checklist
+
+For another native Mac run, record the test date, Mac model/chip, CPU
+architecture, macOS version/build, Node.js, Bun, Python/OTIO, Chrome, and
+FFmpeg/ffprobe versions. Also record Xcode and Apple Clang versions when
+available (for example, from `xcodebuild -version` and `clang --version`). Do
+not publish machine names or private paths.
+
+1. In a clean checkout, install the native project dependencies with
+   `bun install --frozen-lockfile`. The repository has no npm lockfile, so use
+   `npm install --ignore-scripts --no-audit --no-fund --package-lock=false`
+   only when checking the npm install path; `npm ci` cannot be used here.
+2. Install FFmpeg-full and ffprobe, for example with `brew install ffmpeg-full`.
+   Confirm `ffmpeg -filters` lists `rubberband`, and record `ffmpeg -version`
+   and `ffprobe -version`.
+3. Install the optional OTIO adapter with
+   `python -m pip install -r requirements-otio.txt`, then run
+   `node src/doctor.mjs` and record its output.
+4. Run `bun run check`,
+   `bun test --timeout=30000 --max-concurrency=2`, and
+   `node --test --test-concurrency=2 test/*.test.mjs`.
+5. Run `bun run test:render-smoke`. Record its exit status, render formats,
+   relevant stream checks, and any A/V drift reported by the script.
+6. Add the environment and results to this section of `docs/handoff.md`, and
+   note whether the machine is Apple Silicon or Intel. Invite further runs on
+   other macOS versions and Intel; do not generalize one result to all Macs.
 
 The detailed phase checklist and acceptance criteria are maintained in
 [`implementation-plan.md`](implementation-plan.md). Update it when evidence

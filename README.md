@@ -5,14 +5,21 @@
 </p>
 
 <p align="center">
-  <strong>A local-first video editing CLI and API for AI workflows.</strong><br>
-  Build timelines, review edits, compose layers, and render locally.
+  <strong>Command and preview. Your AI handles the editing.</strong><br>
+  AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>.
 </p>
+
+AI agents use the CLI, JavaScript API, or code to make targeted edits to an
+editable timeline and render previews. People direct the creative intent, review
+the result, and decide what to render. Agents can work with structured edits
+instead of operating a human timeline GUI.
 
 ## ✨ Features
 
 - **Generic timeline:** editable video, audio, and overlay tracks with validated clips, transitions, keyframes, masks, region-scoped blur and pixelation, speech-bubble captions, keyword emphasis, and other overlays.
 - **Executable project templates:** export a checksummed, versioned project package with typed input slots, then inspect, validate, and instantiate an independent editable project. See the [template workflow](docs/usage.md#reuse-an-editable-project-as-a-template) for the format, render settings, and reproducibility limits.
+- **Template composition:** compose reusable templates into one frame-aligned editable project and re-exportable template. Sections retain source files, editable tracks, clips, effects and slots; composition never executes template source.
+- **Portable projects:** save an editable project and its source files to a versioned `.aivee` archive, then reopen a separate writable copy and continue editing. This is project save/open, not template instantiation.
 - **Media workflow:** register and verify assets, create proxies and previews, inspect scenes, and plan reviewable B-roll edits.
 - **Studio workspaces:** initialize per-Studio libraries and create editable projects under a shared, user-selected AIVEE root.
 - **Audio and transcripts:** retime word-level transcripts, trim voiceover-only audio with optional join fades, place timed sound effects on a source, mix and master audio, apply fades and ducking, and export subtitle files.
@@ -28,20 +35,23 @@ baseline. Linux passed all 137 tests, the full render smoke, and the production
 dependency audit in a Debian Bookworm Docker container with Node.js 22, FFmpeg,
 and the HyperFrames headless browser. Container rendering used software
 graphics. Repository development now uses Bun. The published `aivee` command
-still runs on Node.js 22 or newer.
+requires Node.js 22.19.0 or newer, matching the pinned HyperFrames runtime.
 
-macOS is not officially supported yet. The repository has a manual macOS
-workflow option, but native Mac validation is still required. Follow
-[issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2) for
-that work.
+Native macOS verification passed on released AIVEE v0.5.0, commit
+`bcd30f68ab00f129660c39788725e1a314d9bf18`, on one Apple Silicon M4 system
+running macOS 27.0.1 (26A434). The run used FFmpeg-full and ffprobe 9.1 with
+the `rubberband` filter. This verifies that specific Apple Silicon/macOS
+configuration. Intel Macs and other macOS versions remain untested; community
+verification is welcome. See the [recorded evidence and contributor checklist](https://github.com/warengonzaga/ai-video-editing-engine/blob/dev/docs/handoff.md#native-macos-verification)
+and [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2).
 
 ## 🚀 Getting Started
 
 ### Requirements
 
 - Bun 1.4.4 for repository development (`packageManager` in `package.json`)
-- Node.js 22 or newer to run the published CLI
-- FFmpeg and ffprobe
+- Node.js 22.19.0 or newer to run the published CLI
+- FFmpeg-full and ffprobe, with the FFmpeg `rubberband` filter available
 - HyperFrames browser runtime for rendering
 - Python and OpenTimelineIO only for timeline interchange
 
@@ -80,9 +90,11 @@ published for pull requests, `dev` pushes, and manual workflow runs. See the
 
 ## 📖 Usage
 
-Start with the [Video Editing Usage Guide](docs/usage.md) for project creation,
-media registration, editing operations, rendering, transcripts, and
-OpenTimelineIO interchange.
+Run `aivee guide` to print the bundled, version-matched Agent Skills manual
+offline. It only reads and prints the manual; it does not install a skill or
+change any Studio or agent instructions. Start with the [Video Editing Usage
+Guide](docs/usage.md) for project creation, media registration, editing
+operations, rendering, transcripts, and OpenTimelineIO interchange.
 
 Related references:
 
@@ -114,8 +126,8 @@ installs dependencies, Biome checks the tree, and `bun test` runs with FFmpeg
 installed. That CI job is the test gate before merge. Package artifacts publish
 on pull requests, `dev` pushes, and manual runs. The separate
 platform-validation workflow is manual-trigger only; use its selector for
-Linux, Windows, macOS, or the full matrix. A native macOS run is still required
-before claiming Mac support.
+Linux, Windows, macOS, or the full matrix. Native macOS evidence and its limits
+are in the [handoff on GitHub](https://github.com/warengonzaga/ai-video-editing-engine/blob/dev/docs/handoff.md#native-macos-verification).
 
 ## 🤝 Contributing
 
@@ -130,7 +142,7 @@ release decision.
 Report defects, request capabilities, or track platform validation through
 [GitHub Issues](https://github.com/warengonzaga/ai-video-editing-engine/issues).
 See [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2)
-for native macOS support validation.
+for open community verification of Intel Macs and other macOS versions.
 
 ## 📄 License
 

@@ -29,7 +29,7 @@ export function applySidechainDuckingProxies(root, timeline, temporaryAssets, re
         const sourceAsset = next.assets.find((asset) => asset.id === clip.assetId);
         const sourcePath = join(root, ...sourceAsset.path.split('/'));
         const id = `sidechain-${targetTrack.id}-${clip.id}-${randomUUID().slice(0, 8)}`;
-        const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+        const relativePath = `assets/${id}-${randomUUID()}.wav`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const detectorStart = clip.timelineStart;
         const detectorEnd = detectorStart + clip.durationSeconds;
@@ -112,7 +112,7 @@ export async function applySidechainDuckingProxiesAsync(root, timeline, temporar
         const sourceAsset = next.assets.find((asset) => asset.id === clip.assetId);
         const sourcePath = join(root, ...sourceAsset.path.split('/'));
         const id = `sidechain-${targetTrack.id}-${clip.id}-${randomUUID().slice(0, 8)}`;
-        const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+        const relativePath = `assets/${id}-${randomUUID()}.wav`;
         const absolutePath = join(root, ...relativePath.split('/'));
         const detectorStart = clip.timelineStart;
         const detectorEnd = detectorStart + clip.durationSeconds;
@@ -170,7 +170,7 @@ export async function applySidechainDuckingProxiesAsync(root, timeline, temporar
 
 function buildTrackStem(root, timeline, track, temporaryAssets, renderControl) {
   const id = `sidechain-source-${track.id}-${randomUUID().slice(0, 8)}`;
-  const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+  const relativePath = `assets/${id}-${randomUUID()}.wav`;
   const absolutePath = join(root, ...relativePath.split('/'));
   const args = [];
   const filters = [];
@@ -199,7 +199,7 @@ function buildTrackStem(root, timeline, track, temporaryAssets, renderControl) {
 
 async function buildTrackStemAsync(root, timeline, track, temporaryAssets, renderControl) {
   const id = `sidechain-source-${track.id}-${randomUUID().slice(0, 8)}`;
-  const relativePath = `assets/.${id}-${randomUUID()}.wav`;
+  const relativePath = `assets/${id}-${randomUUID()}.wav`;
   const absolutePath = join(root, ...relativePath.split('/'));
   const args = [];
   const filters = [];
