@@ -9,8 +9,55 @@ const TEXT_ALIGNMENTS = new Set(['left', 'center', 'right']);
 
 export const CAPTION_WORD_CSS = '.caption-word{display:inline-block;white-space:nowrap;transform-origin:center}';
 
-export const CAPTION_HIGHLIGHT_SCRIPT =
-  "if(el.dataset.wordHighlightColor){const baseColor=el.dataset.wordBaseColor,animation=el.dataset.wordHighlightAnimation;for(const word of el.querySelectorAll('.caption-word')){const wordStart=Number(word.dataset.wordStart),wordEnd=Number(word.dataset.wordEnd),restingColor=word.dataset.emphasisColor||baseColor;if(animation==='pop'){const popDuration=Math.min(.14,wordEnd-wordStart);timeline.set(word,{color:el.dataset.wordHighlightColor,scale:.92},wordStart).to(word,{scale:1.08,duration:popDuration,ease:'back.out(1.6)'},wordStart)}else timeline.set(word,{color:el.dataset.wordHighlightColor,scale:1.08},wordStart);timeline.set(word,{color:restingColor,scale:1},wordEnd)}}";
+export const CAPTION_HIGHLIGHT_SCRIPT = `
+if (el.dataset.wordHighlightColor) {
+  const baseColor = el.dataset.wordBaseColor;
+  const highlightColor = el.dataset.wordHighlightColor;
+  const animation = el.dataset.wordHighlightAnimation;
+  for (const word of el.querySelectorAll('.caption-word')) {
+    const wordStart = Number(word.dataset.wordStart);
+    const wordEnd = Number(word.dataset.wordEnd);
+    const restingColor = word.dataset.emphasisColor || baseColor;
+    if (wordEnd <= 0) {
+      timeline.set(word, { color: restingColor, scale: 1 }, 0);
+      continue;
+    }
+    if (wordStart < 0) {
+      const popDuration = Math.min(0.14, wordEnd - wordStart);
+      const elapsed = -wordStart;
+      const ease = gsap.parseEase('back.out(1.6)');
+      const startProgress = elapsed / popDuration;
+      const startEase = ease(startProgress);
+      const scale = animation === 'pop' && elapsed < popDuration ? 0.92 + 0.16 * startEase : 1.08;
+      timeline.set(word, { color: highlightColor, scale }, 0);
+      if (animation === 'pop' && elapsed < popDuration) {
+        const remaining = popDuration - elapsed;
+        timeline.to(
+          word,
+          {
+            scale: 1.08,
+            duration: remaining,
+            ease: (progress) => (ease(startProgress + (1 - startProgress) * progress) - startEase) / (1 - startEase),
+          },
+          0,
+        );
+      }
+      timeline.set(word, { color: restingColor, scale: 1 }, wordEnd);
+      continue;
+    }
+    if (animation === 'pop') {
+      const popDuration = Math.min(0.14, wordEnd - wordStart);
+      timeline.set(word, { color: highlightColor, scale: 0.92 }, wordStart).to(
+        word,
+        { scale: 1.08, duration: popDuration, ease: 'back.out(1.6)' },
+        wordStart,
+      );
+    } else {
+      timeline.set(word, { color: highlightColor, scale: 1.08 }, wordStart);
+    }
+    timeline.set(word, { color: restingColor, scale: 1 }, wordEnd);
+  }
+}`;
 
 function hasControlCharacter(text) {
   for (const char of text) {
