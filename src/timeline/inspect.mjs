@@ -48,6 +48,9 @@ export function inspectTimeline(timeline) {
       ...(timeline.project.sourceFit === undefined ? {} : { sourceFit: timeline.project.sourceFit }),
       ...(timeline.project.backgroundColor === undefined ? {} : { backgroundColor: timeline.project.backgroundColor }),
     },
+    ...(timeline.colorGradePresets === undefined
+      ? {}
+      : { colorGradePresets: structuredClone(timeline.colorGradePresets) }),
     ...(timeline.audioMix === undefined ? {} : { audioMix: structuredClone(timeline.audioMix) }),
     ...(timeline.audioMastering === undefined ? {} : { audioMastering: structuredClone(timeline.audioMastering) }),
     ...(timeline.lineage === undefined ? {} : { lineage: structuredClone(timeline.lineage) }),
@@ -137,6 +140,7 @@ function inspectClip(track, clip, asset) {
     'transitionOut',
     'blendMode',
     'keyframes',
+    'colorGrade',
     'effects',
     'regionEffects',
     'mask',

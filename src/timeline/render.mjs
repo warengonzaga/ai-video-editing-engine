@@ -7,6 +7,7 @@ import { hasFfmpegEncoder, hasFfmpegFilter, listFfmpegFilters } from '../media/f
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { probeMedia, probeMediaAsync } from '../media/probe.mjs';
 import { resolveAssetProxies, resolveAssetProxiesAsync } from '../project/assets.mjs';
+import { readTimelineColorLuts } from '../project/color-luts.mjs';
 import {
   resolveColorProfile,
   resolveEncoderArgs,
@@ -25,6 +26,7 @@ import { buildAudioVolumeAutomation } from './audio-mix.mjs';
 import { applyAudioTrackEffectProxies, applyAudioTrackEffectProxiesAsync } from './audio-track-effects.mjs';
 import { blendModeStyle } from './blend-mode.mjs';
 import { buildCaptionTextMarkup, CAPTION_HIGHLIGHT_SCRIPT, CAPTION_WORD_CSS } from './captions.mjs';
+import { applyColorGradeProxies, applyColorGradeProxiesAsync } from './color-grade-render.mjs';
 import { extractTimelineRangeForRender } from './edit.mjs';
 import { assignRenderTrackIndices } from './layers.mjs';
 import { visualMaskClipPath } from './mask.mjs';
@@ -107,6 +109,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderTimeline.tracks.some((track) => track.kind === 'audio' && track.clips.length > 0)
     )
       throw new TypeError(`${outputFormat} output cannot include audio clips.`);
+    const colorLuts = readTimelineColorLuts(resolve(projectPath), timeline);
     const checkpointFingerprint =
       renderOptions.resumeCheckpoint === true
         ? await createRenderCheckpointFingerprint(
@@ -128,7 +131,14 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
           )
         : undefined;
     emitRenderProgress(onProgress, 'preprocessing', 'started');
-    prepared = await prepareTimelineRenderAsync(projectPath, timeline, renderOptions, renderControl, onProgress);
+    prepared = await prepareTimelineRenderAsync(
+      projectPath,
+      timeline,
+      renderOptions,
+      renderControl,
+      onProgress,
+      colorLuts,
+    );
     prepared.checkpointFingerprint = checkpointFingerprint;
     emitRenderProgress(onProgress, 'preprocessing', 'completed');
     return await renderTimelineWith(
@@ -297,6 +307,8 @@ function renderTimelineWith(
   const temporaryAssets = prepared?.temporaryAssets ?? [];
   let deferTemporaryCleanup = false;
   let restoreProjectHtml = () => {};
+  const restoreRenderHtml =
+    isRangeRender || renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined));
   const cleanupTemporaryAssets = () => {
     for (const asset of temporaryAssets) rmSync(asset, { force: true });
   };
@@ -305,10 +317,12 @@ function renderTimelineWith(
     let renderSpec = prepared?.renderSpec;
     if (!renderSpec) {
       validateTimelineFfmpegRequirements(renderTimeline);
+      const colorLuts = readTimelineColorLuts(root, timeline);
       const proxiedTimeline = applyPersistentVideoProxies(renderTimeline, proxyRecords);
+      const gradedTimeline = applyColorGradeProxies(root, proxiedTimeline, colorLuts, temporaryAssets);
       const playbackTimeline = applyPlaybackRateProxies(
         root,
-        alignOffsetAudioAssets(root, proxiedTimeline, temporaryAssets),
+        alignOffsetAudioAssets(root, gradedTimeline, temporaryAssets),
         temporaryAssets,
       );
       const effectedTimeline = applyAudioTrackEffectProxies(root, playbackTimeline, temporaryAssets);
@@ -543,7 +557,7 @@ function renderTimelineWith(
         return rendered
           .then((result) => {
             return finishResultAsync(result).finally(() => {
-              if (isRangeRender) restoreProjectHtml();
+              if (restoreRenderHtml) restoreProjectHtml();
               restoreProjectMeta();
             });
           })
@@ -567,7 +581,7 @@ function renderTimelineWith(
   } finally {
     if (!deferTemporaryCleanup) {
       if (!renderControl) cleanupTemporaryAssets();
-      if (isRangeRender) restoreProjectHtml();
+      if (restoreRenderHtml) restoreProjectHtml();
       restoreProjectMeta();
     }
   }
@@ -584,7 +598,7 @@ function renderPixelatedRegion(id, blockSize, video) {
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${filter}</defs></svg><div style="position:absolute;inset:0;overflow:hidden;filter:url(#${id});">${video}</div>`;
 }
 
-async function prepareTimelineRenderAsync(projectPath, timeline, options, renderControl, onProgress) {
+async function prepareTimelineRenderAsync(projectPath, timeline, options, renderControl, onProgress, colorLuts) {
   const root = resolve(projectPath);
   if (options.useProxies !== undefined && typeof options.useProxies !== 'boolean')
     throw new TypeError('useProxies must be a boolean.');
@@ -604,8 +618,15 @@ async function prepareTimelineRenderAsync(projectPath, timeline, options, render
     renderControl.assertActive();
     validateTimelineFfmpegRequirements(renderTimeline);
     const proxiedTimeline = applyPersistentVideoProxies(renderTimeline, proxyRecords);
+    const gradedTimeline = await applyColorGradeProxiesAsync(
+      root,
+      proxiedTimeline,
+      colorLuts,
+      temporaryAssets,
+      renderControl,
+    );
     const alignedTimeline = await runProgressStage(onProgress, 'audio-alignment', () =>
-      alignOffsetAudioAssetsAsync(root, proxiedTimeline, temporaryAssets, renderControl),
+      alignOffsetAudioAssetsAsync(root, gradedTimeline, temporaryAssets, renderControl),
     );
     const playbackTimeline = await runProgressStage(onProgress, 'playback-processing', () =>
       applyPlaybackRateProxiesAsync(root, alignedTimeline, temporaryAssets, renderControl),

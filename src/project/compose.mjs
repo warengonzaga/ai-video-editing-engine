@@ -7,6 +7,7 @@ import { frameRateNumber } from '../media/frame-rate.mjs';
 import { validateAudioMastering } from '../timeline/audio-mastering.mjs';
 import { resolveAudioSidechainSettings } from '../timeline/audio-mix.mjs';
 import { sliceAudioVolumeKeyframes } from '../timeline/audio-volume.mjs';
+import { rebaseColorGrade } from '../timeline/color-grade.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { listProjectAssets } from './assets.mjs';
 import { instantiateTemplate, listPortableProjectFiles, validateProjectTemplate } from './templates.mjs';
@@ -92,6 +93,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     const fps = frameRateNumber(first.project.fps);
     let cursor = 0;
     const assets = [];
+    const colorGradePresets = {};
     const registeredAssets = [];
     const tracksByKind = { video: [], audio: [], overlay: [] };
     const composedSharedTracks = new Map();
@@ -112,6 +114,9 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       const startSeconds = startFrame / fps;
       const prefix = `s${sectionIndex + 1}-${section.id}`;
       const sectionPath = (path) => `sections/${section.id}/${path}`;
+      const presetId = (id) => `${prefix}-grade-${id}`;
+      for (const [id, grade] of Object.entries(section.timeline.colorGradePresets ?? {}))
+        colorGradePresets[presetId(id)] = rebaseColorGrade(grade, sectionPath);
       const assetMap = new Map();
       const clipMap = new Map();
       const sourcePaths = new Set(listPortableProjectFiles(section.project));
@@ -180,6 +185,14 @@ export function composeProjectTemplates(manifestPath, outputPath) {
             id: sharedSource ? `shared-${prefix}-clip-${id}` : id,
             ...(clip.assetId ? { assetId: assetMap.get(clip.assetId)?.id } : {}),
             ...(composition ? { composition } : {}),
+            ...(clip.colorGrade === undefined
+              ? {}
+              : {
+                  colorGrade:
+                    typeof clip.colorGrade === 'string'
+                      ? presetId(clip.colorGrade)
+                      : rebaseColorGrade(clip.colorGrade, sectionPath),
+                }),
             timelineStart: (sharedSource ? localFrame : startFrame + localFrame) / fps,
             durationSeconds: frames / fps,
           };
@@ -263,6 +276,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       assets,
       markers,
       tracks,
+      ...(Object.keys(colorGradePresets).length ? { colorGradePresets } : {}),
       ...(audioMix === undefined ? {} : { audioMix }),
       ...(audioMastering === undefined ? {} : { audioMastering }),
     };
