@@ -1,5 +1,5 @@
 // Serialized into the capture document so it runs synchronously before HyperFrames initializes.
-export function registerScenes(config, probeWebgl, createBrowserModels) {
+export function registerScenes(config, probeWebgl, createBrowserModels, createSceneControls, sampleSceneChannel) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
   const THREE = window.AIVEE_THREE;
@@ -27,6 +27,7 @@ export function registerScenes(config, probeWebgl, createBrowserModels) {
     let gl;
     let authored;
     let sceneModels;
+    let controls;
     let disposed = false;
 
     function checkContext() {
@@ -51,11 +52,13 @@ export function registerScenes(config, probeWebgl, createBrowserModels) {
         }
         const module = await importScene(instance.module);
         if (disposed) return;
+        controls = createSceneControls(THREE, camera, instance.controls, instance.keyframes, sampleSceneChannel);
         authored = await module.createScene({
           THREE,
           scene,
           camera,
           parameters: Object.freeze(instance.parameters),
+          bindControl: controls.bindControl,
           loadModel(name) {
             if (sceneModels) return sceneModels.loadModel(name);
             throw new Error(`MODEL_BINDING_UNKNOWN: "${name}" is not declared for ${label}.`);
@@ -65,6 +68,7 @@ export function registerScenes(config, probeWebgl, createBrowserModels) {
           authored?.dispose?.();
           return;
         }
+        controls.finishSetup(sceneModels);
         checkContext();
         if (typeof authored?.renderAt !== 'function' || typeof authored.dispose !== 'function')
           throw new TypeError('createScene must return renderAt and dispose functions.');
@@ -82,10 +86,12 @@ export function registerScenes(config, probeWebgl, createBrowserModels) {
       async render(sourceTime, signal) {
         checkContext();
         try {
+          controls.restore();
           sceneModels?.seek(sourceTime);
           await authored.renderAt(sourceTime, signal);
           if (signal.aborted) return;
           checkContext();
+          controls.apply(sourceTime);
           renderer.render(scene, camera);
           checkContext();
           setSceneTransition(host, instance, sourceTime - instance.animationSourceOffset);

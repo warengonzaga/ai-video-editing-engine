@@ -1836,6 +1836,107 @@ aivee timeline render ./project ./project/timeline.json ./full.mp4 draft ./rende
 
 `previewTimelineAsync` renders a draft video for the requested time window. Full output and previews use the same scene timing, layer order, masks, transitions and compositing path. The WebGL2 diagnostic exercises a draw and pixel readback in a HyperFrames capture browser. It reports the runtime versions and a software, hardware, unknown or unavailable backend. Working software WebGL2 is supported. Render errors identify unavailable WebGL2, context loss, setup failure and draw failure. Install a compatible Chromium browser and FFmpeg before working offline.
 
+### Scene controls and keyframes
+
+The optional `controls` array in a v1 scene descriptor declares editable targets.
+The keys in `defaults` are the property allowlist for that target.
+
+```json
+{
+  "schemaVersion": 1,
+  "threeRevision": "180",
+  "entry": "scene.mjs",
+  "parameters": {},
+  "controls": [
+    { "id": "camera", "kind": "camera", "defaults": { "position": [0, 1, 6], "lookAt": [0, 1, 0], "fov": 45 } },
+    { "id": "fill", "kind": "ambientLight", "defaults": { "color": "#ffffff", "intensity": 1 } },
+    { "id": "model", "kind": "object", "defaults": { "visible": true } }
+  ]
+}
+```
+
+| Kind | Supported properties |
+| --- | --- |
+| `camera` | World-space `position`, world-space `lookAt`, vertical `fov` in degrees |
+| `ambientLight` | `color`, `intensity` |
+| `directionalLight` | `color`, `intensity`, local `position` |
+| `object` | Local `position`, `quaternion`, `scale`, `visible` |
+
+The engine binds the reserved `camera` ID to its perspective camera. In
+`createScene`, call `bindControl('fill', light)` or
+`bindControl('model', loadModel('actor'))` once per declared light or object.
+Each target binds a distinct object. The `object` kind accepts authored Three.js
+objects and GLB roots, with skeletal poses left to embedded animation. An
+embedded animation and a declared control must address different properties on
+the same object. Capture checks the bindings before drawing.
+
+Positions and scales are three-component vectors in Three.js's right-handed
+Y-up coordinate system. The engine normalizes `[x,y,z,w]` quaternions. Use
+six-digit sRGB hex colors and nonnegative intensities. Field of view must be
+between 0 and 180 degrees, exclusive. A camera position and look-at point must
+form a nonzero direction. Use standard Three.js transform updates for bound
+objects.
+
+Edit a single occurrence with the usual timeline edit commands and JS APIs.
+
+```json
+{
+  "type": "set-scene-keyframes",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "target": "camera",
+  "property": "position",
+  "keyframes": [
+    { "time": 0, "value": [0, 1, 6] },
+    { "time": 2, "value": [2, 1, 4] }
+  ]
+}
+```
+
+`timeline preview-edit` reports the changed target and property. Use `--plan`
+and `timeline apply-plan` for a revision-bound edit with undo and redo. The plan
+checks the timeline, scene descriptor and entry, capture runtime, bound model
+files and per-occurrence overrides. `timeline edit` writes a separate timeline
+file. The JS APIs are `previewTimelineEdit`, `applyTimelineReviewPlan` and
+`editTimeline`. Pass `{ projectPath }` to preview and direct edits.
+
+Each curve lives under `clip.scene3d.keyframes[target][property]`. Use `[]` in
+the edit to clear a curve. Times are finite, nonnegative and strictly increasing
+in scene source seconds. Full and range renders use the original composition
+inpoint and project frame rate. Each seek restores declared defaults, seeks any
+embedded animation, runs authored `renderAt`, then applies the declared values.
+They use the default before the first key and hold after the last. Numeric and
+vector curves are linear, colors interpolate in linear RGB, quaternions follow
+the shortest arc, and visibility steps at each key.
+
+Save a query like this and run
+`aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent
+is `inspectTimeline(timeline, query, { projectPath })`. For a CLI timeline stored
+outside its project, append the project directory after the query path.
+
+```json
+{
+  "schemaVersion": 1,
+  "view": "scene-controls",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "sourceTimeSeconds": 1.5
+}
+```
+
+The result includes the selected occurrence, source inpoint, revision identity,
+control kinds, defaults, effective values, and each channel's key count and time
+bounds. Effective colors are linear `[r,g,b]` values in `[0,1]`. Set both
+`target` and `property` to return the exact keys for one channel. Inspection
+reads files as data and does not run the scene module. Each descriptor supports
+32 targets, with up to 1,024 keys per channel and 8,192 per occurrence.
+
+The software WebGL smoke compares corresponding decoded 320×180 full and
+range frames within a mean RGB difference of 2 levels on the 0–255 scale and
+within 1 pixel of landmark movement. Analytic landmark checks allow 1.5 pixels,
+and decoded audio duration allows 50 milliseconds of codec padding. These are
+fixture tolerances for lossy output on a single capture host.
+
 ### Portable GLB models
 
 Register a binary glTF 2.0 asset and inspect its verified metadata offline.

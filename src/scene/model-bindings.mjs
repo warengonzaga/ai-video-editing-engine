@@ -117,7 +117,12 @@ export function portableModelRecords(root, timeline, included) {
   return [...models, ...extras];
 }
 
-export function readTimelineModels(projectPath, timeline, includedPaths, { capture = false } = {}) {
+export function readTimelineModels(
+  projectPath,
+  timeline,
+  includedPaths,
+  { capture = false, boundOnly = capture } = {},
+) {
   const models = new Map();
   const included = includedPaths === undefined ? undefined : new Set(includedPaths);
   const occurrences = timeline.tracks.flatMap((track) =>
@@ -132,7 +137,7 @@ export function readTimelineModels(projectPath, timeline, includedPaths, { captu
   let captureBytes = 0;
   let decodedBytes = 0;
   for (const asset of timeline.assets) {
-    if (asset.type !== 'model3d' || (capture && !used.has(asset.id))) continue;
+    if (asset.type !== 'model3d' || (boundOnly && !used.has(asset.id))) continue;
     if (capture) {
       captureBytes += asset.sizeBytes;
       if (captureBytes > MAX_CAPTURE_MODEL_BYTES)

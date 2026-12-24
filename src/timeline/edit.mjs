@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { fingerprintSceneRevision } from '../scene/capture.mjs';
+import { assertSceneChannel, validateSceneChannels } from '../scene/controls.mjs';
 import { readTimelineModels } from '../scene/model-bindings.mjs';
 import { readScene3d, resolveSceneParameters, validateParameterOverrides } from '../scene/sources.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
@@ -1067,6 +1069,30 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
     clip.scene3d.parameters = overrides;
     return validateTimeline(next);
   }
+  if (type === 'set-scene-keyframes') {
+    if (!projectPath) throw new TypeError('Setting scene keyframes requires projectPath to validate the descriptor.');
+    const { target, property, keyframes } = operation;
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    const { descriptor } = readScene3d(projectPath, clip.scene3d.source);
+    const controls = descriptor.controls ?? [];
+    const label = `${trackId}/${clipId}`;
+    assertSceneChannel(controls, target, property, label);
+    if (!Array.isArray(keyframes)) throw new TypeError('Supply a keyframes array. Use [] to clear the channel.');
+    const overrides = { ...clip.scene3d.keyframes };
+    const channels = Object.hasOwn(overrides, target) ? { ...overrides[target] } : {};
+    if (keyframes.length) channels[property] = keyframes;
+    else delete channels[property];
+    if (Object.keys(channels).length) overrides[target] = channels;
+    else delete overrides[target];
+    if (Object.keys(overrides).length) clip.scene3d.keyframes = overrides;
+    else delete clip.scene3d.keyframes;
+    validateTimeline(next);
+    validateSceneChannels(controls, overrides, label);
+    if (keyframes.length) channels[property] = structuredClone(keyframes);
+    return next;
+  }
   if (type === 'set-scene-binding') {
     if (!projectPath) throw new TypeError('Setting a scene binding requires projectPath to validate model metadata.');
     const { bindingId, assetId, animation } = operation;
@@ -1103,7 +1129,7 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
   }
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, set-scene-keyframes, or set-overlay.',
   );
 }
 
@@ -1155,8 +1181,13 @@ export function previewTimelineEdit(timeline, operationOrOperations, options = {
     const beforeClips = new Map((beforeTrack?.clips ?? []).map((clip) => [clip.id, clip]));
     const afterClips = new Map((afterTrack?.clips ?? []).map((clip) => [clip.id, clip]));
     for (const clipId of new Set([...beforeClips.keys(), ...afterClips.keys()])) {
-      const before = beforeClips.get(clipId);
-      const after = afterClips.get(clipId);
+      let before = beforeClips.get(clipId);
+      let after = afterClips.get(clipId);
+      if (before?.scene3d && after?.scene3d && !isDeepStrictEqual(before.scene3d.keyframes, after.scene3d.keyframes)) {
+        diffSceneKeyframes(changes, { trackId, clipId }, before, after);
+        before = withoutSceneKeyframes(before);
+        after = withoutSceneKeyframes(after);
+      }
       if (!isDeepStrictEqual(before, after)) {
         changes.push({
           entity: 'clip',
@@ -1229,10 +1260,42 @@ export function previewTimelineEdit(timeline, operationOrOperations, options = {
       type: 'timeline-edit',
       reviewRequired: true,
       baseTimelineSha256: preview.baseTimelineSha256,
+      ...(operations.some(({ type }) => type === 'set-scene-keyframes')
+        ? {
+            baseSceneSha256: fingerprintSceneRevision(options.projectPath, timeline),
+            resultSceneSha256: fingerprintSceneRevision(options.projectPath, edited),
+          }
+        : {}),
       operations: structuredClone(operations),
     };
   }
   return preview;
+}
+
+function diffSceneKeyframes(changes, ids, before, after) {
+  const original = new Map(Object.entries(before.scene3d.keyframes ?? {}));
+  const edited = new Map(Object.entries(after.scene3d.keyframes ?? {}));
+  for (const target of new Set([...original.keys(), ...edited.keys()])) {
+    const oldChannels = original.get(target) ?? {};
+    const newChannels = edited.get(target) ?? {};
+    for (const property of new Set([...Object.keys(oldChannels), ...Object.keys(newChannels)])) {
+      addPreviewValueChange(
+        changes,
+        'scene-keyframes',
+        undefined,
+        oldChannels[property],
+        newChannels[property],
+        Object.hasOwn(oldChannels, property),
+        Object.hasOwn(newChannels, property),
+        { ...ids, target, property },
+      );
+    }
+  }
+}
+
+function withoutSceneKeyframes(clip) {
+  const { keyframes, ...scene3d } = clip.scene3d;
+  return { ...clip, scene3d };
 }
 
 function addPreviewValueChange(changes, entity, id, before, after, beforePresent, afterPresent, identifiers = {}) {

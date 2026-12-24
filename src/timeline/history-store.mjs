@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fingerprintSceneRevision } from '../scene/capture.mjs';
 import { editTimeline, editTimelineBatch } from './edit.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
 import { validateTimeline } from './validate.mjs';
@@ -49,7 +50,10 @@ export function applyTimelineReviewPlan(timelinePath, plan, { limit } = {}) {
         'Review plan is stale because the timeline changed after the plan was created. Generate a new plan.',
       );
     }
-    const next = editTimelineBatch(timeline, plan.operations, { projectPath: dirname(path) });
+    const projectPath = dirname(path);
+    if (plan.baseSceneSha256) assertSceneReviewRevision(projectPath, timeline, plan.baseSceneSha256);
+    const next = editTimelineBatch(timeline, plan.operations, { projectPath });
+    if (plan.resultSceneSha256) assertSceneReviewRevision(projectPath, next, plan.resultSceneSha256);
     const history = loadHistory(path, limit);
     if (history.timelineHash !== baseHash) {
       throw new Error(
@@ -297,6 +301,17 @@ function hashTimeline(timeline) {
   return timelineFingerprint(timeline);
 }
 
+function assertSceneReviewRevision(projectPath, timeline, expected) {
+  const message = 'Review plan is stale because the scene revision changed. Generate a new plan.';
+  let actual;
+  try {
+    actual = fingerprintSceneRevision(projectPath, timeline);
+  } catch (error) {
+    throw new Error(`${message} ${error.message}`, { cause: error });
+  }
+  if (actual !== expected) throw new Error(message);
+}
+
 function validateReviewPlan(plan) {
   if (
     !plan ||
@@ -314,4 +329,13 @@ function validateReviewPlan(plan) {
       'Review plan must be a schemaVersion 1 review-required plan with a SHA-256 timeline base and 1–2000 operations.',
     );
   }
+  if (
+    (plan.baseSceneSha256 !== undefined ||
+      plan.resultSceneSha256 !== undefined ||
+      plan.operations.some((operation) => operation?.type === 'set-scene-keyframes')) &&
+    ![plan.baseSceneSha256, plan.resultSceneSha256].every(
+      (digest) => typeof digest === 'string' && /^[a-f0-9]{64}$/.test(digest),
+    )
+  )
+    throw new TypeError('A scene keyframe review plan requires base and result scene revision SHA-256 digests.');
 }

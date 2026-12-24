@@ -2,6 +2,7 @@
 export function createBrowserModels(THREE, encodedModels, bindings, animations) {
   const models = new Map();
   const seekers = [];
+  const animatedProperties = new WeakMap();
   const disposers = [];
   let disposed = false;
 
@@ -114,6 +115,11 @@ export function createBrowserModels(THREE, encodedModels, bindings, animations) 
         const binding = THREE.PropertyBinding.create(gltf.scene, track.name);
         const value = [];
         binding.getValue(value, 0);
+        if (binding.node) {
+          const properties = animatedProperties.get(binding.node) ?? new Set();
+          properties.add(binding.parsedPath.propertyName);
+          animatedProperties.set(binding.node, properties);
+        }
         return () => binding.setValue(value, 0);
       });
       disposers.push(() => {
@@ -143,6 +149,9 @@ export function createBrowserModels(THREE, encodedModels, bindings, animations) 
     loadModel(name) {
       if (!models.has(name)) throw new Error(`MODEL_BINDING_UNKNOWN: "${name}" is not declared for this scene.`);
       return models.get(name);
+    },
+    isAnimated(object, property) {
+      return animatedProperties.get(object)?.has(property) ?? false;
     },
     seek(sourceTime) {
       for (const seek of seekers) seek(sourceTime);
