@@ -1,11 +1,13 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { readSceneReviewState } from '../scene/capture.mjs';
+import { assertSceneChannel, sampleSceneChannel } from '../scene/controls.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
 import { validateTimeline } from './validate.mjs';
 
 /** Return a compact, deterministic editing overview for agents and review tools. */
-export function inspectTimeline(timeline, query) {
+export function inspectTimeline(timeline, query, { projectPath } = {}) {
   validateTimeline(timeline);
-  if (query !== undefined) return inspectTimelineQuery(timeline, query);
+  if (query !== undefined) return inspectTimelineQuery(timeline, query, projectPath);
   const assets = new Map(timeline.assets.map((asset) => [asset.id, asset]));
   const tracks = [...timeline.tracks]
     .sort((left, right) => left.order - right.order)
@@ -88,7 +90,7 @@ export function inspectTimeline(timeline, query) {
   };
 }
 
-function inspectTimelineQuery(timeline, query) {
+function inspectTimelineQuery(timeline, query, projectPath) {
   if (!query || typeof query !== 'object' || Array.isArray(query) || query.schemaVersion !== 1) {
     throw new TypeError('Timeline inspection query must be an object with schemaVersion 1.');
   }
@@ -128,15 +130,19 @@ function inspectTimelineQuery(timeline, query) {
       },
     };
   }
-  if (query.view === 'detail') {
-    assertQueryFields(query, ['schemaVersion', 'view', 'trackId', 'clipId']);
+  if (query.view === 'detail' || query.view === 'scene-controls') {
+    const sceneControls = query.view === 'scene-controls';
+    const fields = ['schemaVersion', 'view', 'trackId', 'clipId'];
+    if (sceneControls) fields.push('sourceTimeSeconds', 'target', 'property');
+    assertQueryFields(query, fields);
     if (typeof query.trackId !== 'string' || !query.trackId || typeof query.clipId !== 'string' || !query.clipId) {
-      throw new TypeError('Timeline detail query requires non-empty trackId and clipId.');
+      throw new TypeError(`Timeline ${query.view} query requires non-empty trackId and clipId.`);
     }
     const track = timeline.tracks.find((candidate) => candidate.id === query.trackId);
     if (!track) throw new Error(`Unknown track ${query.trackId}.`);
     const clip = track.clips.find((candidate) => candidate.id === query.clipId);
     if (!clip) throw new Error(`Unknown clip ${query.clipId} on track ${query.trackId}.`);
+    if (sceneControls) return inspectSceneControls(timeline, track, clip, query, fingerprint, projectPath);
     const match = inspectQueryMatch(track, clip);
     return {
       schemaVersion: 1,
@@ -152,7 +158,8 @@ function inspectTimelineQuery(timeline, query) {
           : [inspectAssetSummary(timeline.assets.find((candidate) => candidate.id === clip.assetId))],
     };
   }
-  if (query.view !== 'window') throw new TypeError('Timeline inspection view must be summary, detail, or window.');
+  if (query.view !== 'window')
+    throw new TypeError('Timeline inspection view must be summary, detail, window, or scene-controls.');
   assertQueryFields(query, ['schemaVersion', 'view', 'startFrame', 'endFrame', 'limit', 'continuation']);
   if (
     !Number.isSafeInteger(query.startFrame) ||
@@ -210,6 +217,65 @@ function inspectTimelineQuery(timeline, query) {
             inspectAssetSummary(timeline.assets.find((asset) => asset.id === match.clip.assetId)),
           ]),
       ).values(),
+    ],
+  };
+}
+
+function inspectSceneControls(timeline, track, clip, query, fingerprint, projectPath) {
+  const { sourceTimeSeconds, target, property } = query;
+  if (!projectPath) throw new TypeError('Scene control inspection requires projectPath.');
+  if (!clip.scene3d) throw new TypeError(`${track.id}/${clip.id} does not contain a scene3d.`);
+  if (!Number.isFinite(sourceTimeSeconds) || sourceTimeSeconds < 0)
+    throw new TypeError('Scene control inspection requires a finite nonnegative sourceTimeSeconds.');
+  if ((target === undefined) !== (property === undefined))
+    throw new TypeError('Specify both target and property to inspect exact scene keyframes.');
+  const { source, keyframes = {} } = clip.scene3d;
+  const { scenes, revision: sceneRevision } = readSceneReviewState(projectPath, {
+    ...timeline,
+    tracks: [{ ...track, clips: [clip] }],
+  });
+  const controls = scenes.get(source).descriptor.controls ?? [];
+  if (target !== undefined) assertSceneChannel(controls, target, property, `${track.id}/${clip.id}`);
+  return {
+    schemaVersion: 1,
+    view: 'scene-controls',
+    timelineSha256: fingerprint,
+    sceneRevision,
+    totalMatches: 1,
+    truncated: false,
+    continuation: null,
+    matches: [
+      {
+        trackId: track.id,
+        clipId: clip.id,
+        source,
+        sourceTimeSeconds,
+        compositionTimeOffsetSeconds: clip.compositionTimeOffsetSeconds ?? 0,
+        controls: controls
+          .filter(({ id }) => target === undefined || id === target)
+          .map(({ id, kind, defaults }) => ({
+            id,
+            kind,
+            channels: Object.fromEntries(
+              Object.entries(defaults)
+                .filter(([name]) => property === undefined || name === property)
+                .map(([name, value]) => {
+                  const keys = Object.hasOwn(keyframes, id) ? (keyframes[id][name] ?? []) : [];
+                  return [
+                    name,
+                    {
+                      defaultValue: structuredClone(value),
+                      effectiveValue: structuredClone(sampleSceneChannel(name, value, keys, sourceTimeSeconds)),
+                      keyCount: keys.length,
+                      firstKeyTime: keys[0]?.time ?? null,
+                      lastKeyTime: keys.at(-1)?.time ?? null,
+                      ...(property === undefined ? {} : { keyframes: structuredClone(keys) }),
+                    },
+                  ];
+                }),
+            ),
+          })),
+      },
     ],
   };
 }
@@ -359,7 +425,6 @@ function inspectClip(track, clip, asset, complete = false) {
   if (complete && clip.audioStreamIndex !== undefined) result.audioStreamIndex = clip.audioStreamIndex;
   for (const field of [
     'text',
-    'scene3d',
     'x',
     'y',
     'width',
@@ -398,6 +463,10 @@ function inspectClip(track, clip, asset, complete = false) {
     'sourceFit',
   ]) {
     if (clip[field] !== undefined) result[field] = structuredClone(clip[field]);
+  }
+  if (clip.scene3d) {
+    const { keyframes, ...scene } = clip.scene3d;
+    result.scene3d = structuredClone(scene);
   }
   if (complete) {
     for (const field of ['composition', 'compositionTimeOffsetSeconds', 'fit', 'wordWrap', 'wordsPerLine']) {

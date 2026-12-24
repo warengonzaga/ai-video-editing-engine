@@ -31,4 +31,5 @@ export function assertTone(path) {
     previous = value;
   }
   assert(Math.abs(crossings * 2 - 440) <= 4 && energy > 1e9, 'Rendered audio contains the 440 Hz tone');
+  return pcm.length / (48000 * 2);
 }

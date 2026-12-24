@@ -2,7 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { probeWebgl, registerScenes } from './browser.mjs';
+import { createSceneControls } from './browser-controls.mjs';
 import { createBrowserModels } from './browser-models.mjs';
+import { sampleSceneChannel } from './controls.mjs';
 import { readTimelineModels } from './model-bindings.mjs';
 import { readTimelineScenes, resolveSceneParameters, sceneError, threeRuntime } from './sources.mjs';
 
@@ -22,18 +24,30 @@ export function readTrustedScenes(root, timeline, trustedSceneDigests) {
         `Review ${source} and supply its current sourceDigest (${sourceDigest}).`,
       );
   }
-  return { scenes, models: readTimelineModels(root, timeline, undefined, { capture: true }) };
+  return { scenes, models: readTimelineModels(root, timeline, undefined, { capture: true }), timeline };
 }
 
 const browserBootstrap = registerScenes.toString();
 const modelBootstrap = createBrowserModels.toString();
+const controlsBootstrap = createSceneControls.toString();
+const samplerBootstrap = sampleSceneChannel.toString();
+const adapterSha256 = createHash('sha256')
+  .update(browserBootstrap)
+  .update(probeWebgl.toString())
+  .update(controlsBootstrap)
+  .update(samplerBootstrap)
+  .digest('hex');
 const loaderSha256 = threeRuntime.gltfLoader.sha256;
 
-export function sceneCaptureRevision({ scenes, models }) {
+export function sceneCaptureRevision({ scenes, models, timeline }, { includeGpu = true } = {}) {
   if (scenes.size === 0) return undefined;
+  const overrides = timeline.tracks.flatMap(({ id: trackId, clips }) =>
+    clips.filter(({ scene3d }) => scene3d).map(({ id, scene3d }) => [trackId, id, scene3d]),
+  );
   return {
     bundle: threeRuntime.sha256,
-    adapter: createHash('sha256').update(browserBootstrap).update(probeWebgl.toString()).digest('hex'),
+    adapter: adapterSha256,
+    overridesSha256: createHash('sha256').update(JSON.stringify(overrides)).digest('hex'),
     ...(models.size
       ? {
           modelLoader: loaderSha256,
@@ -42,8 +56,22 @@ export function sceneCaptureRevision({ scenes, models }) {
         }
       : {}),
     sources: [...scenes.values()].map(({ source, sourceDigest }) => ({ source, sourceDigest })),
-    gpu: process.env.PRODUCER_BROWSER_GPU_MODE ?? 'software',
+    ...(includeGpu ? { gpu: process.env.PRODUCER_BROWSER_GPU_MODE ?? 'software' } : {}),
   };
+}
+
+export function readSceneReviewState(root, timeline) {
+  const scenes = readTimelineScenes(root, timeline);
+  if (!scenes.size) return { scenes };
+  const models = readTimelineModels(root, timeline, undefined, { boundOnly: true });
+  return { scenes, revision: sceneCaptureRevision({ scenes, models, timeline }, { includeGpu: false }) };
+}
+
+export function fingerprintSceneRevision(root, timeline) {
+  const { revision } = readSceneReviewState(root, timeline);
+  return createHash('sha256')
+    .update(JSON.stringify(revision ?? null))
+    .digest('hex');
 }
 
 export function createSceneCapture(root, scenes, models = new Map()) {
@@ -83,13 +111,16 @@ export function createSceneCapture(root, scenes, models = new Map()) {
           inSeconds: wipeIn?.durationSeconds,
           outSeconds: wipeOut?.durationSeconds,
         };
-      const { assets, animations = [] } = clip.scene3d;
+      const { assets, animations = [], keyframes } = clip.scene3d;
+      const { parameters, controls } = modules[module].descriptor;
       instances.push({
         id,
         trackId: track.id,
         clipId: clip.id,
         module,
-        parameters: resolveSceneParameters(modules[module].descriptor.parameters, clip.scene3d.parameters),
+        parameters: resolveSceneParameters(parameters, clip.scene3d.parameters),
+        controls,
+        keyframes,
         ...(assets && Object.keys(assets).length
           ? {
               bindings: Object.fromEntries(
@@ -121,7 +152,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         instances,
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()}${loader ? `,${modelBootstrap}` : ''});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap});</script>`;
     },
     write(html) {
       for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {
