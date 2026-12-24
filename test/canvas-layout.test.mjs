@@ -130,6 +130,27 @@ test('checks animation only at explicitly requested local times', () => {
   assert.equal(input.tracks[0].clips[0].keyframes[1].properties.x, 0.5);
 });
 
+test('measures grid tolerance in project pixels', () => {
+  const report = inspectCanvasLayout(timeline({ clips: [object('off-grid', 0.23, 0)] }), {
+    layout: { width: 20, height: 20, columns: 4, rows: 2 },
+    constraints: [{ type: 'grid', clipIds: ['off-grid'] }],
+  });
+  assert.equal(report.layout.width, report.frame.width);
+  assert.equal(report.layout.height, report.frame.height);
+  assert.equal(report.passed, false);
+  assert(Math.abs(report.diagnostics[0].deltaPixels - 20) < 0.000001);
+});
+
+test('requires unambiguous ids only for clips a constraint checks', () => {
+  const input = timeline({ clips: [object('title', 0, 0), object('shared', 0, 0)] });
+  input.tracks.push({ id: 'second', kind: 'overlay', order: 1, clips: [object('shared', 0.1, 0.1)] });
+  const constraint = { type: 'grid', clipIds: ['title'] };
+  assert.equal(inspectCanvasLayout(input, { constraints: [constraint] }).passed, true);
+  constraint.clipIds.push('shared');
+  assert.throws(() => inspectCanvasLayout(input, { constraints: [constraint] }), /clip id shared is ambiguous/);
+  assert.equal(inspectCanvasLayout(input, { constraints: [{ ...constraint, exceptions: ['shared'] }] }).passed, true);
+});
+
 test('reports bounds that cannot fit any interior guide instead of failing QA', () => {
   const report = inspectCanvasLayout(timeline({ clips: [object('full-frame', 0, 0, 1, 1)] }), {
     layout: { columns: 2, rows: 2, margin: 40 },
