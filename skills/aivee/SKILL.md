@@ -97,6 +97,23 @@ validateTimeline(edited);
 `editTimeline` returns a new timeline and does not mutate the input. The CLI
 equivalents are `timeline inspect`, `timeline edit`, and `timeline validate`.
 
+For a large timeline, pass a query JSON file after the timeline path. Use
+`{"schemaVersion":1,"view":"detail","trackId":"visuals","clipId":"intro"}` to
+read one clip, or use `view: "window"` with `startFrame`, `endFrame`, and
+`limit` to page through a half-open frame range. Use the returned
+`continuation` with the same window query while the source revision is current.
+For an applicable edit plan, add `--plan` to `timeline preview-edit` and save
+the returned `reviewPlan` object. After review, run
+`aivee timeline apply-plan <timeline.json> <review-plan.json>`. A stale plan
+must be regenerated.
+
+For video or still clips, use `set-color-grade` to apply an SDR grade or a
+preset from `set-color-grade-presets`. Keep `.cube` LUT files inside the
+project and declare the LUT color space as `srgb` or `linear-srgb`. Use
+`aivee qa layout <timeline.json> <options.json>` to check selected canvas
+alignment, spacing, or snapping rules. Layout checks leave rendered pixels
+and the timeline unchanged.
+
 ## Templates, composition, and rendering
 
 ### Save and reopen an editable project
@@ -225,6 +242,30 @@ Both render APIs accept an optional options object. Async rendering accepts an
 `AbortSignal`; async APIs can report progress with `onProgress`. CLI renders
 accept an options JSON path after quality. Render output paths must be new.
 `aivee doctor` reports local render prerequisites.
+
+For timed captions, the range uses the full caption layout and the selected
+portion of its word highlights. Read `rangeDiagnostics` for skipped audio
+rules, range-local sidechain context, or mastering reanalysis. Use
+`aivee qa audio <path-to-final-media> [targets.json]` to check delivery loudness
+and true peak after rendering. With `resumeCheckpoint: true` in async render
+options, repeating an interrupted render can reuse completed browser capture.
+
+## Render native 3D scenes
+
+Run `aivee scene init <project> <id>` to scaffold a local Three.js scene and
+add a `scene3d` clip on an overlay track. Run `aivee doctor --webgl --json` to
+test Chromium WebGL2. `aivee scene inspect <project> <id>` reports the source
+digest. Review the descriptor and module before adding that digest to
+`trustedSceneDigests` in a caller-supplied render options file. AIVEE executes
+the approved scene code during timeline capture.
+
+Use `aivee asset register <project> <model.glb> <asset-id>` and
+`aivee asset inspect <project> <asset-id>` with self-contained GLB assets.
+Use `set-scene-binding` for model and embedded animation bindings, and
+`set-scene-keyframes` for declared camera, light, or object channels. Query
+`view: "scene-controls"` with a `trackId` and `clipId` for one scene occurrence.
+Keyframes use scene source time. See the [native scene usage guide](../../docs/usage.md#native-threejs-scenes)
+for schemas, formats, and capture limits.
 
 ## Source-first animation and voiceover QA
 

@@ -1,5 +1,10 @@
 # Video Editing Usage Guide
 
+For an agent-led editing pass, inspect the affected clip or frame window,
+preview the proposed edit, and render just the relevant seconds for review.
+After approval, apply the reviewed plan and render the full timeline. Run
+delivery QA on the encoded file.
+
 Run `aivee guide` for the bundled, version-matched Agent Skills manual. This guide covers generic project creation, media registration, editing, rendering, transcripts, and OpenTimelineIO interchange. Avatar artwork and speech-driven character animation belong to consuming studios; use generic image and audio tracks in Engine timelines.
 
 ## Set up a Studio workspace
@@ -1610,6 +1615,8 @@ context, validation state, and consolidated remaining-work checklist.
 
 ## Region render checks
 
+### Delivered audio
+
 `qa audio` measures decoded loudness in the delivered media file. It checks the
 selected audio stream after encoding and does not alter the file. Pass a JSON
 target object to compare the measured values; without targets it reports
@@ -1641,6 +1648,8 @@ The report includes stream identity, decoded integrated LUFS, true peak in dBTP,
 loudness range, timing deltas, explicit `measured`, `silent`, `missing`, or
 `unmeasurable` state, and named target violations. `passed` is `null` when no
 targets were supplied. The CLI exits 1 when a target fails or cannot be measured.
+
+### Flicker, safe zones, and layout
 
 `qa flicker` measures a rendered video inside one or more named regions.
 `qa safe-zone` checks timeline layer bounds, including captions, or
