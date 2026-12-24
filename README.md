@@ -26,27 +26,27 @@ needing animated cursors or an elaborate GUI.
 
 ## ✨ Features
 
-- **Reviewable timeline edits:** inspect a bounded frame window or a specific clip, preview a structured diff, and apply a reviewed plan tied to the timeline revision. Editable tracks support transitions, 2D keyframes, masks, regional effects, and timed captions.
-- **Color grading:** apply an SDR grade or reusable preset to video and still clips, with exposure, white balance, lift/gamma/gain, color curves, selective hue, and project-local 3D `.cube` LUTs.
-- **Native 3D scenes:** render trusted, project-local Three.js scenes alongside 2D layers. Bind self-contained GLB models and their embedded animations, and edit declared camera, light, and object keyframes per scene occurrence. Capture requires WebGL2 in a compatible Chromium runtime.
+- **Reviewable timeline edits** let agents inspect a bounded frame window or a specific clip, preview a structured diff, and apply a reviewed plan tied to the timeline revision. Editable tracks support transitions, 2D keyframes, masks, regional effects, and timed captions.
+- **SDR color grading** applies to video and still clips. Use per-clip settings or reusable presets for exposure, white balance, lift/gamma/gain, color curves, selective hue, and project-local 3D `.cube` LUTs.
+- **Native 3D scenes** render trusted, project-local Three.js code alongside 2D layers. Bind self-contained GLB models and their embedded animations, and edit declared camera, light, and object keyframes per scene occurrence. Capture requires WebGL2 in a compatible Chromium runtime.
 - **Executable project templates:** export a checksummed, versioned project package with typed input slots, then inspect, validate, and instantiate an independent editable project. See the [template workflow](docs/usage.md#reuse-an-editable-project-as-a-template) for the format, render settings, and reproducibility limits.
 - **Template composition:** compose reusable templates into one frame-aligned editable project and re-exportable template. Sections retain source files, editable tracks, clips, effects and slots; composition never executes template source.
 - **Portable projects:** save an editable project and its source files to a versioned `.aivee` archive, then reopen a separate writable copy and continue editing. This is project save/open, not template instantiation.
 - **Media workflow:** register and verify assets, create proxies and previews, inspect scenes, and plan reviewable B-roll edits.
 - **Studio workspaces:** initialize per-Studio libraries and create editable projects under a shared, user-selected AIVEE root.
 - **Audio and transcripts:** retime word-level transcripts, trim voiceover-only audio with optional join fades, place timed sound effects on a source, mix and master audio, apply fades and ducking, and export subtitle files.
-- **Rendering:** render a full timeline or a short preview with timed captions and audio diagnostics. Export MP4, WebM, MOV, GIF, or PNG sequences. Async file renders can reuse completed capture after an interrupted final encode.
-- **Render QA:** measure delivered audio loudness and true peak, check frame-region flicker and safe zones, and validate explicitly selected layout constraints against an invisible canvas grid.
+- **Full and range renders** support timed captions and audio diagnostics. Export MP4, WebM, MOV, GIF, or PNG sequences. Async file renders can reuse completed capture after an interrupted final encode.
+- **Render QA** measures delivered audio loudness and true peak, checks frame-region flicker and safe zones, and validates explicitly selected layout constraints against an invisible canvas grid.
 - **Interchange and animation:** optional OpenTimelineIO support, generic timed image layers, and keyframes. Avatar art and speech-driven character animation are owned by consuming studios such as [Explainer Studio](https://github.com/warengonzaga/explainer-studio).
 - **AI-ready interfaces:** use the same versioned timeline through the CLI or JavaScript API; proposed content cuts remain reviewable before application.
 
 ## 🖥️ Platform Support
 
 Windows and Linux are supported. Windows has a local test and render-smoke
-baseline. Linux passed all 137 tests, the full render smoke, and the production
-dependency audit in a Debian Bookworm Docker container with Node.js 22, FFmpeg,
-and the HyperFrames headless browser. Container rendering used software
-graphics. Repository development now uses Bun. The published `aivee` command
+baseline. The earlier Debian Bookworm Docker baseline passed its 137-test
+suite, full render smoke, and production dependency audit with Node.js 22,
+FFmpeg, and the HyperFrames headless browser. Container rendering used software
+graphics. Repository development uses Bun. The published `aivee` command
 requires Node.js 22.19.0 or newer, matching the pinned HyperFrames runtime.
 
 Native macOS verification passed on released AIVEE v0.5.0, commit
