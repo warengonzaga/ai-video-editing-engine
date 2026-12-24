@@ -20,8 +20,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
-import { modelError, validateModelRecord } from '../scene/glb.mjs';
-import { readTimelineModels } from '../scene/model-bindings.mjs';
+import { modelError } from '../scene/glb.mjs';
+import { portableModelRecords, readTimelineModels } from '../scene/model-bindings.mjs';
 import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { readTimelineColorLuts } from './color-luts.mjs';
@@ -132,25 +132,6 @@ async function hashFile(path) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest('hex');
-}
-
-function portableModelRecords(root, timeline) {
-  const path = join(root, 'assets', 'manifest.json');
-  const models = timeline.assets.filter(({ type }) => type === 'model3d');
-  const extras = [];
-  if (existsSync(path) && !lstatSync(path).isSymbolicLink() && !lstatSync(dirname(path)).isSymbolicLink()) {
-    const catalog = readProjectJson(path, 'Asset catalog');
-    const registered = Array.isArray(catalog?.assets) ? catalog.assets : [];
-    for (const asset of registered) {
-      if (asset?.type !== 'model3d') continue;
-      validateModelRecord(asset);
-      const current = models.find(({ id }) => id === asset.id);
-      if (!current) extras.push(asset);
-      else if (current.path !== asset.path || current.sha256 !== asset.sha256 || current.sizeBytes !== asset.sizeBytes)
-        throw modelError('MODEL_INTEGRITY', asset.id, 'has conflicting timeline and catalog records');
-    }
-  }
-  return [...models, ...extras];
 }
 
 function streamModel(file, asset) {
@@ -429,9 +410,14 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
           await extract(path, file);
         }
       }
-      const timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
-      validateTimeline(timeline);
-      const models = portableModelRecords(stagedProject, timeline);
+      let timeline;
+      let timelineReadError;
+      try {
+        timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
+      } catch (error) {
+        timelineReadError = error;
+      }
+      const models = portableModelRecords(stagedProject, timeline, expected);
       for (const asset of models) {
         const entry = expected.get(asset.path);
         if (!entry) throw modelError('MODEL_SOURCE_NOT_INCLUDED', asset.id, 'is not included in the portable project');
@@ -441,6 +427,8 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
       for (const [path, file] of expected) {
         if (!metadataPaths.includes(path)) await extract(path, file);
       }
+      if (timelineReadError) throw timelineReadError;
+      validateTimeline(timeline);
       validateCompositionSources(stagedProject, timeline, expected.keys());
       readTimelineScenes(stagedProject, timeline, expected.keys());
       readTimelineModels(stagedProject, { ...timeline, assets: models }, expected.keys());

@@ -208,6 +208,31 @@ test('invalid GLBs fail before publication and a valid external-image GLB makes 
     ],
     [
       fixtureGlb((gltf) => {
+        gltf.cameras = [{ type: 'perspective' }];
+      }),
+      'MODEL_GLB_INVALID',
+    ],
+    [
+      fixtureGlb((gltf) => {
+        const uv = gltf.accessors[gltf.meshes[0].primitives[0].attributes.TEXCOORD_0];
+        Object.assign(gltf.bufferViews[uv.bufferView], { byteStride: 12, byteLength: 48 });
+        uv.sparse = { count: 1, indices: { bufferView: 3, componentType: 5123 }, values: { bufferView: 4 } };
+      }),
+      'MODEL_UNSUPPORTED',
+    ],
+    [
+      fixtureGlb((gltf) => {
+        gltf.nodes.push({}, { mesh: 0, skin: 0 });
+        gltf.scenes[0].nodes.push(1, 2);
+        gltf.skins = [{ joints: [1] }];
+        const { attributes } = gltf.meshes[0].primitives[0];
+        attributes.JOINTS_0 = attributes.POSITION;
+        attributes.WEIGHTS_0 = attributes.POSITION;
+      }),
+      'MODEL_UNSUPPORTED',
+    ],
+    [
+      fixtureGlb((gltf) => {
         const index = gltf.accessors[0].bufferView;
         Object.assign(gltf.bufferViews[index], { byteStride: 16, byteLength: 60 });
       }),
@@ -356,4 +381,21 @@ test('binding edits, catalog changes and model files preserve trust and invalida
   assert.notEqual(timelineFingerprint(JSON.parse(readFileSync(timelinePath))), timelineFingerprint(timeline));
   assert.notDeepEqual(captureIdentity(), originalRevision);
   assert.equal(inspectScene3d(project, 'example').sourceDigest, digests[0]);
+});
+
+test('templates and packages verify catalog-only models before publication', async (context) => {
+  const { root, project, file, timelinePath } = fixture(context);
+  const original = readFileSync(timelinePath);
+  const asset = registerMediaAsset(project, file);
+  writeFileSync(timelinePath, original);
+  writeFileSync(
+    join(project, asset.path),
+    fixtureGlb((gltf) => {
+      gltf.meshes[0].weights = [0.5];
+    }),
+  );
+  const failure = { code: 'MODEL_INTEGRITY', assetId: asset.id };
+  assert.throws(() => exportProjectTemplate(project, join(root, 'template')), failure);
+  assert(!existsSync(join(root, 'template')));
+  await assert.rejects(saveProjectPackage(project, join(root, 'catalog-only.aivee')), failure);
 });

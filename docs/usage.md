@@ -1898,8 +1898,10 @@ GLB v1 accepts one embedded BIN buffer, the default scene's core geometry and
 materials, optional embedded PNG or JPEG textures, and the
 `KHR_materials_unlit` extension. URIs, compressed geometry or texture
 extensions, and animated PNG are rejected. Interleaved vertex data must include
-complete r180 stride rows. Morph targets support position deltas and optional
-normal deltas. Animation inspection flags clips that target nodes outside the
+complete r180 stride rows. Sparse accessors use packed scalar or vector data.
+Morph targets support position deltas and optional
+normal deltas. Skinned and rigid nodes require separate mesh definitions.
+Animation inspection flags clips that target nodes outside the
 default scene or animate weights above a descendant morph mesh.
 
 Validation caps each file at 32 MiB, JSON at 1 MiB with depth 48, texture edges

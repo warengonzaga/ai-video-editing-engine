@@ -1,4 +1,6 @@
-import { modelError, readProjectModel } from './glb.mjs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { modelError, readProjectModel, validateModelRecord } from './glb.mjs';
 
 const MAX_BINDINGS = 16;
 const MAX_CAPTURE_MODEL_BYTES = 128 * 1024 * 1024;
@@ -84,6 +86,35 @@ export function validateModelAnimations(scene, models, label) {
         `${label} binding ${animation.id} has an offset outside a positive clip duration`,
       );
   }
+}
+
+export function portableModelRecords(root, timeline, included) {
+  const path = join(root, 'assets', 'manifest.json');
+  const models = Array.isArray(timeline?.assets) ? timeline.assets.filter((asset) => asset?.type === 'model3d') : [];
+  const extras = [];
+  if (existsSync(path) && !lstatSync(path).isSymbolicLink() && !lstatSync(dirname(path)).isSymbolicLink()) {
+    const info = lstatSync(path);
+    if (!info.isFile() || info.size > 16 * 1024 * 1024)
+      throw new Error('Asset catalog must be a regular JSON file no larger than 16 MiB.');
+    const catalog = JSON.parse(readFileSync(path, 'utf8'));
+    const registered = Array.isArray(catalog?.assets) ? catalog.assets : [];
+    for (const asset of registered) {
+      if (asset?.type !== 'model3d') continue;
+      validateModelRecord(asset);
+      if (included && !included.has('assets/manifest.json'))
+        throw modelError(
+          'MODEL_SOURCE_NOT_INCLUDED',
+          asset.id,
+          'its asset catalog is missing from the portable project',
+        );
+      const current = models.find(({ id }) => id === asset.id);
+      if (!current) extras.push(asset);
+      else if (current.path !== asset.path || current.sha256 !== asset.sha256 || current.sizeBytes !== asset.sizeBytes)
+        throw modelError('MODEL_INTEGRITY', asset.id, 'has conflicting timeline and catalog records');
+    }
+  }
+  for (const asset of models) validateModelRecord(asset);
+  return [...models, ...extras];
 }
 
 export function readTimelineModels(projectPath, timeline, includedPaths, { capture = false } = {}) {

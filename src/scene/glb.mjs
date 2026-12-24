@@ -338,6 +338,12 @@ function validateAccessors(gltf, bin, id) {
     checkFloats(base, count);
     if (sparse === undefined) return { base };
     check(
+      columns === 1 && (!base || base.stride === itemBytes),
+      id,
+      'cannot decode sparse matrices or interleaved sparse accessors with r180',
+      'MODEL_UNSUPPORTED',
+    );
+    check(
       record(sparse) &&
         uint(sparse.count, count) &&
         sparse.count > 0 &&
@@ -586,9 +592,46 @@ function validateSceneGraph(gltf, readScalar, id) {
       );
     }
   }
+  for (const camera of gltf.cameras) {
+    const { type, perspective, orthographic } = camera;
+    if (type === 'perspective') {
+      check(
+        Number.isFinite(perspective?.yfov) &&
+          perspective.yfov > 0 &&
+          perspective.yfov < Math.PI &&
+          Number.isFinite(perspective.znear) &&
+          perspective.znear > 0 &&
+          (perspective.zfar === undefined ||
+            (Number.isFinite(perspective.zfar) && perspective.zfar > perspective.znear)) &&
+          (perspective.aspectRatio === undefined ||
+            (Number.isFinite(perspective.aspectRatio) && perspective.aspectRatio > 0)),
+        id,
+        'has an invalid perspective camera',
+      );
+    } else {
+      check(
+        type === 'orthographic' &&
+          Number.isFinite(orthographic?.xmag) &&
+          orthographic.xmag > 0 &&
+          Number.isFinite(orthographic.ymag) &&
+          orthographic.ymag > 0 &&
+          Number.isFinite(orthographic.znear) &&
+          orthographic.znear >= 0 &&
+          Number.isFinite(orthographic.zfar) &&
+          orthographic.zfar > orthographic.znear,
+        id,
+        'has an invalid orthographic camera',
+      );
+    }
+  }
   const parents = new Set();
+  const skinnedMeshes = new Set();
+  const rigidMeshes = new Set();
   for (const node of gltf.nodes) {
-    if (node.mesh !== undefined) referenced(gltf.meshes, node.mesh, id, 'node mesh');
+    if (node.mesh !== undefined) {
+      referenced(gltf.meshes, node.mesh, id, 'node mesh');
+      (node.skin === undefined ? rigidMeshes : skinnedMeshes).add(node.mesh);
+    }
     if (node.camera !== undefined) referenced(gltf.cameras, node.camera, id, 'node camera');
     if (node.skin !== undefined) {
       referenced(gltf.skins, node.skin, id, 'node skin');
@@ -617,6 +660,14 @@ function validateSceneGraph(gltf, readScalar, id) {
       check(!parents.has(child), id, 'has a node with more than one parent');
       parents.add(child);
     }
+  }
+  for (const index of skinnedMeshes) {
+    check(
+      !rigidMeshes.has(index),
+      id,
+      'cannot share one mesh between skinned and rigid nodes in r180',
+      'MODEL_UNSUPPORTED',
+    );
   }
   const visited = new Set();
   function visit(index, depth) {

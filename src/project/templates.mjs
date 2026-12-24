@@ -14,7 +14,7 @@ import {
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashFileSync as hashFile } from '../files.mjs';
-import { readTimelineModels } from '../scene/model-bindings.mjs';
+import { portableModelRecords, readTimelineModels } from '../scene/model-bindings.mjs';
 import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { listProjectAssets, registerMediaAsset } from './assets.mjs';
@@ -36,7 +36,7 @@ export function exportProjectTemplate(
   assertProject(source);
   const timeline = readJson(join(source, 'timeline.json'));
   validateSlots(slots, timeline);
-  readTimelineModels(source, timeline);
+  readTimelineModels(source, { ...timeline, assets: portableModelRecords(source, timeline) });
   validateRenderSettings(renderSettings);
   if (existsSync(destination)) throw new Error(`Template output already exists: ${destination}`);
   const staging = `${destination}.tmp-${randomUUID()}`;
@@ -223,7 +223,11 @@ function validateManifest(manifest, projectPath) {
   validateTimeline(timeline);
   validateCompositionSources(projectPath, timeline, paths.keys());
   readTimelineScenes(projectPath, timeline, paths.keys());
-  readTimelineModels(projectPath, timeline, paths.keys());
+  readTimelineModels(
+    projectPath,
+    { ...timeline, assets: portableModelRecords(projectPath, timeline, paths) },
+    paths.keys(),
+  );
   readTimelineColorLuts(projectPath, timeline, paths.keys());
   for (const file of manifest.files) {
     const filePath = safeJoin(projectPath, file.path);
