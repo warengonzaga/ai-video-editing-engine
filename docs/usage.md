@@ -1783,3 +1783,55 @@ Run `bun run doctor` or `bun src/cli.mjs capabilities` to check whether the
 selected Python environment has OpenTimelineIO and its `otio_json` adapter.
 Set `AIVE_OTIO_PYTHON` to the Python command for a separate environment when
 needed; the JavaScript capability API accepts the same override as `otioPython`.
+
+## Native Three.js scenes
+
+Use `aivee scene init <project> <id>` to create `scenes/<id>/scene.json` and an editable JavaScript module. Add a timed `scene3d` clip to an overlay track. For example, this instance shows a scene from project time 2 to 6 seconds.
+
+```json
+{
+  "id": "product-shot",
+  "timelineStart": 2,
+  "durationSeconds": 4,
+  "scene3d": {
+    "source": "scenes/product/scene.json",
+    "parameters": { "rotationSpeed": 0.8 }
+  },
+  "transitionIn": { "schemaVersion": 1, "type": "fade", "durationSeconds": 0.3 }
+}
+```
+
+The v1 descriptor names Three.js revision `"180"` and an entry module relative to the descriptor directory. Declare parameters in `parameters` by name. Use `{ "type": "number", "default": 0.8, "min": -10, "max": 10 }`, a boolean declaration with a boolean `default`, or a string declaration with a string `default` and integer `maxLength`. The descriptor and entry are local regular files. Write or prebundle the entry as a single ESM file with no imports. AIVEE ships the Three.js runtime in its package and passes it to your module.
+
+Export `createScene({ THREE, scene, camera, parameters })`. Return `{ renderAt(sourceTimeSeconds, signal), dispose() }`. Setup and drawing may be asynchronous. Derive every pose directly from source time, so a backward seek or a repeated frame produces the same result. Use seeded randomness whose seed depends on stable inputs and avoid time-of-day, frame accumulation and a separate animation loop. For an `AnimationMixer`, set its absolute time for each draw. Stop asynchronous drawing on abort, and release authored geometry, material, texture and other resources in `dispose()`. AIVEE draws the final transparent canvas and owns the renderer lifecycle.
+
+Preview and apply parameter changes with an operation such as:
+
+```json
+{
+  "type": "set-scene-parameters",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "parameters": { "rotationSpeed": 1.2 }
+}
+```
+
+```sh
+aivee scene inspect ./project product
+aivee scene validate ./project product
+aivee timeline preview-edit ./project/timeline.json ./operation.json --plan
+aivee timeline edit ./project/timeline.json ./operation.json ./edited.json
+aivee doctor --webgl --json
+```
+
+The edit commands read scene descriptors from the input timeline's directory by default. Pass the project directory as the final argument when the timeline lives elsewhere. The JS equivalents are `createScene3d`, `inspectScene3d`, `validateScene3d` and `probeSceneWebgl`. Pass `{ projectPath }` to `editTimeline`, `editTimelineBatch` or `previewTimelineEdit` when editing scene parameters. Save the edited timeline to the project before exporting or packaging it.
+
+Review the descriptor and module before approving execution. For scenes with a custom path or in a composed template, pass the project-relative descriptor path to `scene inspect` or `scene validate`. Copy the current `sourceDigest` reported by `scene inspect` into `trustedSceneDigests` in a render options file outside the project. For JS calls, pass that array explicitly in the options object. Inspect, validate, package and template operations read and hash scene files as data. Opening a relocated project requires you to supply approval again. A changed descriptor, module or bundled Three.js runtime requires a newly reviewed digest. Authored JavaScript executes with the browser capabilities available to the render process. Digest approval records a decision to execute code and provides no isolation.
+
+```sh
+aivee timeline preview ./project ./edited.json 1 2 ./preview.mp4 ./render-options.json
+aivee timeline render-range ./project ./edited.json 1 2 ./range.mp4 draft ./render-options.json
+aivee timeline render ./project ./project/timeline.json ./full.mp4 draft ./render-options.json
+```
+
+`previewTimelineAsync` renders a draft video for the requested time window. Full output and previews use the same scene timing, layer order, masks, transitions and compositing path. The WebGL2 diagnostic exercises a draw and pixel readback in a HyperFrames capture browser. It reports the runtime versions and a software, hardware, unknown or unavailable backend. Working software WebGL2 is supported. Render errors identify unavailable WebGL2, context loss, setup failure and draw failure. Install a compatible Chromium browser and FFmpeg before working offline.

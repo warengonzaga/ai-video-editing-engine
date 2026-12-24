@@ -14,6 +14,7 @@ import {
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashFileSync as hashFile } from '../files.mjs';
+import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { listProjectAssets, registerMediaAsset } from './assets.mjs';
 import { readTimelineColorLuts } from './color-luts.mjs';
@@ -218,6 +219,7 @@ function validateManifest(manifest, projectPath) {
   const timeline = readJson(safeJoin(projectPath, manifest.timelinePath));
   validateTimeline(timeline);
   validateCompositionSources(projectPath, timeline, paths.keys());
+  readTimelineScenes(projectPath, timeline, paths.keys());
   readTimelineColorLuts(projectPath, timeline, paths.keys());
   for (const file of manifest.files) {
     const filePath = safeJoin(projectPath, file.path);
@@ -387,7 +389,8 @@ function collectFiles(root, current = root) {
         continue;
       files.push(...collectFiles(root, fullPath));
     } else if (entry.isFile()) {
-      if (entry.name.startsWith('.') && /\.tmp(?:-|$)/.test(entry.name)) continue;
+      if (/^aivee-capture\.tmp-/.test(entry.name) || (entry.name.startsWith('.') && /\.tmp(?:-|$)/.test(entry.name)))
+        continue;
       if (
         /(^|\/)(\.env(?:\..*)?|\.netrc|\.npmrc|id_rsa|id_ed25519|credentials(?:\..*)?|secrets?(?:\..*)?|tokens?(?:\..*)?|[^/]+\.(?:pem|p12|key))$/i.test(
           path,

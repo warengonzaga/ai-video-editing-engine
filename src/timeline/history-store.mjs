@@ -24,8 +24,8 @@ export function editTimelineFile(timelinePath, operation, { limit } = {}) {
   return withHistoryLock(timelinePath, () => {
     const history = loadHistory(timelinePath, limit, { createIfMissing: true });
     const next = Array.isArray(operation)
-      ? editTimelineBatch(history.timeline, operation)
-      : editTimeline(history.timeline, operation);
+      ? editTimelineBatch(history.timeline, operation, { projectPath: dirname(resolve(timelinePath)) })
+      : editTimeline(history.timeline, operation, { projectPath: dirname(resolve(timelinePath)) });
     const undo = [...history.undo, history.timeline].slice(-history.limit);
     return commitHistory(timelinePath, {
       ...history,
@@ -49,7 +49,7 @@ export function applyTimelineReviewPlan(timelinePath, plan, { limit } = {}) {
         'Review plan is stale because the timeline changed after the plan was created. Generate a new plan.',
       );
     }
-    const next = editTimelineBatch(timeline, plan.operations);
+    const next = editTimelineBatch(timeline, plan.operations, { projectPath: dirname(path) });
     const history = loadHistory(path, limit);
     if (history.timelineHash !== baseHash) {
       throw new Error(

@@ -3,13 +3,14 @@ import { spawn } from 'node:child_process';
 export function runProcess(
   command,
   args,
-  { cwd, signal, stdio = 'inherit', windowsHide = true, onStdout, onStderr } = {},
+  { cwd, signal, stdio = 'inherit', windowsHide = true, env, onStdout, onStderr } = {},
 ) {
   if (signal?.aborted) return Promise.reject(abortReason(signal));
   return new Promise((resolve, reject) => {
     const capture = stdio === 'capture';
     const child = spawn(command, args, {
       cwd,
+      env,
       stdio: capture ? ['ignore', 'pipe', 'pipe'] : stdio,
       windowsHide,
       detached: process.platform !== 'win32',

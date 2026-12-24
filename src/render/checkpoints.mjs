@@ -196,6 +196,7 @@ async function collectFiles(root) {
     const entries = await readdir(directory, { withFileTypes: true });
     entries.sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
+      if (/^aivee-capture\.tmp-/.test(entry.name)) continue;
       const path = join(directory, entry.name);
       if (entry.isSymbolicLink()) {
         const target = await stat(path);

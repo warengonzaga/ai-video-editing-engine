@@ -1,0 +1,11 @@
+{
+  "package": "three",
+  "version": "0.180.0",
+  "revision": "180",
+  "commit": "0af9729d0c143a86a1d725d6e2c3ad83301f3f34",
+  "license": "MIT",
+  "npmIntegrity": "sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==",
+  "sha256": "12eb1351ee0e7c43e01eece5a91d7a4b41fd042ae3cb03b520d123186b814ac6",
+  "bundler": "esbuild@0.25.12",
+  "buildArgs": "three/build/three.module.js --bundle --format=iife --global-name=AIVEE_THREE --target=es2020 --minify --legal-comments=none"
+}

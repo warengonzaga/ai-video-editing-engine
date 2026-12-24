@@ -4,6 +4,7 @@ import { dirname, join, posix, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { hashFileSync as hashFile } from '../files.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateAudioMastering } from '../timeline/audio-mastering.mjs';
 import { resolveAudioSidechainSettings } from '../timeline/audio-mix.mjs';
 import { sliceAudioVolumeKeyframes } from '../timeline/audio-volume.mjs';
@@ -120,12 +121,15 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       const assetMap = new Map();
       const clipMap = new Map();
       const sourcePaths = new Set(listPortableProjectFiles(section.project));
+      const sceneEntries = new Set(
+        [...readTimelineScenes(section.project, section.timeline, sourcePaths).values()].map(({ entry }) => entry),
+      );
       for (const path of sourcePaths) {
         const target = sectionPath(path);
         const from = join(section.project, path);
         const destination = join(projectRoot, target);
         mkdirSync(dirname(destination), { recursive: true });
-        if (/\.(?:html?|css|m?js)$/i.test(path)) {
+        if (!sceneEntries.has(path) && /\.(?:html?|css|m?js)$/i.test(path)) {
           const source = readFileSync(from, 'utf8');
           const namespaced = namespaceReferences(source, path, section.id, sourcePaths);
           writeFileSync(destination, namespaced);
@@ -185,6 +189,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
             id: sharedSource ? `shared-${prefix}-clip-${id}` : id,
             ...(clip.assetId ? { assetId: assetMap.get(clip.assetId)?.id } : {}),
             ...(composition ? { composition } : {}),
+            ...(clip.scene3d ? { scene3d: { ...clip.scene3d, source: sectionPath(clip.scene3d.source) } } : {}),
             ...(clip.colorGrade === undefined
               ? {}
               : {
@@ -281,6 +286,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
       ...(audioMastering === undefined ? {} : { audioMastering }),
     };
     validateTimeline(timeline);
+    readTimelineScenes(projectRoot, timeline, files.keys());
     writeFileSync(join(projectRoot, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
     writeFileSync(
       join(projectRoot, 'meta.json'),
