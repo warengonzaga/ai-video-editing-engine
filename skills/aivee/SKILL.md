@@ -45,6 +45,14 @@ project and updates its asset manifest. IDs are lowercase kebab-case. It
 refuses an existing ID or destination. `asset list <project>` lists registered
 assets; `asset verify <project>` checks their files and hashes.
 
+Register a self-contained `.glb` as a `model3d` asset using the same
+command. Use `aivee asset inspect <project> <assetId>` to see bounded model and
+embedded animation metadata. Reference it in an overlay occurrence's
+`scene3d.assets` and attach it in `createScene` with `loadModel(alias)`.
+Use `scene3d.animations` and the `set-scene-binding` operation for timeline
+animation choices. Read the portable GLB section of `docs/usage.md` for the
+complete binding format and limits.
+
 An operation is either one JSON object or a non-empty array of operations. A
 targeted keyframe update has this exact shape (times are clip-local seconds;
 the first keyframe must start at zero):

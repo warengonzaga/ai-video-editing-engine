@@ -36,6 +36,7 @@ export { createSfxFilterGraph, mixSfx, parseSfxCues, parseSfxOptions } from './m
 export {
   createAssetProxy,
   createAssetProxyAsync,
+  inspectModelAsset,
   listProjectAssets,
   registerMediaAsset,
   registerMediaAssetAsync,

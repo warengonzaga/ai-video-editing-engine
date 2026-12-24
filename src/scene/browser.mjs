@@ -1,6 +1,6 @@
 // Serialized into the capture document so it runs synchronously before HyperFrames initializes.
-export function registerScenes(config, probeWebgl) {
-  const { modules, instances, width, height, threeRevision } = config;
+export function registerScenes(config, probeWebgl, createBrowserModels) {
+  const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
   const THREE = window.AIVEE_THREE;
   const imports = new Map();
@@ -26,6 +26,7 @@ export function registerScenes(config, probeWebgl) {
     let renderer;
     let gl;
     let authored;
+    let sceneModels;
     let disposed = false;
 
     function checkContext() {
@@ -43,6 +44,11 @@ export function registerScenes(config, probeWebgl) {
         renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true });
         renderer.setClearColor(0, 0);
         renderer.setSize(width, height, false);
+        if (instance.bindings) {
+          sceneModels = createBrowserModels(THREE, models, instance.bindings, instance.animations);
+          await sceneModels.ready;
+          if (disposed) return;
+        }
         const module = await importScene(instance.module);
         if (disposed) return;
         authored = await module.createScene({
@@ -50,6 +56,10 @@ export function registerScenes(config, probeWebgl) {
           scene,
           camera,
           parameters: Object.freeze(instance.parameters),
+          loadModel(name) {
+            if (sceneModels) return sceneModels.loadModel(name);
+            throw new Error(`MODEL_BINDING_UNKNOWN: "${name}" is not declared for ${label}.`);
+          },
         });
         if (disposed) {
           authored?.dispose?.();
@@ -59,6 +69,7 @@ export function registerScenes(config, probeWebgl) {
         if (typeof authored?.renderAt !== 'function' || typeof authored.dispose !== 'function')
           throw new TypeError('createScene must return renderAt and dispose functions.');
       } catch (error) {
+        sceneModels?.dispose();
         if (disposed) return;
         checkContext();
         throw new Error(`SCENE_SETUP_FAILED: ${label}: ${error.message ?? error}`, { cause: error });
@@ -71,6 +82,7 @@ export function registerScenes(config, probeWebgl) {
       async render(sourceTime, signal) {
         checkContext();
         try {
+          sceneModels?.seek(sourceTime);
           await authored.renderAt(sourceTime, signal);
           if (signal.aborted) return;
           checkContext();
@@ -88,6 +100,7 @@ export function registerScenes(config, probeWebgl) {
         try {
           authored?.dispose?.();
         } finally {
+          sceneModels?.dispose();
           scene?.clear();
           renderer?.dispose();
           gl?.getExtension('WEBGL_lose_context')?.loseContext();

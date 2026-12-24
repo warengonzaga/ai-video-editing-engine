@@ -1,4 +1,5 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { modelError, validateModelRecord } from '../scene/glb.mjs';
 import { validateSceneInstance } from '../scene/sources.mjs';
 import { validateAudioClipEffects } from './audio-effects.mjs';
 import { validateAudioMastering } from './audio-mastering.mjs';
@@ -72,10 +73,11 @@ export function validateTimeline(timeline) {
   }
 
   validateColorGradePresets(timeline.colorGradePresets);
-  const assets = new Set();
+  const assets = new Map();
   for (const asset of timeline.assets) {
     if (!asset || !/^[a-z][a-z0-9-]*$/.test(asset.id ?? '') || assets.has(asset.id))
       throw new TypeError('Timeline asset ids must be unique kebab-case ids.');
+    if (asset.type === 'model3d') validateModelRecord(asset);
     if (
       typeof asset.path !== 'string' ||
       !asset.path.trim() ||
@@ -84,7 +86,7 @@ export function validateTimeline(timeline) {
       asset.path.split(/[\\/]/).includes('..')
     )
       throw new TypeError(`Asset ${asset.id} needs a project-relative path without traversal.`);
-    if (asset.type !== undefined && !['video', 'audio', 'image'].includes(asset.type))
+    if (asset.type !== undefined && !['video', 'audio', 'image', 'model3d'].includes(asset.type))
       throw new TypeError(`Asset ${asset.id} has an unsupported media type.`);
     if (asset.hasAudio !== undefined && typeof asset.hasAudio !== 'boolean')
       throw new TypeError(`Asset ${asset.id} has invalid audio metadata.`);
@@ -93,7 +95,7 @@ export function validateTimeline(timeline) {
     if (asset.durationSeconds !== undefined && (!Number.isFinite(asset.durationSeconds) || asset.durationSeconds <= 0))
       throw new TypeError(`Asset ${asset.id} durationSeconds must be positive.`);
     if (asset.streamTiming !== undefined) validateStreamTiming(asset.streamTiming, asset.id);
-    assets.add(asset.id);
+    assets.set(asset.id, asset);
   }
 
   const trackIds = new Set();
@@ -160,11 +162,24 @@ export function validateTimeline(timeline) {
           if (clip.composition !== undefined || clip.text !== undefined)
             throw new TypeError(`Overlay ${clip.id} must define exactly one of composition, text, or scene3d.`);
           validateSceneInstance(clip.scene3d, `Overlay ${clip.id}`);
+          for (const { assetId } of Object.values(clip.scene3d.assets ?? {})) {
+            if (assets.get(assetId)?.type !== 'model3d')
+              throw modelError(
+                'MODEL_BINDING_ASSET',
+                assetId,
+                `${track.id}/${clip.id} requires a registered model3d asset`,
+              );
+          }
           if (
             clip.compositionTimeOffsetSeconds !== undefined &&
             (!Number.isFinite(clip.compositionTimeOffsetSeconds) || clip.compositionTimeOffsetSeconds < 0)
           )
             throw new TypeError(`Scene ${clip.id} source offset must be a non-negative number.`);
+          const sourceEnd = (clip.compositionTimeOffsetSeconds ?? 0) + clip.durationSeconds;
+          for (const { id, startSeconds, sourceOffsetSeconds, rate } of clip.scene3d.animations ?? []) {
+            if (!Number.isFinite(sourceOffsetSeconds + Math.max(0, sourceEnd - startSeconds) * rate))
+              throw new TypeError(`Scene ${clip.id} animation ${id} exceeds the supported source time range.`);
+          }
         } else {
           if (Boolean(hasComposition) === Boolean(hasText))
             throw new TypeError(`Overlay ${clip.id} must define either a composition, text, or scene3d.`);
@@ -176,7 +191,13 @@ export function validateTimeline(timeline) {
         if (!assets.has(clip.assetId))
           throw new TypeError(`Clip ${clip.id} is missing its asset for the ${track.kind} track.`);
       }
-      const assetRecord = timeline.assets.find((item) => item.id === clip.assetId);
+      const assetRecord = assets.get(clip.assetId);
+      if (assetRecord?.type === 'model3d')
+        throw modelError(
+          'MODEL_BINDING_ASSET',
+          assetRecord.id,
+          `${track.id}/${clip.id} must reference the asset through scene3d bindings`,
+        );
       if (track.kind === 'video' && assetRecord?.type === 'audio')
         throw new TypeError(`Video clip ${clip.id} references an audio-only asset.`);
       if (track.kind === 'audio' && assetRecord?.type === 'image')

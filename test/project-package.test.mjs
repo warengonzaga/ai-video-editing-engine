@@ -28,6 +28,8 @@ import {
   verifyProjectAssets,
 } from '../src/index.mjs';
 
+import { fixtureGlb } from './fixtures/model-glb.mjs';
+
 const root = mkdtempSync(join(tmpdir(), 'aivee-package-'));
 
 function writeZip(path, items) {
@@ -434,6 +436,39 @@ test('staged open rejects an unresolved composition in an otherwise coherent arc
   });
   assert.equal(existsSync(join(projects, 'missing-native-source')), false);
   assert.deepEqual((await import('node:fs')).readdirSync(projects), []);
+});
+
+test('staged open rejects an archive with a stale project GLB digest', async () => {
+  const project = createVideoProject(root, 'archive-model', { durationSeconds: 1, width: 160, height: 90 });
+  const modelFile = join(root, 'archive-model.glb');
+  writeFileSync(modelFile, fixtureGlb());
+  const model = registerMediaAsset(project, modelFile);
+  const changed = fixtureGlb((gltf) => {
+    gltf.meshes[0].weights = [0.5];
+  });
+  const files = ['meta.json', 'timeline.json', 'assets/manifest.json'].map((path) => [
+    path,
+    readFileSync(join(project, path)),
+  ]);
+  files.push([model.path, changed]);
+  const archive = join(root, 'coherent-stale-model.aivee');
+  const projectsDirectory = join(root, 'coherent-stale-model-opened');
+  const manifest = JSON.stringify({
+    format: 'aivee-project',
+    formatVersion: 1,
+    files: files.map(([path, data]) => ({
+      path,
+      size: data.length,
+      mode: 0o644,
+      sha256: createHash('sha256').update(data).digest('hex'),
+    })),
+  });
+  await writeZip(archive, [['manifest.json', manifest], ...files]);
+  await assert.rejects(openProjectPackage(archive, 'stale-model', { projectsDirectory }), {
+    code: 'MODEL_INTEGRITY',
+    assetId: model.id,
+  });
+  assert.equal(existsSync(join(projectsDirectory, 'stale-model')), false);
 });
 
 test('rejects missing referenced assets and exercises CLI package save and open', async () => {

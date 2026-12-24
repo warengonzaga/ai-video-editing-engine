@@ -334,7 +334,9 @@ function renderTimelineWith(
   let restoreProjectHtml = () => {};
   const restoreRenderHtml =
     isRangeRender || renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined));
-  const sceneCapture = trustedScenes.size ? createSceneCapture(root, trustedScenes) : undefined;
+  const sceneCapture = trustedScenes.scenes.size
+    ? createSceneCapture(root, trustedScenes.scenes, trustedScenes.models)
+    : undefined;
   const sceneRevision = sceneCaptureRevision(trustedScenes);
   if (prepared?.sceneRevision && JSON.stringify(prepared.sceneRevision) !== JSON.stringify(sceneRevision))
     throw sceneError('SCENE_SOURCE_CHANGED', 'Scene source changed during render preparation.');

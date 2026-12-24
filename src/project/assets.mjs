@@ -14,7 +14,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { copyFile, rename } from 'node:fs/promises';
+import { copyFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -23,6 +23,8 @@ import { normalizeFrameRate } from '../media/frame-rate.mjs';
 import { normalizeVideoStreamMetadata, probeMedia, probeMediaAsync } from '../media/probe.mjs';
 import { runProcess } from '../render/process.mjs';
 import { createFfmpegProgressParser, emitRenderProgress } from '../render/progress.mjs';
+import { checkModelSource, modelError, readGlbFile, readProjectModel, validateModelRecord } from '../scene/glb.mjs';
+import { validateModelAnimations } from '../scene/model-bindings.mjs';
 import { resetTimelineFileHistory } from '../timeline/history-store.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 
@@ -31,22 +33,61 @@ const PROXY_KEYFRAME_INTERVAL_SECONDS = 1;
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
+function mediaAssetMetadata(model, image, probe) {
+  if (model) return {};
+  if (image) return { width: probe.width, height: probe.height, codec: probe.codec };
+  const {
+    durationSeconds,
+    width,
+    height,
+    frameRate,
+    nominalFrameRate,
+    hasAudio,
+    formatName,
+    videoStreams,
+    audioStreams,
+    videoCodec,
+    audioCodec,
+    streamTiming,
+  } = probe;
+  return {
+    durationSeconds,
+    width,
+    height,
+    frameRate,
+    nominalFrameRate,
+    hasAudio,
+    formatName,
+    videoStreams,
+    audioStreams,
+    videoCodec,
+    audioCodec,
+    streamTiming,
+  };
+}
+
 export function registerMediaAsset(projectPath, sourcePath, options = {}) {
   const root = resolve(projectPath);
   const source = resolve(sourcePath);
   const metaPath = join(root, 'meta.json');
   if (!existsSync(metaPath)) throw new Error(`Not an Engine project: ${root}`);
-  if (!existsSync(source) || !statSync(source).isFile()) throw new Error(`Media file not found: ${source}`);
-
   const extension = extname(source).toLowerCase();
   const id = options.id ?? defaultAssetId(source);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new TypeError('Asset id must be a lowercase kebab-case identifier.');
+  if (extension === '.gltf') throw modelError('MODEL_UNSUPPORTED', id, 'requires a self-contained binary GLB file');
+  const model = extension === '.glb';
+  if (model) {
+    checkModelSource(root, id, { directory: true });
+    checkModelSource(source, id);
+  } else if (!existsSync(source) || !statSync(source).isFile()) {
+    throw new Error(`Media file not found: ${source}`);
+  }
   const manifest = readAssetManifest(root);
   if (manifest.assets.some((asset) => asset.id === id)) throw new Error(`Asset already registered: ${id}`);
 
   const image = IMAGE_EXTENSIONS.has(extension);
   if (image) probeImage(source);
-  else probeMedia(source, { requireVideo: false });
+  else if (!model) probeMedia(source, { requireVideo: false });
   const relativePath = `assets/${id}${extension}`;
   const destination = join(root, relativePath);
   if (existsSync(destination)) throw new Error(`Asset destination already exists: ${relativePath}`);
@@ -56,33 +97,21 @@ export function registerMediaAsset(projectPath, sourcePath, options = {}) {
   let copied = false;
   let timelineUpdate;
   try {
-    copyFileSync(source, stagedPath, fsConstants.COPYFILE_EXCL);
-    const probe = image ? probeImage(stagedPath) : probeMedia(stagedPath, { requireVideo: false });
-    linkOrCopySync(stagedPath, destination);
-    copied = true;
+    const glb = model ? readGlbFile(source, id) : undefined;
+    if (glb) writeFileSync(stagedPath, glb.bytes, { flag: 'wx' });
+    else copyFileSync(source, stagedPath, fsConstants.COPYFILE_EXCL);
+    const probe = model ? undefined : image ? probeImage(stagedPath) : probeMedia(stagedPath, { requireVideo: false });
     const asset = {
       id,
       path: relativePath,
-      type: image ? 'image' : probe.width === null ? 'audio' : 'video',
+      type: model ? 'model3d' : image ? 'image' : probe.width === null ? 'audio' : 'video',
       sizeBytes: statSync(stagedPath).size,
-      sha256: hashFile(stagedPath),
-      ...(image
-        ? { width: probe.width, height: probe.height, codec: probe.codec }
-        : {
-            durationSeconds: probe.durationSeconds,
-            width: probe.width,
-            height: probe.height,
-            frameRate: probe.frameRate,
-            nominalFrameRate: probe.nominalFrameRate,
-            hasAudio: probe.hasAudio,
-            formatName: probe.formatName,
-            videoStreams: probe.videoStreams,
-            audioStreams: probe.audioStreams,
-            videoCodec: probe.videoCodec,
-            audioCodec: probe.audioCodec,
-            streamTiming: probe.streamTiming,
-          }),
+      sha256: glb?.sha256 ?? hashFile(stagedPath),
+      ...mediaAssetMetadata(model, image, probe),
     };
+    if (model) validateModelRecord(asset);
+    linkOrCopySync(stagedPath, destination);
+    copied = true;
     timelineUpdate = prepareTimelineAssetUpdate(root, asset);
     const latestManifest = readAssetManifest(root);
     if (latestManifest.assets.some((entry) => entry.id === id)) throw new Error(`Asset already registered: ${id}`);
@@ -116,10 +145,17 @@ export async function registerMediaAssetAsync(projectPath, sourcePath, options =
   const source = resolve(sourcePath);
   const metaPath = join(root, 'meta.json');
   if (!existsSync(metaPath)) throw new Error(`Not an Engine project: ${root}`);
-  if (!existsSync(source) || !statSync(source).isFile()) throw new Error(`Media file not found: ${source}`);
   const extension = extname(source).toLowerCase();
   const id = registerOptions.id ?? defaultAssetId(source);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new TypeError('Asset id must be a lowercase kebab-case identifier.');
+  if (extension === '.gltf') throw modelError('MODEL_UNSUPPORTED', id, 'requires a self-contained binary GLB file');
+  const model = extension === '.glb';
+  if (model) {
+    checkModelSource(root, id, { directory: true });
+    checkModelSource(source, id);
+  } else if (!existsSync(source) || !statSync(source).isFile()) {
+    throw new Error(`Media file not found: ${source}`);
+  }
   const manifest = readAssetManifest(root);
   if (manifest.assets.some((asset) => asset.id === id)) throw new Error(`Asset already registered: ${id}`);
   const image = IMAGE_EXTENSIONS.has(extension);
@@ -135,15 +171,23 @@ export async function registerMediaAssetAsync(projectPath, sourcePath, options =
     const sourceBytes = statSync(source).size;
     emitRenderProgress(onProgress, 'asset-copy', 'started', { assetId: id, total: sourceBytes });
     let copiedBytes = 0;
-    const sha256 = await copyFileAndHash(source, stagedPath, signal, (completed) => {
-      copiedBytes = completed;
-      emitRenderProgress(onProgress, 'asset-copy', 'progress', {
-        assetId: id,
-        percent: sourceBytes > 0 ? Math.min(99, (completed / sourceBytes) * 100) : 0,
-        completed,
-        total: sourceBytes,
+    const glb = model ? readGlbFile(source, id) : undefined;
+    let sha256;
+    if (glb) {
+      await writeFile(stagedPath, glb.bytes, { flag: 'wx', signal });
+      copiedBytes = glb.bytes.length;
+      sha256 = glb.sha256;
+    } else {
+      sha256 = await copyFileAndHash(source, stagedPath, signal, (completed) => {
+        copiedBytes = completed;
+        emitRenderProgress(onProgress, 'asset-copy', 'progress', {
+          assetId: id,
+          percent: sourceBytes > 0 ? Math.min(99, (completed / sourceBytes) * 100) : 0,
+          completed,
+          total: sourceBytes,
+        });
       });
-    });
+    }
     emitRenderProgress(onProgress, 'asset-copy', 'completed', {
       assetId: id,
       completed: copiedBytes,
@@ -151,34 +195,22 @@ export async function registerMediaAssetAsync(projectPath, sourcePath, options =
     });
     activeStage = 'asset-probe';
     emitRenderProgress(onProgress, activeStage, 'started', { assetId: id });
-    const probe = image
-      ? await probeImageAsync(stagedPath, signal)
-      : await probeMediaAsync(stagedPath, { requireVideo: false, signal });
+    const probe = model
+      ? undefined
+      : image
+        ? await probeImageAsync(stagedPath, signal)
+        : await probeMediaAsync(stagedPath, { requireVideo: false, signal });
     signal?.throwIfAborted();
     emitRenderProgress(onProgress, activeStage, 'completed', { assetId: id });
     const asset = {
       id,
       path: relativePath,
-      type: image ? 'image' : probe.width === null ? 'audio' : 'video',
+      type: model ? 'model3d' : image ? 'image' : probe.width === null ? 'audio' : 'video',
       sizeBytes: statSync(stagedPath).size,
       sha256,
-      ...(image
-        ? { width: probe.width, height: probe.height, codec: probe.codec }
-        : {
-            durationSeconds: probe.durationSeconds,
-            width: probe.width,
-            height: probe.height,
-            frameRate: probe.frameRate,
-            nominalFrameRate: probe.nominalFrameRate,
-            hasAudio: probe.hasAudio,
-            formatName: probe.formatName,
-            videoStreams: probe.videoStreams,
-            audioStreams: probe.audioStreams,
-            videoCodec: probe.videoCodec,
-            audioCodec: probe.audioCodec,
-            streamTiming: probe.streamTiming,
-          }),
+      ...mediaAssetMetadata(model, image, probe),
     };
+    if (model) validateModelRecord(asset);
     activeStage = 'asset-publish';
     emitRenderProgress(onProgress, activeStage, 'started', { assetId: id });
     await linkOrCopyAsync(stagedPath, destination, {
@@ -324,6 +356,21 @@ export function listProjectAssets(projectPath) {
   };
 }
 
+export function inspectModelAsset(projectPath, assetId) {
+  const root = resolve(projectPath);
+  const asset = readAssetManifest(root).assets.find(({ id }) => id === assetId);
+  if (asset?.type !== 'model3d') throw modelError('MODEL_BINDING_ASSET', assetId, 'must be registered as model3d');
+  const { metadata } = readProjectModel(root, asset);
+  return {
+    id: asset.id,
+    type: asset.type,
+    path: asset.path,
+    sizeBytes: asset.sizeBytes,
+    sha256: asset.sha256,
+    ...metadata,
+  };
+}
+
 /** Remove an unused asset from project catalogs without deleting its media files. */
 export function unregisterProjectAsset(projectPath, assetId) {
   const root = resolve(projectPath);
@@ -346,7 +393,13 @@ export function unregisterProjectAsset(projectPath, assetId) {
     nextTimeline = JSON.parse(originalTimeline.toString('utf8'));
     validateTimeline(nextTimeline);
     const references = nextTimeline.tracks.flatMap((track) =>
-      (track.clips ?? []).filter((clip) => clip.assetId === assetId).map((clip) => `${track.id}/${clip.id}`),
+      (track.clips ?? [])
+        .filter(
+          (clip) =>
+            clip.assetId === assetId ||
+            Object.values(clip.scene3d?.assets ?? {}).some((binding) => binding.assetId === assetId),
+        )
+        .map((clip) => `${track.id}/${clip.id}`),
     );
     if (references.length > 0)
       throw new Error(`Asset ${assetId} is still used by timeline clips: ${references.join(', ')}.`);
@@ -524,15 +577,22 @@ export function relinkProjectAsset(projectPath, assetId, sourcePath) {
   const index = manifest.assets.findIndex((asset) => asset.id === assetId);
   if (index < 0) throw new Error(`Asset is not registered: ${assetId}`);
   const source = resolve(sourcePath);
-  if (!existsSync(source) || !statSync(source).isFile()) throw new Error(`Replacement media file not found: ${source}`);
 
   const previous = manifest.assets[index];
+  const model = previous.type === 'model3d';
+  if (model) {
+    checkModelSource(root, assetId, { directory: true });
+    checkModelSource(source, assetId);
+  } else if (!existsSync(source) || !statSync(source).isFile()) {
+    throw new Error(`Replacement media file not found: ${source}`);
+  }
   if (extname(source).toLowerCase() !== extname(previous.path).toLowerCase())
     throw new TypeError(`Replacement media must keep the registered ${extname(previous.path)} file extension.`);
   const image = IMAGE_EXTENSIONS.has(extname(source).toLowerCase());
   if ((previous.type === 'image') !== image) throw new TypeError(`Replacement media must be a ${previous.type} asset.`);
-  const probe = image ? probeImage(source) : probeMedia(source, { requireVideo: false });
-  const type = image ? 'image' : probe.width === null ? 'audio' : 'video';
+  const glb = model ? readGlbFile(source, assetId) : undefined;
+  const probe = model ? undefined : image ? probeImage(source) : probeMedia(source, { requireVideo: false });
+  const type = model ? 'model3d' : image ? 'image' : probe.width === null ? 'audio' : 'video';
   if (type !== previous.type) throw new TypeError(`Replacement media must be a ${previous.type} asset.`);
 
   const destination = resolveProjectAsset(root, previous.path);
@@ -551,28 +611,13 @@ export function relinkProjectAsset(projectPath, assetId, sourcePath) {
   const originalTimeline = existsSync(timelinePath) ? readFileSync(timelinePath) : undefined;
   const originalHistory = readTimelineHistorySnapshot(timelinePath);
 
-  const replacementSha256 = hashFile(source);
+  const replacementSha256 = glb?.sha256 ?? hashFile(source);
   const updated = {
     ...previous,
-    ...(image
-      ? { width: probe.width, height: probe.height, codec: probe.codec }
-      : {
-          durationSeconds: probe.durationSeconds,
-          width: probe.width,
-          height: probe.height,
-          frameRate: probe.frameRate,
-          nominalFrameRate: probe.nominalFrameRate,
-          hasAudio: probe.hasAudio,
-          formatName: probe.formatName,
-          videoStreams: probe.videoStreams,
-          audioStreams: probe.audioStreams,
-          videoCodec: probe.videoCodec,
-          audioCodec: probe.audioCodec,
-          streamTiming: probe.streamTiming,
-        }),
-    sizeBytes: statSync(source).size,
+    ...mediaAssetMetadata(model, image, probe),
+    sizeBytes: glb?.bytes.length ?? statSync(source).size,
     sha256: replacementSha256,
-    proxies: (previous.proxies ?? []).filter((proxy) => proxy.sourceSha256 === replacementSha256),
+    ...(model ? {} : { proxies: (previous.proxies ?? []).filter((proxy) => proxy.sourceSha256 === replacementSha256) }),
   };
   const nextManifest = {
     ...manifest,
@@ -587,13 +632,15 @@ export function relinkProjectAsset(projectPath, assetId, sourcePath) {
       nextTimeline.assets[timelineAssetIndex] = { ...nextTimeline.assets[timelineAssetIndex], ...updated };
       if (nextTimeline.lineage?.assetId === assetId) nextTimeline.lineage.sourceSha256 = updated.sha256;
       validateTimeline(nextTimeline);
+      if (glb) validateRelinkedModel(nextTimeline, assetId, glb);
       timelineChanged = true;
     }
   }
   let installedNewAsset = false;
   let manifestCommitted = false;
   try {
-    copyFileSync(source, stagedPath, fsConstants.COPYFILE_EXCL);
+    if (glb) writeFileSync(stagedPath, glb.bytes, { flag: 'wx' });
+    else copyFileSync(source, stagedPath, fsConstants.COPYFILE_EXCL);
     if (oldAssetExists) copyFileSync(destination, backupPath, fsConstants.COPYFILE_EXCL);
     installedNewAsset = true;
     copyFileSync(stagedPath, destination);
@@ -637,8 +684,14 @@ export async function relinkProjectAssetAsync(projectPath, assetId, sourcePath, 
   const index = manifest.assets.findIndex((asset) => asset.id === assetId);
   if (index < 0) throw new Error(`Asset is not registered: ${assetId}`);
   const source = resolve(sourcePath);
-  if (!existsSync(source) || !statSync(source).isFile()) throw new Error(`Replacement media file not found: ${source}`);
   const previous = manifest.assets[index];
+  const model = previous.type === 'model3d';
+  if (model) {
+    checkModelSource(root, assetId, { directory: true });
+    checkModelSource(source, assetId);
+  } else if (!existsSync(source) || !statSync(source).isFile()) {
+    throw new Error(`Replacement media file not found: ${source}`);
+  }
   if (extname(source).toLowerCase() !== extname(previous.path).toLowerCase())
     throw new TypeError(`Replacement media must keep the registered ${extname(previous.path)} file extension.`);
   const image = IMAGE_EXTENSIONS.has(extname(source).toLowerCase());
@@ -668,45 +721,42 @@ export async function relinkProjectAssetAsync(projectPath, assetId, sourcePath, 
     const sourceBytes = statSync(source).size;
     emitRenderProgress(onProgress, activeStage, 'started', { assetId, total: sourceBytes });
     let copiedBytes = 0;
-    const replacementSha256 = await copyFileAndHash(source, stagedPath, signal, (completed) => {
-      copiedBytes = completed;
-      emitRenderProgress(onProgress, activeStage, 'progress', {
-        assetId,
-        percent: sourceBytes > 0 ? Math.min(99, (completed / sourceBytes) * 100) : 0,
-        completed,
-        total: sourceBytes,
+    const glb = model ? readGlbFile(source, assetId) : undefined;
+    let replacementSha256;
+    if (glb) {
+      await writeFile(stagedPath, glb.bytes, { flag: 'wx', signal });
+      copiedBytes = glb.bytes.length;
+      replacementSha256 = glb.sha256;
+    } else {
+      replacementSha256 = await copyFileAndHash(source, stagedPath, signal, (completed) => {
+        copiedBytes = completed;
+        emitRenderProgress(onProgress, activeStage, 'progress', {
+          assetId,
+          percent: sourceBytes > 0 ? Math.min(99, (completed / sourceBytes) * 100) : 0,
+          completed,
+          total: sourceBytes,
+        });
       });
-    });
+    }
     emitRenderProgress(onProgress, activeStage, 'completed', { assetId, completed: copiedBytes, total: sourceBytes });
     activeStage = 'asset-relink-probe';
     emitRenderProgress(onProgress, activeStage, 'started', { assetId });
-    const probe = image
-      ? await probeImageAsync(stagedPath, signal)
-      : await probeMediaAsync(stagedPath, { requireVideo: false, signal });
+    const probe = model
+      ? undefined
+      : image
+        ? await probeImageAsync(stagedPath, signal)
+        : await probeMediaAsync(stagedPath, { requireVideo: false, signal });
     emitRenderProgress(onProgress, activeStage, 'completed', { assetId });
-    const type = image ? 'image' : probe.width === null ? 'audio' : 'video';
+    const type = model ? 'model3d' : image ? 'image' : probe.width === null ? 'audio' : 'video';
     if (type !== previous.type) throw new TypeError(`Replacement media must be a ${previous.type} asset.`);
     const updated = {
       ...previous,
-      ...(image
-        ? { width: probe.width, height: probe.height, codec: probe.codec }
-        : {
-            durationSeconds: probe.durationSeconds,
-            width: probe.width,
-            height: probe.height,
-            frameRate: probe.frameRate,
-            nominalFrameRate: probe.nominalFrameRate,
-            hasAudio: probe.hasAudio,
-            formatName: probe.formatName,
-            videoStreams: probe.videoStreams,
-            audioStreams: probe.audioStreams,
-            videoCodec: probe.videoCodec,
-            audioCodec: probe.audioCodec,
-            streamTiming: probe.streamTiming,
-          }),
+      ...mediaAssetMetadata(model, image, probe),
       sizeBytes: statSync(stagedPath).size,
       sha256: replacementSha256,
-      proxies: (previous.proxies ?? []).filter((proxy) => proxy.sourceSha256 === replacementSha256),
+      ...(model
+        ? {}
+        : { proxies: (previous.proxies ?? []).filter((proxy) => proxy.sourceSha256 === replacementSha256) }),
     };
     const nextManifest = {
       ...manifest,
@@ -721,6 +771,7 @@ export async function relinkProjectAssetAsync(projectPath, assetId, sourcePath, 
         nextTimeline.assets[timelineAssetIndex] = { ...nextTimeline.assets[timelineAssetIndex], ...updated };
         if (nextTimeline.lineage?.assetId === assetId) nextTimeline.lineage.sourceSha256 = updated.sha256;
         validateTimeline(nextTimeline);
+        if (glb) validateRelinkedModel(nextTimeline, assetId, glb);
         timelineChanged = true;
       }
     }
@@ -746,18 +797,30 @@ export async function relinkProjectAssetAsync(projectPath, assetId, sourcePath, 
   } catch (error) {
     emitRenderProgress(onProgress, activeStage, 'failed', { assetId });
     if (commitStarted && !committed) {
-      if (installedNewAsset) await unlink(destination).catch(() => {});
+      if (installedNewAsset) await rm(destination, { force: true }).catch(() => {});
       if (movedOldAsset && !existsSync(destination)) await rename(backupPath, destination).catch(() => {});
       writeFileAtomically(manifestPath, originalManifest);
       if (originalTimeline) writeFileAtomically(timelinePath, originalTimeline);
       restoreFile(getTimelineHistoryPath(timelinePath), originalHistory);
     }
+    if (error.assetId && !commitStarted) throw error;
     const retainedBackup =
       movedOldAsset && existsSync(backupPath) ? ` Previous media backup retained at ${backupPath}.` : '';
     throw new Error(`Could not relink asset ${assetId}: ${error.message}${retainedBackup}`, { cause: error });
   } finally {
     rmSync(stagedPath, { force: true });
     if (committed || !movedOldAsset) rmSync(backupPath, { force: true });
+  }
+}
+
+function validateRelinkedModel(timeline, assetId, glb) {
+  const models = new Map([[assetId, glb]]);
+  for (const track of timeline.tracks) {
+    for (const { id, scene3d } of track.clips) {
+      const animations = scene3d?.animations?.filter(({ target }) => scene3d.assets[target].assetId === assetId);
+      if (animations?.length)
+        validateModelAnimations({ assets: scene3d.assets, animations }, models, `${track.id}/${id}`);
+    }
   }
 }
 
@@ -1246,13 +1309,14 @@ function readAssetManifest(root) {
       !asset ||
       !/^[a-z][a-z0-9-]*$/.test(asset.id ?? '') ||
       ids.has(asset.id) ||
-      !['video', 'audio', 'image'].includes(asset.type) ||
+      !['video', 'audio', 'image', 'model3d'].includes(asset.type) ||
       !/^[\da-f]{64}$/.test(asset.sha256 ?? '')
     ) {
       throw new TypeError('Asset manifest contains an invalid asset record.');
     }
     ids.add(asset.id);
-    resolveProjectAsset(root, asset.path);
+    if (asset.type === 'model3d') validateModelRecord(asset);
+    else resolveProjectAsset(root, asset.path);
     if (asset.proxies !== undefined && !Array.isArray(asset.proxies))
       throw new TypeError(`Asset ${asset.id} proxies must be an array.`);
     for (const proxy of asset.proxies ?? []) {

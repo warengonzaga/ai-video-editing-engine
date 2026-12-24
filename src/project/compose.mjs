@@ -4,6 +4,7 @@ import { dirname, join, posix, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { hashFileSync as hashFile } from '../files.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { readTimelineModels, rebaseSceneModels } from '../scene/model-bindings.mjs';
 import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateAudioMastering } from '../timeline/audio-mastering.mjs';
 import { resolveAudioSidechainSettings } from '../timeline/audio-mix.mjs';
@@ -189,7 +190,15 @@ export function composeProjectTemplates(manifestPath, outputPath) {
             id: sharedSource ? `shared-${prefix}-clip-${id}` : id,
             ...(clip.assetId ? { assetId: assetMap.get(clip.assetId)?.id } : {}),
             ...(composition ? { composition } : {}),
-            ...(clip.scene3d ? { scene3d: { ...clip.scene3d, source: sectionPath(clip.scene3d.source) } } : {}),
+            ...(clip.scene3d
+              ? {
+                  scene3d: {
+                    ...clip.scene3d,
+                    source: sectionPath(clip.scene3d.source),
+                    ...(clip.scene3d.assets ? { assets: rebaseSceneModels(clip.scene3d.assets, assetMap) } : {}),
+                  },
+                }
+              : {}),
             ...(clip.colorGrade === undefined
               ? {}
               : {
@@ -287,6 +296,7 @@ export function composeProjectTemplates(manifestPath, outputPath) {
     };
     validateTimeline(timeline);
     readTimelineScenes(projectRoot, timeline, files.keys());
+    readTimelineModels(projectRoot, timeline, files.keys());
     writeFileSync(join(projectRoot, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
     writeFileSync(
       join(projectRoot, 'meta.json'),
