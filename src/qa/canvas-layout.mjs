@@ -25,16 +25,15 @@ export function inspectCanvasLayout(timeline, options = {}) {
   if (!Array.isArray(options.constraints) || options.constraints.length === 0)
     throw new TypeError('Canvas layout QA constraints must be a non-empty array.');
   const layout = createCanvasLayout({
+    ...(options.layout ?? {}),
     width: timeline.project.width,
     height: timeline.project.height,
-    ...(options.layout ?? {}),
   });
   const clips = new Map();
   for (const track of timeline.tracks) {
     if (track.kind === 'audio') continue;
     for (const clip of track.clips) {
-      if (clips.has(clip.id)) throw new TypeError(`Canvas layout QA clip id ${clip.id} is ambiguous.`);
-      clips.set(clip.id, { clip, track });
+      clips.set(clip.id, clips.has(clip.id) ? null : { clip, track });
     }
   }
   const diagnostics = [];
@@ -82,13 +81,18 @@ function validateConstraint(constraint, index, clips) {
   ) {
     throw new TypeError(`Canvas layout constraint ${index} clipIds must contain unique clip ids.`);
   }
-  for (const id of constraint.clipIds)
-    if (!clips.has(id)) throw new TypeError(`Canvas layout constraint ${index} references unknown visual clip ${id}.`);
   if (
     constraint.exceptions !== undefined &&
     (!Array.isArray(constraint.exceptions) || constraint.exceptions.some((id) => !constraint.clipIds.includes(id)))
   ) {
     throw new TypeError(`Canvas layout constraint ${index} exceptions must be selected clip ids.`);
+  }
+  for (const id of constraint.clipIds) {
+    const clip = clips.get(id);
+    if (clip === undefined)
+      throw new TypeError(`Canvas layout constraint ${index} references unknown visual clip ${id}.`);
+    if (clip === null && !constraint.exceptions?.includes(id))
+      throw new TypeError(`Canvas layout QA clip id ${id} is ambiguous.`);
   }
   if (
     constraint.sampleTimes !== undefined &&
