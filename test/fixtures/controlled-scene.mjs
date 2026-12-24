@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { fixtureGlb, modelScene } from './model-glb.mjs';
-import { assertTone, decodeFrames, ffmpeg } from './render-media.mjs';
+import { assertTone, decodeFrames } from './render-media.mjs';
 
 const run = promisify(execFile);
 const width = 320;
 const height = 180;
-const fps = 8;
+const fps = '24000/1001';
+const seconds = (frame) => (frame * 1001) / 24000;
+const rangeStartFrame = 3;
+const rangeStart = seconds(rangeStartFrame);
+const rangeFrames = 15;
+const rangeEnd = seconds(rangeStartFrame + rangeFrames);
 const sceneModule = `
 export function createScene({ THREE, scene, parameters, loadModel, bindControl }) {
   const model = loadModel('actor');
@@ -51,7 +56,12 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
       throw new Error(`Controlled scene CLI failed: ${error.stderr ?? error.message}`, { cause: error });
     }
   };
-  const project = engine.createVideoProject(directory, 'controls', { width, height, fps, durationSeconds: 2.5 });
+  const project = engine.createVideoProject(directory, 'controls', {
+    width,
+    height,
+    fps,
+    durationSeconds: seconds(20),
+  });
   const model = join(directory, 'actor.glb');
   writeFileSync(model, fixtureGlb());
   await cli('asset', 'register', project, model, 'actor-model');
@@ -78,13 +88,20 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
     [timeline.tracks[0], 'blue'],
     [timeline.tracks[1], 'tone'],
   ]) {
-    track.clips.push({ id: assetId, assetId, timelineStart: 0, durationSeconds: 2.5, sourceIn: 0, sourceOut: 2.5 });
+    track.clips.push({
+      id: assetId,
+      assetId,
+      timelineStart: 0,
+      durationSeconds: seconds(20),
+      sourceIn: 0,
+      sourceOut: seconds(20),
+    });
   }
   const shot = {
     id: 'upper',
-    timelineStart: 0.25,
-    compositionTimeOffsetSeconds: 0.375,
-    durationSeconds: 2,
+    timelineStart: seconds(2),
+    compositionTimeOffsetSeconds: seconds(3),
+    durationSeconds: seconds(16),
     scene3d: modelScene(source, 0.72),
   };
   const overlay = timeline.tracks[2];
@@ -97,7 +114,11 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
       clips: [{ ...shot, id: 'lower', scene3d: modelScene(source, -0.72) }],
     },
     engine.createCaptionTrack(
-      { schemaVersion: 1, durationSeconds: 2.5, words: [{ text: 'controls', start: 0.75, end: 1.75 }] },
+      {
+        schemaVersion: 1,
+        durationSeconds: seconds(20),
+        words: [{ text: 'controls', start: rangeStart, end: rangeEnd }],
+      },
       { trackId: 'caption', order: 4, fontSize: 20, wordHighlight: false },
     ),
   );
@@ -105,7 +126,7 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
   const optionsPath = join(directory, 'options.json');
   writeFileSync(optionsPath, JSON.stringify(options));
   const timelinePath = join(project, 'timeline.json');
-  writeFileSync(timelinePath, JSON.stringify(timeline));
+  writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
   const render = async (name, projectPath, file, range = false) => {
     const output = join(directory, `${name}.mp4`);
     await cli(
@@ -113,13 +134,14 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
       range ? 'render-range' : 'render',
       projectPath,
       file,
-      ...(range ? ['0.75', '1.75'] : []),
+      ...(range ? [String(rangeStart), String(rangeEnd)] : []),
       output,
       'draft',
       optionsPath,
     );
-    if (name !== 'composed') assertAudio(output, range ? 1 : 2.5);
-    return decodeFrames(output, range ? fps : (name === 'composed' ? 5 : 2.5) * fps);
+    const frameCount = range ? rangeFrames : name === 'composed' ? 40 : 20;
+    assertAudio(output, seconds(frameCount));
+    return decodeFrames(output, frameCount);
   };
   const baseline = await render('baseline', project, timelinePath);
   const edit = { type: 'set-scene-keyframes', trackId: overlay.id, clipId: shot.id };
@@ -128,8 +150,8 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
     target: 'camera',
     property: 'position',
     keyframes: [
-      { time: 0.875, value: [0, 0, 4] },
-      { time: 1.375, value: [0, 0, 5.5] },
+      { time: seconds(4), value: [0, 0, 4] },
+      { time: seconds(8), value: [0, 0, 5.5] },
     ],
   };
   const variant = async (name, operation) => {
@@ -140,30 +162,23 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
     return editedPath;
   };
   const cameraPath = await variant('camera', cameraEdit);
-  const cameraFull = await render('camera-full', project, cameraPath);
-  const cameraRange = await render('camera-range', project, cameraPath, true);
-  const light = await render(
-    'light-range',
-    project,
-    await variant('light', {
-      ...edit,
-      target: 'fill',
-      property: 'intensity',
-      keyframes: [{ time: 1, value: 0.25 }],
-    }),
-    true,
-  );
-  const object = await render(
-    'object-range',
-    project,
-    await variant('object', {
-      ...edit,
-      target: 'actor',
-      property: 'visible',
-      keyframes: [{ time: 1, value: false }],
-    }),
-    true,
-  );
+  const lightPath = await variant('light', {
+    ...edit,
+    target: 'fill',
+    property: 'intensity',
+    keyframes: [{ time: seconds(5), value: 0.25 }],
+  });
+  const objectPath = await variant('object', {
+    ...edit,
+    target: 'actor',
+    property: 'visible',
+    keyframes: [{ time: seconds(5), value: false }],
+  });
+  copyFileSync(cameraPath, timelinePath);
+  const cameraFull = await render('camera-full', project, timelinePath);
+  const cameraRange = await render('camera-range', project, timelinePath, true);
+  const light = await render('light-range', project, lightPath, true);
+  const object = await render('object-range', project, objectPath, true);
 
   let landmarkError = 0;
   let otherShift = 0;
@@ -178,28 +193,27 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
     landmarkError = Math.max(landmarkError, Math.abs(marker(frame).x - predicted));
     for (const edited of [frame, light[index], object[index]]) {
       const unaffected = marker(edited, false);
-      const original = marker(baseline[6 + index], false);
+      const original = marker(baseline[rangeStartFrame + index], false);
       otherShift = Math.max(otherShift, Math.abs(unaffected.x - original.x));
       assert(Math.abs(unaffected.brightness - original.brightness) <= 4, 'The second occurrence keeps its light');
     }
   }
   assert(landmarkError <= 1.5, `Projected landmark error ${landmarkError} exceeds 1.5px`);
   assert(otherShift <= 1, `Editing the first occurrence moved the second by ${otherShift}px`);
-  const bright = marker(baseline[10]).brightness;
+  const bright = marker(baseline[7]).brightness;
   const dim = marker(light[4]).brightness;
   assert(bright - dim > 35 && marker(light[4]).count > 100, 'The first marker dims without disappearing');
   assert(marker(object[0]).count > 100 && marker(object[4]).count === 0, 'The first marker follows step visibility');
-  assert(cameraFull[10][2] > 160, 'Video is visible under the scene');
+  assert(cameraFull[7][2] > 160, 'Video is visible under the scene');
   assert(
-    cameraFull[10].some(
+    cameraFull[7].some(
       (value, offset, data) => offset % 3 === 0 && value > 205 && data[offset + 1] > 205 && data[offset + 2] > 205,
     ),
     'Caption is visible',
   );
-  const rangeError = compareFrames(cameraFull.slice(6, 14), cameraRange);
+  const rangeError = compareFrames(cameraFull.slice(rangeStartFrame, rangeStartFrame + rangeFrames), cameraRange);
 
-  const edited = JSON.parse(readFileSync(cameraPath, 'utf8'));
-  writeFileSync(timelinePath, JSON.stringify(edited));
+  const edited = JSON.parse(readFileSync(timelinePath, 'utf8'));
   const archive = join(directory, 'controls.aivee');
   await cli('project', 'save', project, archive);
   const { projectPath: relocated } = JSON.parse(
@@ -237,7 +251,7 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
         view: 'scene-controls',
         trackId: track.id,
         clipId: clip.id,
-        sourceTimeSeconds: 1.375,
+        sourceTimeSeconds: seconds(11),
         target: 'camera',
         property: 'position',
       },
@@ -254,9 +268,8 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
     keyframes: [{ time: 0, value: false }],
   });
   const composedFrames = await render('composed', composedProject, composedPath);
-  assertAudio(join(directory, 'composed.mp4'), 5);
-  assert(marker(composedFrames[10]).count > 100 && marker(composedFrames[30]).count === 0);
-  assert(Math.abs(marker(composedFrames[10], false).x - marker(composedFrames[30], false).x) <= 1);
+  assert(marker(composedFrames[7]).count > 100 && marker(composedFrames[27]).count === 0);
+  assert(Math.abs(marker(composedFrames[7], false).x - marker(composedFrames[27], false).x) <= 1);
 
   const conflict = join(directory, 'conflict.glb');
   writeFileSync(
@@ -280,8 +293,8 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
       'render-range',
       project,
       timelinePath,
-      '0.75',
-      '1',
+      String(rangeStart),
+      String(seconds(8)),
       join(directory, 'conflict.mp4'),
       'draft',
       optionsPath,
@@ -290,7 +303,7 @@ export async function renderControlledSceneSmoke(root, src = new URL('../../src/
   );
 
   console.log(
-    `Scene controls smoke passed (20/8/8/40 frames, max landmark error ${landmarkError.toFixed(3)}px, ` +
+    `Scene controls smoke passed (20/15/15/40 frames, max landmark error ${landmarkError.toFixed(3)}px, ` +
       `neighbor shift ${otherShift.toFixed(3)}px, brightness ${bright.toFixed(1)}→${dim.toFixed(1)}, ` +
       `range mean RGB ${rangeError.toFixed(3)}/255, relocated ${relocatedError.toFixed(3)}/255, verified audio duration).`,
   );
@@ -328,8 +341,6 @@ function compareFrames(expected, actual) {
 }
 
 function assertAudio(path, duration) {
-  assertTone(path);
-  const pcm = ffmpeg(['-i', path, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', 'pipe:1']);
-  const actual = pcm.length / (48000 * 2);
+  const actual = assertTone(path);
   assert(Math.abs(actual - duration) <= 0.05, `Audio duration ${actual}s differs from ${duration}s by over 50ms`);
 }
