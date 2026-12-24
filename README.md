@@ -4,19 +4,11 @@
   <img src="https://ghrb.waren.build/render/banner?header=%21%5Bicon%20src%3D%22https%3A%2F%2Fraw.githubusercontent.com%2Fwarengonzaga%2Fai-video-editing-engine%2Fc243dba3ab326d6ff641b744b8dbf95b91474443%2Fassets%2Fbrand%2Faivee-icon-dark-256.png%22%20w%3D%22125%25%22%5D%20AIVEE&amp;subheader=AI%20Video%20Editing%20Engine%20for%20AI%20workflows&amp;bg=0D1117-1B2B4B&amp;color=F0F6FC&amp;subheadercolor=C7D2E5&amp;headerfont=Inter&amp;subheaderfont=Inter" alt="AIVEE — AI Video Editing Engine for AI workflows">
 </p>
 
-<p align="center">
-  <strong>Command and preview. Your AI handles the editing.</strong><br>
-  Turn your AI agent into your video editor. Free and open source.<br>
-  AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>. External model and API services may have separate costs.
-</p>
+**Turn your AI agent into your video editor.**
 
-AI agents use the CLI or JavaScript API to inspect an editable timeline, propose
-structured edits, and render previews. People direct the creative intent,
-review the change, and decide what to render.
+**Command and preview. Your AI handles the editing.** Through the CLI or JavaScript API, compatible agents can create, inspect, and edit timelines in code, cut and composite clips, animate layers, mix audio, add captions, and render video locally without a timeline GUI.
 
-Built with ChatGPT and Codex, AIVEE is designed for agents that can run its CLI
-or call its JavaScript API. Core editing and rendering run locally and are
-independent of the model provider or Studio using the engine.
+AIVEE is a free, open-source (MIT) video editing engine you can embed in apps, studios such as [Explainer Studio](https://github.com/warengonzaga/explainer-studio), and agent skills. Built with ChatGPT and Codex. External model and API fees may apply.
 
 ## See the work
 
