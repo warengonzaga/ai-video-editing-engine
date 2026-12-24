@@ -24,6 +24,7 @@ import { pipeline } from 'node:stream/promises';
 import { hasFfmpegEncoder, hasFfmpegFilter } from '../media/ffmpeg-capabilities.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { probeMedia, probeMediaAsync } from '../media/probe.mjs';
+import { sceneError } from '../scene/sources.mjs';
 import { normalizeTranscript } from '../transcript/normalize.mjs';
 import { parseSubtitleText } from '../transcript/subtitles.mjs';
 import {
@@ -51,11 +52,26 @@ export function lintProject(projectPath) {
 }
 
 export function previewProject(projectPath) {
+  requireTimelineCaptureForScenes(resolve(projectPath));
   return runHyperframes(['preview'], projectPath);
 }
 
 export function doctorHyperframes(projectPath = process.cwd()) {
   return runHyperframes(['doctor'], projectPath);
+}
+
+export async function createRenderCheckpointFingerprint(projectPath, profile, options) {
+  return fingerprintRenderProject(
+    projectPath,
+    {
+      ...profile,
+      platform: process.platform,
+      arch: process.arch,
+      node: process.version,
+      hyperframes: JSON.parse(readFileSync(resolveHyperframesPackage(), 'utf8')).version,
+    },
+    options,
+  );
 }
 
 export function importProjectTranscript(projectPath, mediaPath, transcriptPath) {
@@ -93,7 +109,7 @@ export function transcribeProject(projectPath, mediaPath, options = {}) {
   return processTranscript(project, resolve(mediaPath), media.durationSeconds, args);
 }
 
-export function renderProject(projectPath, outputPath, quality = 'draft', options = {}) {
+export function renderProject(projectPath, outputPath, quality = 'draft', options = {}, _checkpoint, capture) {
   if (options.resumeCheckpoint === true) throw new TypeError('Resumable checkpoints require renderProjectAsync.');
   if (options.signal !== undefined || options.timeoutSeconds !== undefined) {
     throw new TypeError('Cancellation and render timeouts require renderProjectAsync.');
@@ -109,6 +125,7 @@ export function renderProject(projectPath, outputPath, quality = 'draft', option
     throw new TypeError('Quality must be draft, standard, or high.');
   }
   const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+  if (capture) meta.durationSeconds = capture.durationSeconds;
   const output = resolve(outputPath ?? join(project, `renders/draft.${options.format ?? 'mp4'}`));
   const format = resolveRenderFormat(output, options.format);
   const encoderSettings = options.encoder ?? {};
@@ -134,9 +151,11 @@ export function renderProject(projectPath, outputPath, quality = 'draft', option
   let outputCreated = false;
 
   try {
+    capture?.beforeLaunch?.();
     runHyperframes(
       [
         'render',
+        ...(capture ? ['--composition', capture.entry] : []),
         '--format',
         format,
         '--fps',
@@ -149,6 +168,7 @@ export function renderProject(projectPath, outputPath, quality = 'draft', option
         temporaryOutput,
       ],
       project,
+      capture,
     );
     if (pngSequence) {
       const frames = readdirSync(temporaryOutput, { withFileTypes: true }).filter(
@@ -230,7 +250,14 @@ export function renderProject(projectPath, outputPath, quality = 'draft', option
   }
 }
 
-export async function renderProjectAsync(projectPath, outputPath, quality = 'draft', options = {}) {
+export async function renderProjectAsync(
+  projectPath,
+  outputPath,
+  quality = 'draft',
+  options = {},
+  checkpointFingerprint,
+  capture,
+) {
   const project = resolve(projectPath);
   const indexPath = join(project, 'index.html');
   const metaPath = join(project, 'meta.json');
@@ -250,6 +277,7 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
   const controls = resolveRenderControlArgs(renderOptions);
   const resumeCheckpoint = renderOptions.resumeCheckpoint === true;
   const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+  if (capture) meta.durationSeconds = capture.durationSeconds;
   const output = resolve(outputPath ?? join(project, `renders/draft.${renderOptions.format ?? 'mp4'}`));
   const format = resolveRenderFormat(output, renderOptions.format);
   const encoderSettings = renderOptions.encoder ?? {};
@@ -275,22 +303,20 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
   let checkpointArtifact;
   let resumedFromCheckpoint = false;
   if (resumeCheckpoint) {
-    const fingerprint = await fingerprintRenderProject(project, {
-      quality,
-      format,
-      fps: meta.fps,
-      width: meta.width,
-      height: meta.height,
-      durationSeconds: meta.durationSeconds,
-      encoder: encoderSettings,
-      colorProfile: colorProfile?.id,
-      workers: renderOptions.workers ?? 'auto',
-      lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
-      platform: process.platform,
-      arch: process.arch,
-      node: process.version,
-      hyperframes: JSON.parse(readFileSync(resolveHyperframesPackage(), 'utf8')).version,
-    });
+    const fingerprint =
+      checkpointFingerprint ??
+      (await createRenderCheckpointFingerprint(project, {
+        quality,
+        format,
+        fps: meta.fps,
+        width: meta.width,
+        height: meta.height,
+        durationSeconds: meta.durationSeconds,
+        encoder: encoderSettings,
+        colorProfile: colorProfile?.id,
+        workers: renderOptions.workers ?? 'auto',
+        lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
+      }));
     checkpoint = await prepareRenderCheckpoint(output, fingerprint, {
       ...(renderOptions.checkpointMaxBytes !== undefined ? { maxBytes: renderOptions.checkpointMaxBytes } : {}),
       ...(renderOptions.checkpointMaxAgeHours !== undefined
@@ -310,9 +336,11 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
     encodedOutput = finalEncoder.codec ? join(temporaryDirectory, `encoded.${format}`) : undefined;
     if (!checkpointArtifact) {
       emitRenderProgress(onProgress, 'capture', 'started');
+      capture?.beforeLaunch?.();
       await runHyperframesAsync(
         [
           'render',
+          ...(capture ? ['--composition', capture.entry] : []),
           '--format',
           format,
           '--fps',
@@ -327,6 +355,7 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
         project,
         control.signal,
         onProgress,
+        capture,
       );
       emitRenderProgress(onProgress, 'capture', 'completed');
       if (checkpoint) {
@@ -336,6 +365,7 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
         checkpointArtifact = await saveRenderCheckpoint(checkpoint, temporaryOutput);
       }
     } else {
+      capture?.beforeLaunch?.();
       emitRenderProgress(onProgress, 'capture', 'skipped', { reason: 'checkpoint-resume' });
     }
     if (pngSequence) {
@@ -419,8 +449,7 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
     };
   } catch (error) {
     if (outputCreated && existsSync(output)) await rm(output, { recursive: true, force: true });
-    if (checkpointArtifact)
-      error.message += ' The completed capture is preserved for resume; retry the same render options to reuse it.';
+    if (checkpointArtifact) throw withCheckpointRecoveryInfo(error);
     throw error;
   } finally {
     if (temporaryOutput)
@@ -432,6 +461,19 @@ export async function renderProjectAsync(projectPath, outputPath, quality = 'dra
     }
     control.dispose();
   }
+}
+
+function withCheckpointRecoveryInfo(error) {
+  const recoveryInfo = ' The completed capture is preserved for resume; retry the same render options to reuse it.';
+  const message = `${error instanceof Error ? error.message : String(error)}${recoveryInfo}`;
+  if (error instanceof DOMException) return new DOMException(message, error.name);
+  const enriched = new Error(message, { cause: error });
+  if (error instanceof Error) {
+    Object.setPrototypeOf(enriched, Object.getPrototypeOf(error));
+    enriched.name = error.name;
+    if ('code' in error) enriched.code = error.code;
+  }
+  return enriched;
 }
 
 async function hasExpectedPngHeader(path, width, height) {
@@ -684,7 +726,40 @@ function appendVideoProfileArgs(args, encoder, colorProfile) {
   }
 }
 
-function runHyperframes(args, projectPath) {
+function requireTimelineCaptureForScenes(project) {
+  const timelinePath = join(project, 'timeline.json');
+  if (!existsSync(timelinePath)) return;
+  // The legacy HTML entry point still accepts projects without a valid timeline record.
+  let timeline;
+  try {
+    timeline = JSON.parse(readFileSync(timelinePath, 'utf8'));
+  } catch (error) {
+    if (error instanceof SyntaxError) return;
+    throw error;
+  }
+  if (
+    Array.isArray(timeline?.tracks) &&
+    timeline.tracks.some(
+      (track) => Array.isArray(track?.clips) && track.clips.some((clip) => clip?.scene3d !== undefined),
+    )
+  ) {
+    throw sceneError('SCENE_TIMELINE_REQUIRED', 'Use timeline render or timeline preview for projects with scene3d.');
+  }
+}
+
+function captureEnvironment() {
+  return { ...process.env, PRODUCER_FORCE_SCREENSHOT: 'true', PRODUCER_EXPERIMENTAL_FAST_CAPTURE: 'false' };
+}
+
+function hyperframesFailure(args, detail) {
+  const message = `HyperFrames ${args[0]} failed: ${detail}`;
+  const code = /\b(SCENE_(?:WEBGL_UNAVAILABLE|CONTEXT_LOST|SETUP_FAILED|DRAW_FAILED|RUNTIME_MISMATCH)):/u.exec(
+    detail,
+  )?.[1];
+  return code ? sceneError(code, message) : new Error(message);
+}
+
+function runHyperframes(args, projectPath, capture) {
   const project = resolve(projectPath);
   const packagePath = resolveHyperframesPackage();
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
@@ -693,16 +768,18 @@ function runHyperframes(args, projectPath) {
   const cliPath = resolve(dirname(packagePath), bin);
   const result = spawnSync(process.execPath, [cliPath, ...args], {
     cwd: project,
-    stdio: 'inherit',
+    stdio: capture ? ['ignore', 'inherit', 'pipe'] : 'inherit',
+    ...(capture ? { env: captureEnvironment(), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 } : {}),
     windowsHide: false,
   });
+  if (result.stderr) process.stderr.write(result.stderr);
   if (result.error || result.status !== 0) {
-    throw new Error(`HyperFrames ${args[0]} failed: ${result.error?.message ?? `exit code ${result.status}`}`);
+    throw hyperframesFailure(args, result.error?.message ?? (result.stderr || `exit code ${result.status}`));
   }
   return true;
 }
 
-async function runHyperframesAsync(args, projectPath, signal, onProgress) {
+async function runHyperframesAsync(args, projectPath, signal, onProgress, capture) {
   const project = resolve(projectPath);
   const packagePath = resolveHyperframesPackage();
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
@@ -715,10 +792,11 @@ async function runHyperframesAsync(args, projectPath, signal, onProgress) {
       cwd: project,
       signal,
       windowsHide: false,
-      ...(progressParser
+      ...(capture ? { env: captureEnvironment() } : {}),
+      ...(progressParser || capture
         ? {
             stdio: 'capture',
-            onStdout: progressParser.push,
+            onStdout: progressParser?.push,
             onStderr: (chunk) => process.stderr.write(chunk),
           }
         : {}),
@@ -726,7 +804,7 @@ async function runHyperframesAsync(args, projectPath, signal, onProgress) {
     progressParser?.flush();
   } catch (error) {
     if (error.name === 'AbortError' || error.name === 'TimeoutError') throw error;
-    throw new Error(`HyperFrames ${args[0]} failed: ${error.message}`);
+    throw hyperframesFailure(args, error.message);
   }
   return true;
 }

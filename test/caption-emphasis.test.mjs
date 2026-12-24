@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { gsap } from 'gsap';
 import { CAPTION_LAYOUT_PRESETS } from '../src/timeline/caption-layouts.mjs';
 import {
   buildCaptionTextMarkup,
@@ -31,6 +33,29 @@ function timelineWith(track) {
     tracks: [{ ...track, order: 0 }],
   };
 }
+
+test('continues a caption pop that crosses its settled scale at the range start', () => {
+  function captionAt(start, end, time) {
+    const word = { dataset: { wordStart: start, wordEnd: end }, color: '#ffffff', scale: 1 };
+    const el = {
+      dataset: { wordHighlightColor: '#00ff00', wordBaseColor: '#ffffff', wordHighlightAnimation: 'pop' },
+      querySelectorAll: () => [word],
+    };
+    const timeline = gsap.timeline({ paused: true });
+    try {
+      runInNewContext(CAPTION_HIGHLIGHT_SCRIPT, { el, gsap, timeline });
+      timeline.seek(time);
+      return word.scale;
+    } finally {
+      timeline.kill();
+    }
+  }
+
+  const full = captionAt(0.075, 0.205, 0.15);
+  const range = captionAt(-0.05, 0.08, 0.025);
+  assert(full > 1.08, 'The reference frame is still in the overshoot');
+  assert(Math.abs(range - full) < 0.000001, `Expected scale ${full} but got ${range}`);
+});
 
 test('matches punctuation and hyphen variants without collapsing symbols', () => {
   const clip = {
@@ -67,8 +92,8 @@ test('matches punctuation and hyphen variants without collapsing symbols', () =>
 
 test('emphasizes matching words and keeps hyphenated tokens on one line', () => {
   assert.match(CAPTION_WORD_CSS, /white-space:nowrap/);
-  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /restingColor=word\.dataset\.emphasisColor\|\|baseColor/);
-  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /color:restingColor/);
+  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /restingColor\s*=\s*word\.dataset\.emphasisColor\s*\|\|\s*baseColor/);
+  assert.match(CAPTION_HIGHLIGHT_SCRIPT, /color:\s*restingColor/);
 
   const simple = createCaptionTrack({
     schemaVersion: 1,

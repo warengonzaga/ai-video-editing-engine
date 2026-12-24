@@ -43,6 +43,7 @@ export function createProjectTimeline(projectPath, options = {}) {
       ...(asset.audioStreams === undefined ? {} : { audioStreams: structuredClone(asset.audioStreams) }),
       ...(asset.streamTiming === undefined ? {} : { streamTiming: structuredClone(asset.streamTiming) }),
       sha256: asset.sha256,
+      ...(asset.type === 'model3d' ? { sizeBytes: asset.sizeBytes } : {}),
     })),
     markers: [],
     tracks: [

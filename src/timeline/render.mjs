@@ -7,6 +7,7 @@ import { hasFfmpegEncoder, hasFfmpegFilter, listFfmpegFilters } from '../media/f
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { probeMedia, probeMediaAsync } from '../media/probe.mjs';
 import { resolveAssetProxies, resolveAssetProxiesAsync } from '../project/assets.mjs';
+import { readTimelineColorLuts } from '../project/color-luts.mjs';
 import {
   resolveColorProfile,
   resolveEncoderArgs,
@@ -15,19 +16,23 @@ import {
   resolveRenderFormat,
   resolveVideoEncoder,
 } from '../render/formats.mjs';
-import { renderProject, renderProjectAsync } from '../render/hyperframes.mjs';
+import { createRenderCheckpointFingerprint, renderProject, renderProjectAsync } from '../render/hyperframes.mjs';
 import { runProcess } from '../render/process.mjs';
 import { emitRenderProgress } from '../render/progress.mjs';
 import { createTimelineRenderControl } from '../render/timeline-control.mjs';
+import { createSceneCapture, readTrustedScenes, sceneCaptureRevision } from '../scene/capture.mjs';
+import { sceneError } from '../scene/sources.mjs';
 import { audioClipEffectRequirements, buildAudioClipEffectFilters } from './audio-effects.mjs';
 import { masterAudioFile, masterAudioFileAsync, validateAudioMastering } from './audio-mastering.mjs';
 import { buildAudioVolumeAutomation } from './audio-mix.mjs';
 import { applyAudioTrackEffectProxies, applyAudioTrackEffectProxiesAsync } from './audio-track-effects.mjs';
 import { blendModeStyle } from './blend-mode.mjs';
 import { buildCaptionTextMarkup, CAPTION_HIGHLIGHT_SCRIPT, CAPTION_WORD_CSS } from './captions.mjs';
-import { extractTimelineRange } from './edit.mjs';
+import { applyColorGradeProxies, applyColorGradeProxiesAsync } from './color-grade-render.mjs';
+import { extractTimelineRangeForRender } from './edit.mjs';
 import { assignRenderTrackIndices } from './layers.mjs';
 import { visualMaskClipPath } from './mask.mjs';
+import { prepareRangeAudioTimeline } from './range-audio.mjs';
 import { applySidechainDuckingProxies, applySidechainDuckingProxiesAsync } from './sidechain-render.mjs';
 import { resolveSourceFit } from './source-fit.mjs';
 import { buildSpeedRampAudioAutomation, speedRampPtsExpression } from './speed-ramp.mjs';
@@ -43,9 +48,16 @@ const escapeAttr = (value) =>
 const escapeCssString = (value) =>
   String(value).replace(/[\\"\n\r\f]/g, (char) => `\\${char.codePointAt(0).toString(16)} `);
 const RENDER_TIMELINE_RANGE = Symbol('renderTimelineRange');
+const RENDER_RANGE_VISUAL_CONTEXT = Symbol('renderRangeVisualContext');
+const RENDER_RANGE_DIAGNOSTICS = Symbol('renderRangeDiagnostics');
 
 export function renderTimeline(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
-  const { [RENDER_TIMELINE_RANGE]: isRangeRender = false, ...renderOptions } = options;
+  const {
+    [RENDER_TIMELINE_RANGE]: isRangeRender = false,
+    [RENDER_RANGE_VISUAL_CONTEXT]: rangeVisualContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
+    ...renderOptions
+  } = options;
   if (renderOptions.signal !== undefined || renderOptions.timeoutSeconds !== undefined) {
     throw new TypeError('Cancellation and render timeouts require renderTimelineAsync.');
   }
@@ -61,6 +73,8 @@ export function renderTimeline(projectPath, timeline, outputPath, quality = 'dra
     undefined,
     undefined,
     isRangeRender,
+    rangeVisualContext,
+    rangeDiagnostics,
   );
 }
 
@@ -70,6 +84,8 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     signal,
     onProgress,
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
+    [RENDER_RANGE_VISUAL_CONTEXT]: rangeVisualContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
     ...renderOptions
   } = options;
   if (onProgress !== undefined && typeof onProgress !== 'function')
@@ -79,7 +95,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
   try {
     if (!['draft', 'standard', 'high'].includes(quality))
       throw new TypeError('Quality must be draft, standard, or high.');
-    const { useProxies, ...formatOptions } = renderOptions;
+    const { useProxies, trustedSceneDigests, ...formatOptions } = renderOptions;
     if (useProxies !== undefined && typeof useProxies !== 'boolean')
       throw new TypeError('useProxies must be a boolean.');
     resolveRenderControlArgs(formatOptions);
@@ -87,6 +103,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     validateTimeline(timeline);
     preflightOutputCapabilities(outputFormat, formatOptions);
     const renderTimeline = timelineForRender(timeline);
+    const sceneRevision = sceneCaptureRevision(readTrustedScenes(projectPath, renderTimeline, trustedSceneDigests));
     const audioMastering = validateAudioMastering(renderTimeline);
     if (audioMastering && ['gif', 'png-sequence'].includes(outputFormat))
       throw new TypeError(`Timeline audioMastering cannot be used with ${outputFormat} output.`);
@@ -95,8 +112,46 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderTimeline.tracks.some((track) => track.kind === 'audio' && track.clips.length > 0)
     )
       throw new TypeError(`${outputFormat} output cannot include audio clips.`);
+    const colorLuts = readTimelineColorLuts(resolve(projectPath), timeline);
+    const checkpointFingerprint =
+      renderOptions.resumeCheckpoint === true
+        ? await createRenderCheckpointFingerprint(
+            projectPath,
+            {
+              timeline,
+              sceneRevision,
+              sceneRangeContext:
+                sceneRevision && rangeVisualContext
+                  ? [...rangeVisualContext.clips].filter(([, clip]) => clip.scene3d)
+                  : undefined,
+              sceneRangeLayers:
+                sceneRevision && rangeVisualContext?.orderedLayers ? [...rangeVisualContext.orderedLayers] : undefined,
+              quality,
+              format: outputFormat,
+              fps: timeline.project.fps,
+              width: timeline.project.width,
+              height: timeline.project.height,
+              durationSeconds: timeline.project.durationSeconds,
+              renderOptions: {
+                ...formatOptions,
+                useProxies,
+                lowMemoryMode: renderOptions.lowMemoryMode ?? process.env.PRODUCER_LOW_MEMORY_MODE ?? 'default',
+              },
+            },
+            { normalizeGeneratedAssetPaths: true },
+          )
+        : undefined;
     emitRenderProgress(onProgress, 'preprocessing', 'started');
-    prepared = await prepareTimelineRenderAsync(projectPath, timeline, renderOptions, renderControl, onProgress);
+    prepared = await prepareTimelineRenderAsync(
+      projectPath,
+      timeline,
+      renderOptions,
+      renderControl,
+      onProgress,
+      colorLuts,
+    );
+    prepared.checkpointFingerprint = checkpointFingerprint;
+    prepared.sceneRevision = sceneRevision;
     emitRenderProgress(onProgress, 'preprocessing', 'completed');
     return await renderTimelineWith(
       projectPath,
@@ -108,6 +163,8 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderControl,
       prepared,
       isRangeRender,
+      rangeVisualContext,
+      rangeDiagnostics,
     );
   } finally {
     if (prepared) await cleanupTemporaryAssetsAsync(prepared.temporaryAssets);
@@ -125,9 +182,16 @@ export function renderTimelineRange(
   quality = 'draft',
   options = {},
 ) {
-  return renderTimeline(projectPath, extractTimelineRange(timeline, startSeconds, endSeconds), outputPath, quality, {
+  const {
+    timeline: rangeTimeline,
+    visualContext,
+    rangeDiagnostics,
+  } = buildRangeRenderTimeline(timeline, startSeconds, endSeconds);
+  return renderTimeline(projectPath, rangeTimeline, outputPath, quality, {
     ...options,
     [RENDER_TIMELINE_RANGE]: true,
+    [RENDER_RANGE_VISUAL_CONTEXT]: visualContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
   });
 }
 
@@ -141,13 +205,73 @@ export function renderTimelineRangeAsync(
   quality = 'draft',
   options = {},
 ) {
-  return renderTimelineAsync(
-    projectPath,
-    extractTimelineRange(timeline, startSeconds, endSeconds),
-    outputPath,
-    quality,
-    { ...options, [RENDER_TIMELINE_RANGE]: true },
+  const {
+    timeline: rangeTimeline,
+    visualContext,
+    rangeDiagnostics,
+  } = buildRangeRenderTimeline(timeline, startSeconds, endSeconds);
+  return renderTimelineAsync(projectPath, rangeTimeline, outputPath, quality, {
+    ...options,
+    [RENDER_TIMELINE_RANGE]: true,
+    [RENDER_RANGE_VISUAL_CONTEXT]: visualContext,
+    [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
+  });
+}
+
+/** Render a headless draft preview using the same mixed timeline and trust checks as export. */
+export function previewTimelineAsync(projectPath, timeline, startSeconds, endSeconds, outputPath, options = {}) {
+  return renderTimelineRangeAsync(projectPath, timeline, startSeconds, endSeconds, outputPath, 'draft', options);
+}
+
+function buildRangeRenderTimeline(timeline, startSeconds, endSeconds) {
+  validateTimeline(timeline);
+  const extractedRange = extractTimelineRangeForRender(timeline, startSeconds, endSeconds);
+  const { timeline: rangeTimeline, diagnostics: rangeDiagnostics } = prepareRangeAudioTimeline(
+    timeline,
+    extractedRange,
+    startSeconds,
+    endSeconds,
   );
+  const visualContext = new Map();
+  const orderedLayers = timeline.tracks.some((track) => track.clips.some((clip) => clip.scene3d))
+    ? assignRenderTrackIndices(timelineForRender(timeline))
+    : undefined;
+  for (const track of timeline.tracks) {
+    if (track.kind !== 'overlay') continue;
+    const rangeTrack = rangeTimeline.tracks.find((candidate) => candidate.id === track.id);
+    for (const clip of track.clips) {
+      if (clip.scene3d) {
+        visualContext.set(`${track.id}/${clip.id}`, clip);
+        continue;
+      }
+      if (clip.text === undefined || !clip.wordTimings) continue;
+      const overlapStart = Math.max(startSeconds, clip.timelineStart);
+      const overlapEnd = Math.min(endSeconds, clip.timelineStart + clip.durationSeconds);
+      if (overlapEnd <= overlapStart) continue;
+
+      visualContext.set(`${track.id}/${clip.id}`, {
+        ...structuredClone(clip),
+        timelineStart: clip.timelineStart - startSeconds,
+      });
+      let rangeClip = rangeTrack.clips.find((candidate) => candidate.id === clip.id);
+      if (!rangeClip) {
+        rangeClip = {
+          ...structuredClone(clip),
+          timelineStart: overlapStart - startSeconds,
+          durationSeconds: overlapEnd - overlapStart,
+        };
+        for (const field of ['keyframes', 'fadeInSeconds', 'fadeOutSeconds', 'transitionIn', 'transitionOut']) {
+          delete rangeClip[field];
+        }
+        rangeTrack.clips.push(rangeClip);
+      }
+      delete rangeClip.wordTimings;
+      delete rangeClip.wordHighlightColor;
+      delete rangeClip.wordHighlightAnimation;
+      rangeClip.text = clip.text;
+    }
+  }
+  return { timeline: rangeTimeline, visualContext: { clips: visualContext, orderedLayers }, rangeDiagnostics };
 }
 
 function renderTimelineWith(
@@ -160,13 +284,16 @@ function renderTimelineWith(
   renderControl,
   prepared,
   isRangeRender = false,
+  rangeVisualContext,
+  rangeDiagnostics,
 ) {
   const root = resolve(projectPath);
   if (options.useProxies !== undefined && typeof options.useProxies !== 'boolean')
     throw new TypeError('useProxies must be a boolean.');
-  const { useProxies, onProgress, ...renderOptions } = options;
+  const { useProxies, onProgress, trustedSceneDigests, ...renderOptions } = options;
   validateTimeline(timeline);
   const renderTimeline = timelineForRender(timeline);
+  const trustedScenes = readTrustedScenes(root, renderTimeline, trustedSceneDigests);
   const proxyRecords = prepared?.proxyRecords ?? (useProxies ? resolveAssetProxies(root, renderTimeline) : new Map());
   const metaPath = join(root, 'meta.json');
   if (!existsSync(metaPath)) throw new Error(`Not an Engine project: ${root}`);
@@ -182,7 +309,7 @@ function renderTimelineWith(
     ? `${JSON.stringify({ ...meta, durationSeconds: timeline.project.durationSeconds }, null, 2)}\n`
     : undefined;
   const restoreProjectMeta = () => {
-    if (temporaryMeta) writeFileAtomically(metaPath, originalMeta);
+    if (temporaryMeta && !sceneCapture) writeFileAtomically(metaPath, originalMeta);
   };
   const format = resolveRenderFormat(outputPath, options.format);
   if (!prepared) preflightOutputCapabilities(format, renderOptions);
@@ -204,6 +331,20 @@ function renderTimelineWith(
   for (const asset of timeline.assets) assetPath(asset.path);
   const temporaryAssets = prepared?.temporaryAssets ?? [];
   let deferTemporaryCleanup = false;
+  let restoreProjectHtml = () => {};
+  const restoreRenderHtml =
+    isRangeRender || renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined));
+  const sceneCapture = trustedScenes.scenes.size
+    ? createSceneCapture(root, trustedScenes.scenes, trustedScenes.models)
+    : undefined;
+  const sceneRevision = sceneCaptureRevision(trustedScenes);
+  if (prepared?.sceneRevision && JSON.stringify(prepared.sceneRevision) !== JSON.stringify(sceneRevision))
+    throw sceneError('SCENE_SOURCE_CHANGED', 'Scene source changed during render preparation.');
+  const assertSceneRevision = () => {
+    const currentRevision = sceneCaptureRevision(readTrustedScenes(root, renderTimeline, trustedSceneDigests));
+    if (JSON.stringify(currentRevision) !== JSON.stringify(prepared?.sceneRevision ?? sceneRevision))
+      throw sceneError('SCENE_SOURCE_CHANGED', 'Scene source changed during render preparation.');
+  };
   const cleanupTemporaryAssets = () => {
     for (const asset of temporaryAssets) rmSync(asset, { force: true });
   };
@@ -212,10 +353,12 @@ function renderTimelineWith(
     let renderSpec = prepared?.renderSpec;
     if (!renderSpec) {
       validateTimelineFfmpegRequirements(renderTimeline);
+      const colorLuts = readTimelineColorLuts(root, timeline);
       const proxiedTimeline = applyPersistentVideoProxies(renderTimeline, proxyRecords);
+      const gradedTimeline = applyColorGradeProxies(root, proxiedTimeline, colorLuts, temporaryAssets);
       const playbackTimeline = applyPlaybackRateProxies(
         root,
-        alignOffsetAudioAssets(root, proxiedTimeline, temporaryAssets),
+        alignOffsetAudioAssets(root, gradedTimeline, temporaryAssets),
         temporaryAssets,
       );
       const effectedTimeline = applyAudioTrackEffectProxies(root, playbackTimeline, temporaryAssets);
@@ -234,7 +377,8 @@ function renderTimelineWith(
       .join('');
     const body = clips
       .map(({ track, clip }, clipIndex) => {
-        const renderTrackIndex = renderTrackIndices.get(`${track.id}/${clip.id}`);
+        const layerKey = `${track.id}/${clip.id}`;
+        const renderTrackIndex = rangeVisualContext?.orderedLayers?.get(layerKey) ?? renderTrackIndices.get(layerKey);
         const animatedMask = clip.keyframes?.some((frame) => frame.properties.maskProgress !== undefined) ?? false;
         const maskStyle = clip.mask ? `clip-path:${visualMaskClipPath(clip.mask, animatedMask)};` : '';
         const wipe =
@@ -255,6 +399,13 @@ function renderTimelineWith(
         const bubbleClass = bubble ? ` speech-bubble speech-bubble-${bubble.tailSide}` : '';
         const common = `id="${escapeAttr(clip.id)}" class="clip${track.kind === 'video' ? ' media-window' : ''}${effects ? ' visual-effects' : ''}${bubbleClass}" data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}"${transitionData}${keyframeAttributes(clip)}`;
         if (track.kind === 'overlay') {
+          if (clip.scene3d) {
+            const original = rangeVisualContext?.clips.get(layerKey) ?? clip;
+            const { id, wipe } = sceneCapture.addInstance(track, clip, original);
+            const sceneWipeStyle = wipe ? `clip-path:${transitionClipPath(wipe.direction)};` : '';
+            const offset = clip.compositionTimeOffsetSeconds ?? 0;
+            return `<div id="${id}" class="clip${effects ? ' visual-effects' : ''}" data-composition-id="${id}" data-no-timeline data-start="${clip.timelineStart}" data-duration="${clip.durationSeconds}" data-track-index="${renderTrackIndex}" data-playback-start="${offset}"${keyframeAttributes(clip)} style="position:absolute;inset:0;width:100%;height:100%;${maskStyle}${sceneWipeStyle}${blendStyle}"><canvas width="${meta.width}" height="${meta.height}" style="display:block;width:100%;height:100%;opacity:var(--aivee-scene-opacity,1)"></canvas></div>`;
+          }
           if (clip.text !== undefined) {
             const x = (clip.x ?? 0.08) * 100,
               y = (clip.y ?? 0.76) * 100;
@@ -282,9 +433,10 @@ function renderTimelineWith(
             const bubbleStyle = bubble
               ? `--bubble-tail-size:${bubble.tailSizePixels}px;--bubble-tail-position:${bubble.tailPosition * 100}%;--bubble-color:${backgroundColor};`
               : '';
-            const textMarkup = buildCaptionTextMarkup(clip, textAlign);
-            const highlightAttributes = clip.wordTimings
-              ? ` data-word-base-color="${color}" data-word-highlight-color="${escapeAttr(clip.wordHighlightColor)}" data-word-highlight-animation="${escapeAttr(clip.wordHighlightAnimation ?? 'scale')}"`
+            const caption = rangeVisualContext?.clips.get(layerKey) ?? clip;
+            const textMarkup = buildCaptionTextMarkup(caption, textAlign);
+            const highlightAttributes = caption.wordTimings
+              ? ` data-word-base-color="${escapeAttr(caption.color ?? '#ffffff')}" data-word-highlight-color="${escapeAttr(caption.wordHighlightColor)}" data-word-highlight-animation="${escapeAttr(caption.wordHighlightAnimation ?? 'scale')}"`
               : '';
             const display = clip.wordsPerLine === undefined ? 'flex' : 'flex;flex-direction:column;row-gap:0.08em';
             const flexWrap = clip.wordsPerLine !== undefined ? 'nowrap' : clip.wordWrap ? 'wrap' : 'nowrap';
@@ -295,7 +447,7 @@ function renderTimelineWith(
             const bubblePanel = bubble
               ? `<span class="speech-bubble-panel" style="position:absolute;inset:0;z-index:1;border-radius:${bubble.cornerRadiusPixels}px;background:${backgroundColor}"></span>`
               : '';
-            return `<div ${common}${fadeAttributes(clip)}${highlightAttributes} role="text" aria-label="${escapeAttr(clip.text)}" style="position:absolute;display:${display};flex-wrap:${flexWrap};align-items:${itemAlignment};align-content:${alignContent};column-gap:${clip.wordWrap ? '0.25em' : '0'};justify-content:${textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center'};left:${x}%;top:${y}%;width:${width}%;height:${height}%;padding:${paddingPixels}px;font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};line-height:${lineHeight};color:${color};background:${bubble ? 'transparent' : backgroundColor};text-align:${textAlign};white-space:${whiteSpace};${bubbleStyle}${outline}${shadow}${maskStyle}${transitionStyle}${blendStyle}">${bubblePanel}${bubbleContent}</div>`;
+            return `<div ${common}${fadeAttributes(clip)}${highlightAttributes} role="text" aria-label="${escapeAttr(caption.text)}" style="position:absolute;display:${display};flex-wrap:${flexWrap};align-items:${itemAlignment};align-content:${alignContent};column-gap:${clip.wordWrap ? '0.25em' : '0'};justify-content:${textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center'};left:${x}%;top:${y}%;width:${width}%;height:${height}%;padding:${paddingPixels}px;font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};line-height:${lineHeight};color:${color};background:${bubble ? 'transparent' : backgroundColor};text-align:${textAlign};white-space:${whiteSpace};${bubbleStyle}${outline}${shadow}${maskStyle}${transitionStyle}${blendStyle}">${bubblePanel}${bubbleContent}</div>`;
           }
           const comp = assetPath(clip.composition);
           const compositionTimeOffset = clip.compositionTimeOffsetSeconds ?? 0;
@@ -348,14 +500,18 @@ function renderTimelineWith(
       timeline.project.backgroundColor === undefined ? '#000000' : (timeline.project.backgroundColor ?? 'transparent');
     const bubbleCss =
       '.speech-bubble{isolation:isolate;filter:drop-shadow(0 8px 16px #17223626)}.speech-bubble:after{content:"";position:absolute;width:var(--bubble-tail-size);height:var(--bubble-tail-size);background:var(--bubble-color);border-radius:2px;z-index:0}.speech-bubble-bottom:after{left:var(--bubble-tail-position);bottom:0;transform:translate(-50%,50%) rotate(45deg)}.speech-bubble-top:after{left:var(--bubble-tail-position);top:0;transform:translate(-50%,-50%) rotate(45deg)}.speech-bubble-left:after{left:0;top:var(--bubble-tail-position);transform:translate(-50%,-50%) rotate(45deg)}.speech-bubble-right:after{right:0;top:var(--bubble-tail-position);transform:translate(50%,-50%) rotate(45deg)}';
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=${meta.width},height=${meta.height}"><title>${escapeAttr(timeline.project.id)}</title><link rel="icon" href="data:,">${imagePreloads}<script src="assets/gsap.min.js"></script><style>*{box-sizing:border-box}html,body,#root{margin:0;width:${meta.width}px;height:${meta.height}px;overflow:hidden;background:${escapeAttr(rootBackground)}}#root{position:relative;isolation:isolate}.engine-clip{visibility:hidden}${CAPTION_WORD_CSS}${bubbleCss}.media-window img,.media-window video{transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%)}.still-window:before{content:"";position:absolute;inset:0;background-image:var(--engine-still-source);background-repeat:no-repeat;background-size:var(--engine-still-fit);background-position:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%);transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%)}.visual-effects{filter:brightness(var(--engine-brightness,1)) contrast(var(--engine-contrast,1)) saturate(var(--engine-saturation,1)) blur(var(--engine-blur,0px)) hue-rotate(var(--engine-hue,0deg))}</style></head><body><div id="root" data-composition-id="root" data-start="0" data-duration="${timeline.project.durationSeconds}" data-width="${meta.width}" data-height="${meta.height}">${body}</div><script>window.__timelines=window.__timelines||{};const timeline=gsap.timeline({paused:true});function visualProps(properties){const result={};for(const [key,value] of Object.entries(properties)){if(key==='x')result.left=(value*100)+'%';else if(key==='y')result.top=(value*100)+'%';else if(key==='width'||key==='height')result[key]=(value*100)+'%';else if(key==='rotationDegrees')result.rotation=value;else if(key==='zoom')result['--engine-zoom']=value;else if(key==='maskProgress')result['--engine-mask-progress']=value;else if(key==='objectPositionX')result['--engine-object-position-x']=(value*100)+'%';else if(key==='objectPositionY')result['--engine-object-position-y']=(value*100)+'%';else if(key==='brightness')result['--engine-brightness']=value;else if(key==='contrast')result['--engine-contrast']=value;else if(key==='saturation')result['--engine-saturation']=value;else if(key==='blurPixels')result['--engine-blur']=value+'px';else if(key==='hueDegrees')result['--engine-hue']=value+'deg';else result[key]=value}return result}function easeValue(ease){if(typeof ease==='string')return ease;const base=gsap.parseEase(ease.name),from=base(ease.from),to=base(ease.to);return progress=>(base(ease.from+(ease.to-ease.from)*progress)-from)/(to-from)}function addTransition(el,spec,edge,start,duration){if(!spec)return;const entering=edge==='in',from=entering?0:1,to=entering?1:0,offset=entering?start:start+duration-spec.durationSeconds,property=spec.type==='fade'?'opacity':'--engine-transition-progress';timeline.set(el,{[property]:from},offset).to(el,{[property]:to,duration:spec.durationSeconds,ease:'none'},offset)}for(const el of document.querySelectorAll('.clip,.engine-clip')){const engineClip=el.classList.contains('engine-clip'),start=Number(engineClip?el.dataset.engineStart:el.dataset.start),duration=Number(engineClip?el.dataset.engineDuration:el.dataset.duration),fadeIn=Number(engineClip?el.dataset.engineFadeInSeconds||0:el.dataset.fadeInSeconds||0),fadeOut=Number(engineClip?el.dataset.engineFadeOutSeconds||0:el.dataset.fadeOutSeconds||0);if(el instanceof HTMLAudioElement){const automation=JSON.parse(el.dataset.volumeAutomation||'[]');if(automation.length){timeline.set(el,{volume:automation[0].volume},automation[0].time);for(let i=1;i<automation.length;i++){const previous=automation[i-1],next=automation[i],span=next.time-previous.time;if(span>0)timeline.to(el,{volume:next.volume,duration:span,ease:'none'},previous.time)}}continue}const keyframes=JSON.parse(engineClip?el.dataset.engineKeyframes||'[]':el.dataset.keyframes||'[]');if(engineClip)timeline.set(el,{visibility:'visible'},start).set(el,{visibility:'hidden'},start+duration);if(keyframes.length){timeline.set(el,visualProps(keyframes[0].properties),start);const propertyTimes=Object.fromEntries(Object.keys(keyframes[0].properties).map(property=>[property,0]));for(let i=1;i<keyframes.length;i++){const next=keyframes[i];for(const [property,value] of Object.entries(next.properties)){const previousTime=propertyTimes[property]??0,span=next.time-previousTime;if(span>0)timeline.to(el,{...visualProps({[property]:value}),duration:span,ease:easeValue(next.eases?.[property]||next.ease||'none')},start+previousTime);else timeline.set(el,visualProps({[property]:value}),start+next.time);propertyTimes[property]=next.time}}}if(fadeIn>0||fadeOut>0){timeline.set(el,{opacity:fadeIn>0?0:1},start);if(fadeIn>0)timeline.to(el,{opacity:1,duration:fadeIn,ease:'none'},start);if(fadeOut>0)timeline.to(el,{opacity:0,duration:fadeOut,ease:'none'},start+duration-fadeOut)}${CAPTION_HIGHLIGHT_SCRIPT}const transitionIn=JSON.parse(engineClip?el.dataset.engineTransitionIn||'null':el.dataset.transitionIn||'null'),transitionOut=JSON.parse(engineClip?el.dataset.engineTransitionOut||'null':el.dataset.transitionOut||'null');addTransition(el,transitionIn,'in',start,duration);addTransition(el,transitionOut,'out',start,duration)}window.__timelines.root=timeline;</script></body></html>`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=${meta.width},height=${meta.height}"><title>${escapeAttr(timeline.project.id)}</title><link rel="icon" href="data:,">${imagePreloads}<script src="assets/gsap.min.js"></script>${sceneCapture?.bundleTag ?? ''}<style>*{box-sizing:border-box}html,body,#root{margin:0;width:${meta.width}px;height:${meta.height}px;overflow:hidden;background:${escapeAttr(rootBackground)}}#root{position:relative;isolation:isolate}.engine-clip{visibility:hidden}${CAPTION_WORD_CSS}${bubbleCss}.media-window img,.media-window video{transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%)}.still-window:before{content:"";position:absolute;inset:0;background-image:var(--engine-still-source);background-repeat:no-repeat;background-size:var(--engine-still-fit);background-position:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%);transform:scale(var(--engine-zoom,1));transform-origin:var(--engine-object-position-x,50%) var(--engine-object-position-y,50%)}.visual-effects{filter:brightness(var(--engine-brightness,1)) contrast(var(--engine-contrast,1)) saturate(var(--engine-saturation,1)) blur(var(--engine-blur,0px)) hue-rotate(var(--engine-hue,0deg))}</style></head><body><div id="root" data-composition-id="root" data-start="0" data-duration="${timeline.project.durationSeconds}" data-width="${meta.width}" data-height="${meta.height}">${body}</div><script>window.__timelines=window.__timelines||{};const timeline=gsap.timeline({paused:true});function visualProps(properties){const result={};for(const [key,value] of Object.entries(properties)){if(key==='x')result.left=(value*100)+'%';else if(key==='y')result.top=(value*100)+'%';else if(key==='width'||key==='height')result[key]=(value*100)+'%';else if(key==='rotationDegrees')result.rotation=value;else if(key==='zoom')result['--engine-zoom']=value;else if(key==='maskProgress')result['--engine-mask-progress']=value;else if(key==='objectPositionX')result['--engine-object-position-x']=(value*100)+'%';else if(key==='objectPositionY')result['--engine-object-position-y']=(value*100)+'%';else if(key==='brightness')result['--engine-brightness']=value;else if(key==='contrast')result['--engine-contrast']=value;else if(key==='saturation')result['--engine-saturation']=value;else if(key==='blurPixels')result['--engine-blur']=value+'px';else if(key==='hueDegrees')result['--engine-hue']=value+'deg';else result[key]=value}return result}function easeValue(ease){if(typeof ease==='string')return ease;const base=gsap.parseEase(ease.name),from=base(ease.from),to=base(ease.to);return progress=>(base(ease.from+(ease.to-ease.from)*progress)-from)/(to-from)}function addTransition(el,spec,edge,start,duration){if(!spec)return;const entering=edge==='in',from=entering?0:1,to=entering?1:0,offset=entering?start:start+duration-spec.durationSeconds,property=spec.type==='fade'?'opacity':'--engine-transition-progress';timeline.set(el,{[property]:from},offset).to(el,{[property]:to,duration:spec.durationSeconds,ease:'none'},offset)}for(const el of document.querySelectorAll('.clip,.engine-clip')){const engineClip=el.classList.contains('engine-clip'),start=Number(engineClip?el.dataset.engineStart:el.dataset.start),duration=Number(engineClip?el.dataset.engineDuration:el.dataset.duration),fadeIn=Number(engineClip?el.dataset.engineFadeInSeconds||0:el.dataset.fadeInSeconds||0),fadeOut=Number(engineClip?el.dataset.engineFadeOutSeconds||0:el.dataset.fadeOutSeconds||0);if(el instanceof HTMLAudioElement){const automation=JSON.parse(el.dataset.volumeAutomation||'[]');if(automation.length){timeline.set(el,{volume:automation[0].volume},automation[0].time);for(let i=1;i<automation.length;i++){const previous=automation[i-1],next=automation[i],span=next.time-previous.time;if(span>0)timeline.to(el,{volume:next.volume,duration:span,ease:'none'},previous.time)}}continue}const keyframes=JSON.parse(engineClip?el.dataset.engineKeyframes||'[]':el.dataset.keyframes||'[]');if(engineClip)timeline.set(el,{visibility:'visible'},start).set(el,{visibility:'hidden'},start+duration);if(keyframes.length){timeline.set(el,visualProps(keyframes[0].properties),start);const propertyTimes=Object.fromEntries(Object.keys(keyframes[0].properties).map(property=>[property,0]));for(let i=1;i<keyframes.length;i++){const next=keyframes[i];for(const [property,value] of Object.entries(next.properties)){const previousTime=propertyTimes[property]??0,span=next.time-previousTime;if(span>0)timeline.to(el,{...visualProps({[property]:value}),duration:span,ease:easeValue(next.eases?.[property]||next.ease||'none')},start+previousTime);else timeline.set(el,visualProps({[property]:value}),start+next.time);propertyTimes[property]=next.time}}}if(fadeIn>0||fadeOut>0){timeline.set(el,{opacity:fadeIn>0?0:1},start);if(fadeIn>0)timeline.to(el,{opacity:1,duration:fadeIn,ease:'none'},start);if(fadeOut>0)timeline.to(el,{opacity:0,duration:fadeOut,ease:'none'},start+duration-fadeOut)}${CAPTION_HIGHLIGHT_SCRIPT}const transitionIn=JSON.parse(engineClip?el.dataset.engineTransitionIn||'null':el.dataset.transitionIn||'null'),transitionOut=JSON.parse(engineClip?el.dataset.engineTransitionOut||'null':el.dataset.transitionOut||'null');addTransition(el,transitionIn,'in',start,duration);addTransition(el,transitionOut,'out',start,duration)}window.__timelines.root=timeline;</script>${sceneCapture?.script(meta.width, meta.height) ?? ''}</body></html>`;
     const indexPath = join(root, 'index.html');
     const recordPath = join(root, 'timeline.json');
     const serializedTimeline = `${JSON.stringify(timeline, null, 2)}\n`;
     const recordExists = existsSync(recordPath);
     const indexExisted = existsSync(indexPath);
     const originalHtml = indexExisted ? readFileSync(indexPath) : undefined;
-    const restoreProjectHtml = () => {
+    restoreProjectHtml = () => {
+      if (sceneCapture) {
+        sceneCapture.dispose();
+        return;
+      }
       if (originalHtml) writeFileAtomically(indexPath, originalHtml);
       else if (existsSync(indexPath)) unlinkSync(indexPath);
     };
@@ -369,8 +525,12 @@ function renderTimelineWith(
       }
     }
     try {
-      if (temporaryMeta) writeFileAtomically(metaPath, temporaryMeta);
-      writeFileAtomically(indexPath, html);
+      if (sceneCapture) {
+        sceneCapture.write(html);
+      } else {
+        if (temporaryMeta) writeFileAtomically(metaPath, temporaryMeta);
+        writeFileAtomically(indexPath, html);
+      }
       const finishResultSync = (result) => {
         renderedOutput = result.output;
         const expectsAudio =
@@ -384,13 +544,13 @@ function renderTimelineWith(
         }
         if (audioMastering) {
           const mastered = masterAudioFile(result.output, format, audioMastering, timeline.project.fps);
-          return {
+          result = {
             ...result,
             durationSeconds: mastered.durationSeconds,
             audioMastering: { ...audioMastering, mode: mastered.loudnessMode },
           };
         }
-        return result;
+        return rangeDiagnostics ? { ...result, rangeDiagnostics } : result;
       };
       const finishResultAsync = async (result) => {
         renderedOutput = result.output;
@@ -423,26 +583,40 @@ function renderTimelineWith(
           );
           renderControl.assertActive();
           emitRenderProgress(onProgress, 'mastering', 'completed', { target: 'audio' });
-          return {
+          result = {
             ...result,
             durationSeconds: mastered.durationSeconds,
             audioMastering: { ...audioMastering, mode: mastered.loudnessMode },
           };
+        } else {
+          emitRenderProgress(onProgress, 'mastering', 'skipped', { reason: 'audio-mastering-not-configured' });
         }
-        emitRenderProgress(onProgress, 'mastering', 'skipped', { reason: 'audio-mastering-not-configured' });
-        return result;
+        return rangeDiagnostics ? { ...result, rangeDiagnostics } : result;
       };
       renderControl?.assertActive();
-      const rendered = renderProjectFunction(root, outputPath, quality, {
-        ...renderOptions,
-        ...(onProgress ? { onProgress } : {}),
-      });
+      const rendered = renderProjectFunction(
+        root,
+        outputPath,
+        quality,
+        {
+          ...renderOptions,
+          ...(onProgress ? { onProgress } : {}),
+        },
+        prepared?.checkpointFingerprint,
+        sceneCapture
+          ? {
+              entry: sceneCapture.entry,
+              durationSeconds: timeline.project.durationSeconds,
+              beforeLaunch: assertSceneRevision,
+            }
+          : undefined,
+      );
       if (rendered && typeof rendered.then === 'function') {
         deferTemporaryCleanup = true;
         return rendered
           .then((result) => {
             return finishResultAsync(result).finally(() => {
-              if (isRangeRender) restoreProjectHtml();
+              if (restoreRenderHtml || sceneCapture) restoreProjectHtml();
               restoreProjectMeta();
             });
           })
@@ -466,7 +640,7 @@ function renderTimelineWith(
   } finally {
     if (!deferTemporaryCleanup) {
       if (!renderControl) cleanupTemporaryAssets();
-      if (isRangeRender) restoreProjectHtml();
+      if (restoreRenderHtml || sceneCapture) restoreProjectHtml();
       restoreProjectMeta();
     }
   }
@@ -483,7 +657,7 @@ function renderPixelatedRegion(id, blockSize, video) {
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${filter}</defs></svg><div style="position:absolute;inset:0;overflow:hidden;filter:url(#${id});">${video}</div>`;
 }
 
-async function prepareTimelineRenderAsync(projectPath, timeline, options, renderControl, onProgress) {
+async function prepareTimelineRenderAsync(projectPath, timeline, options, renderControl, onProgress, colorLuts) {
   const root = resolve(projectPath);
   if (options.useProxies !== undefined && typeof options.useProxies !== 'boolean')
     throw new TypeError('useProxies must be a boolean.');
@@ -503,8 +677,15 @@ async function prepareTimelineRenderAsync(projectPath, timeline, options, render
     renderControl.assertActive();
     validateTimelineFfmpegRequirements(renderTimeline);
     const proxiedTimeline = applyPersistentVideoProxies(renderTimeline, proxyRecords);
+    const gradedTimeline = await applyColorGradeProxiesAsync(
+      root,
+      proxiedTimeline,
+      colorLuts,
+      temporaryAssets,
+      renderControl,
+    );
     const alignedTimeline = await runProgressStage(onProgress, 'audio-alignment', () =>
-      alignOffsetAudioAssetsAsync(root, proxiedTimeline, temporaryAssets, renderControl),
+      alignOffsetAudioAssetsAsync(root, gradedTimeline, temporaryAssets, renderControl),
     );
     const playbackTimeline = await runProgressStage(onProgress, 'playback-processing', () =>
       applyPlaybackRateProxiesAsync(root, alignedTimeline, temporaryAssets, renderControl),

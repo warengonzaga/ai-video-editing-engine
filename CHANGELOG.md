@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add bounded timeline summary, clip detail, and frame-window inspection with revision-bound pagination (#67).
+- Measure loudness, true peak, and loudness range on encoded audio and check optional delivery targets (#68).
+- Apply per-clip SDR color grades and reusable presets with portable `.cube` LUTs (#58).
+- Propose canvas grid placement and check explicit alignment, spacing, and snap constraints (#84).
+- Render approved project-local Three.js scenes in the audiovisual timeline (#74).
+- Register self-contained GLB assets, inspect their metadata, and seek embedded model animation at scene source time (#75).
+- Preview, edit, and inspect declared camera, light, and object keyframes for individual scene occurrences (#76).
+
+### Fixed
+
+- Include changed timeline settings in edit previews and support exporting an applicable review plan (#59).
+- Preserve timed caption layout and word highlighting in range renders (#64).
+- Skip inactive audio mix rules in range renders and report range-specific limitations (#65).
+- Reuse an intact completed capture after an interruption during final encoding, including when clip playback needs preprocessing (#66).
+
 
 ## [0.6.0] - 2026-12-23
 

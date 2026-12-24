@@ -4,7 +4,7 @@ import { validateTimeline } from './validate.mjs';
 const DEFAULT_HISTORY_LIMIT = 100;
 
 /** Create an isolated, bounded undo/redo history for immutable timeline edits. */
-export function createTimelineHistory(timeline, { limit = DEFAULT_HISTORY_LIMIT } = {}) {
+export function createTimelineHistory(timeline, { limit = DEFAULT_HISTORY_LIMIT, projectPath } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10_000) {
     throw new TypeError('Timeline history limit must be an integer from 1 to 10000.');
   }
@@ -31,7 +31,7 @@ export function createTimelineHistory(timeline, { limit = DEFAULT_HISTORY_LIMIT 
       return redoStack.length;
     },
     apply(operation) {
-      const next = editTimeline(current, operation);
+      const next = editTimeline(current, operation, { projectPath });
       undoStack.push(current);
       if (undoStack.length > limit) undoStack.shift();
       current = next;
@@ -39,7 +39,7 @@ export function createTimelineHistory(timeline, { limit = DEFAULT_HISTORY_LIMIT 
       return structuredClone(current);
     },
     applyBatch(operations) {
-      const next = editTimelineBatch(current, operations);
+      const next = editTimelineBatch(current, operations, { projectPath });
       undoStack.push(current);
       if (undoStack.length > limit) undoStack.shift();
       current = next;

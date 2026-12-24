@@ -1,5 +1,10 @@
 # Video Editing Usage Guide
 
+For an agent-led editing pass, inspect the affected clip or frame window,
+preview the proposed edit, and render just the relevant seconds for review.
+After approval, apply the reviewed plan and render the full timeline. Run
+delivery QA on the encoded file.
+
 Run `aivee guide` for the bundled, version-matched Agent Skills manual. This guide covers generic project creation, media registration, editing, rendering, transcripts, and OpenTimelineIO interchange. Avatar artwork and speech-driven character animation belong to consuming studios; use generic image and audio tracks in Engine timelines.
 
 ## Set up a Studio workspace
@@ -268,14 +273,31 @@ bun src/cli.mjs timeline render-range video-projects/my-video timeline.json 12.5
 bun src/cli.mjs render video-projects/my-video renders/frames high png-options.json
 ```
 
+If you use a nonstandard project rate with audio, check the delivered stream
+durations as well as the frame count. A 2D fixture at `8000/1001` fps rendered
+2.5025 seconds of video with 0.834 seconds of audio on the v0.6.0 baseline.
+
 `timeline render-range` renders a selected project-time window from the source
-timeline without editing it. JavaScript consumers can use
+timeline without editing it. Timed caption renders keep the complete in-flight
+caption layout and shift word highlighting to the selected project-time window.
+JavaScript consumers can use
 `renderTimelineRangeAsync(projectPath, timeline, startSeconds, endSeconds,
 outputPath, quality, options)` or extract a reusable segment with
 `extractTimelineRange(timeline, startSeconds, endSeconds)` and pass it to
 `renderTimelineAsync`. The synchronous `renderTimelineRange` API is also
 available. A range must include at least one project frame and cannot cut
 through a clip fade or edge transition.
+
+Range render results include `rangeDiagnostics`. Its `status` is `exact` when
+the selected window can use every configured audio rule without changing
+mastering or compressor context; otherwise it is `approximate`. `silentAudioWindow`
+states whether the range has no enabled audio clips. `skippedRules` lists up to
+32 inactive ducking or sidechain rules with the inactive track and reason,
+while `skippedRuleCount` and `skippedRulesTruncated` show whether more were
+omitted. `limitations` identifies omitted rules, mastering reanalyzed on the
+range, or range-local sidechain compressor context. Original mix settings are
+validated before slicing and remain unchanged. Mastering is skipped when a
+range contains no active audio, so it cannot add an audio stream.
 
 `render-options.json` can choose a video `codec`, integer encoder `crf`, or
 `videoBitrate`, for example `{ "encoder": { "codec": "h265", "crf": 26 } }`
@@ -809,6 +831,24 @@ or modify project files. Computed clip end times in the summary are rounded to
 six decimal places to avoid floating-point display noise. Region flicker and
 safe-zone checks are separate commands; see [Region render checks](#region-render-checks).
 
+For bounded inspection, pass a versioned query file to the CLI or pass the same
+object as the second argument to `inspectTimeline`:
+
+```sh
+printf '%s\n' '{"schemaVersion":1,"view":"window","startFrame":240,"endFrame":288,"limit":20}' > query.json
+bun src/cli.mjs timeline inspect timeline.json query.json
+```
+
+`view` can be `summary`, `detail`, or `window`. Detail requires both `trackId`
+and `clipId`. A window uses half-open project-frame bounds and returns clips
+that intersect that range, ordered by track order, clip start, then clip ID.
+The default page size is 50 and the maximum is 200. If `truncated` is true,
+pass the returned `continuation` unchanged with the same window query to get
+the next page. Continuations are tied to the full timeline fingerprint and
+query; edits make them stale. Query results include only selected clip/track
+fields and summaries for referenced assets, without asset paths. The original
+no-query inspection remains available.
+
 Generic edit operations can add/remove/reorder tracks and add/remove/duplicate clips, detach clip audio,
 move clips within and between compatible tracks, trim/slip/split clips,
 insert a synchronized gap or ripple-delete a time range across every track,
@@ -948,12 +988,21 @@ optional overrides:
 The JavaScript API is `setTimelineOverlay(timeline, trackId, clipId, properties)`.
 Use `preview-edit` to inspect caption and layout changes before writing them.
 
-Review the exact result before writing an edit. `preview-edit` prints the
-duration change and each added, removed, or updated track and clip as JSON; it
-does not write a timeline file:
+Review the exact result before writing an edit. `preview-edit` prints the base
+and result fingerprints, duration change, and each added, removed, or updated
+project field, marker, track, clip, mix, or mastering setting as JSON. It does
+not write a timeline file:
 
 ```sh
 bun src/cli.mjs timeline preview-edit timeline.json edits/insert-gap.json
+```
+
+Add `--plan` to include an opt-in `reviewPlan` with the original operations and
+base fingerprint. Save that object as a review-plan JSON file to apply it with
+`timeline apply-plan`; the existing stale-revision check still applies:
+
+```sh
+bun src/cli.mjs timeline preview-edit timeline.json edits/insert-gap.json --plan
 ```
 
 After reviewing the preview, apply the same operation plan to a new timeline
@@ -1202,6 +1251,87 @@ reviewable `set-keyframes` timeline operation. It works in a batch and with
 
 Set `keyframes` to `null` to remove the animation. The JavaScript API exposes
 `setTimelineClipKeyframes(timeline, trackId, clipId, keyframes)`.
+
+### Color correction and grading
+
+Use `colorGrade` on a clip on a video track. It accepts an inline grade object
+or a preset ID from the timeline's top-level `colorGradePresets` map. Both video
+and still images use the same grading controls.
+
+Use a batch with `timeline edit` or `timeline project-edit` to define and apply
+a reusable grade. The following batch uses an existing 3D LUT at
+`assets/looks/soft.cube` inside the project.
+
+```json
+[
+  {
+    "type": "set-color-grade-presets",
+    "colorGradePresets": {
+      "soft-warm": {
+        "exposure": 0.25,
+        "temperature": 0.2,
+        "tint": -0.05,
+        "lift": [0.01, 0.01, 0.02],
+        "gamma": [1.05, 1, 1],
+        "gain": [1, 1, 0.95],
+        "curves": { "rgb": [[0, 0], [0.5, 0.55], [1, 1]] },
+        "selectiveHue": [
+          { "centerDegrees": 210, "widthDegrees": 70, "saturation": 0.8 }
+        ],
+        "lut": { "path": "assets/looks/soft.cube", "colorSpace": "srgb", "intensity": 0.65 }
+      }
+    }
+  },
+  {
+    "type": "set-color-grade",
+    "trackId": "video-main",
+    "clipId": "b-roll",
+    "colorGrade": "soft-warm"
+  }
+]
+```
+
+The SDK exposes `setTimelineClipColorGrade(timeline, trackId, clipId, colorGrade)`
+and `setTimelineColorGradePresets(timeline, colorGradePresets)`. Pass `null` to
+clear a grade or the preset map. Setting the preset map replaces it in full.
+A preset must exist as long as any clip references it. Use `timeline inspect`
+to see the clip assignments and the preset map, or `timeline preview-edit` to
+review proposed changes.
+
+| Control | Range and behavior |
+| --- | --- |
+| `exposure` | −4 to +4 stops in linear light. Default 0. |
+| `temperature`, `tint` | −1 to +1, default 0. Positive temperature warms red relative to blue. Positive tint shifts green toward magenta. These controls balance RGB channels. |
+| `lift`, `gamma`, `gain` | RGB triplets in channel order. Lift is −1 to 1, gamma is 0.1 to 4, and gain is 0 to 4. Defaults are `[0, 0, 0]`, `[1, 1, 1]`, and `[1, 1, 1]`. |
+| `curves` | Use `rgb`, `red`, `green`, or `blue` with 2 to 32 normalized `[input, output]` points per channel. Inputs increase strictly from 0 to 1. Each curve interpolates linearly between points. |
+| `selectiveHue` | Up to eight HSV ranges, applied in order. Use `centerDegrees` from 0 to 360, `widthDegrees` from 30 to 360, optional `hueDegrees` from −180 to 180, and optional `saturation` from 0 to 2. The shift and saturation multiplier are strongest at the center and taper to zero adjustment at the edges. Gray pixels stay neutral. |
+| `lut` | A project-relative `.cube` path, an explicit `colorSpace` of `srgb` or `linear-srgb`, and optional `intensity` from 0 to 1 (default 1). Intensity blends the LUT result with the corrected image in display RGB. |
+
+The grade runs exposure and white balance first, then lift, gamma, and gain,
+the master and per-channel curves, selective hue, and the LUT. The correction
+stage uses a 33×33×33 interpolated grid. Existing visual keyframes still apply
+in the compositor after the grade.
+
+Use SDR media in the sRGB/BT.709 gamut, with source RGB values treated as
+sRGB-encoded after decoding. `linear-srgb` converts to linear light around the
+LUT lookup. Convert HDR, log, and wide-gamut footage to SDR before grading.
+Graded still images retain their alpha channel. The graded video proxy is opaque.
+
+The LUT reader accepts 3D cubes with an edge size of 2 to 65, red changing
+fastest, and optional `DOMAIN_MIN`/`DOMAIN_MAX` or `LUT_3D_INPUT_RANGE`.
+The renderer clamps values outside the LUT's input domain to its edge.
+Use `timeline validate <timeline.json> <project>` to validate LUT files and
+settings together. Keep LUT files inside the project so `.aivee` packages
+and templates can bundle them. Composition namespaces preset IDs and rebases
+LUT paths for each section.
+
+Use `timeline render-range <project> <timeline.json> <start> <end> <out.mp4>`
+to preview the grade, and `timeline render` for the whole timeline. Both use
+the same grade and preserve source timing and separate audio tracks. Each
+render prepares a temporary graded source per asset, stream, and grade in use,
+including range previews.
+
+### Clip framing and playback
 
 Use `set-framing` to reviewably change a video's static fit or normalized
 viewport after adding it to the timeline. Partial updates preserve unspecified
@@ -1489,6 +1619,42 @@ context, validation state, and consolidated remaining-work checklist.
 
 ## Region render checks
 
+### Delivered audio
+
+`qa audio` measures decoded loudness in the delivered media file. It checks the
+selected audio stream after encoding and does not alter the file. Pass a JSON
+target object to compare the measured values; without targets it reports
+measurements and state only. A local preview does not certify whole-program
+delivery loudness. Missing FFmpeg tools or the `loudnorm` filter are reported as
+tool diagnostics, separately from failed targets.
+
+```sh
+bun src/cli.mjs qa audio renders/final.mp4
+bun src/cli.mjs qa audio renders/final.mp4 audio-targets.json
+```
+
+The target file can contain `integratedLoudnessLUFS` with optional
+`toleranceLU`, `maxTruePeakDBTP`, and `maxLoudnessRangeLU`. Integrated loudness
+uses an exact match when `toleranceLU` is omitted; the report records this as a
+zero tolerance. For example:
+
+```json
+{
+  "integratedLoudnessLUFS": -16,
+  "toleranceLU": 1,
+  "maxTruePeakDBTP": -1.5
+}
+```
+
+The JavaScript API is `inspectAudioQuality(mediaPath, { targets, audioStream })`.
+`audioStream` is the zero-based ordinal among audio streams and defaults to 0.
+The report includes stream identity, decoded integrated LUFS, true peak in dBTP,
+loudness range, timing deltas, explicit `measured`, `silent`, `missing`, or
+`unmeasurable` state, and named target violations. `passed` is `null` when no
+targets were supplied. The CLI exits 1 when a target fails or cannot be measured.
+
+### Flicker, safe zones, and layout
+
 `qa flicker` measures a rendered video inside one or more named regions.
 `qa safe-zone` checks timeline layer bounds, including captions, or
 caller-supplied boxes against a safe rectangle. Both commands print JSON
@@ -1505,7 +1671,33 @@ tied to a frame size, platform, brand, or language.
 ```sh
 bun src/cli.mjs qa flicker render.mp4 flicker-options.json
 bun src/cli.mjs qa safe-zone timeline.json safe-zone-options.json
+bun src/cli.mjs qa layout timeline.json layout-options.json
 ```
+
+`qa layout` checks only the objects and constraints named in its options file.
+It is read-only and prints a JSON report with clip ids, constraint indexes, and
+pixel deltas. No layout metadata is saved to projects or templates, and no
+grid is added to production renders. The JavaScript API exports
+`createCanvasLayout`, `snapCanvasBounds`, `alignCanvasBounds`,
+`distributeCanvasBounds`, and `inspectCanvasLayout`.
+
+```json
+{
+  "layout": { "columns": 4, "rows": 2, "margin": 48, "gutter": 24 },
+  "constraints": [
+    { "type": "grid", "clipIds": ["title", "chart"], "exceptions": ["chart"] },
+    { "type": "align", "axis": "horizontal", "edge": "center", "clipIds": ["title", "subtitle"] },
+    { "type": "distribution", "axis": "vertical", "clipIds": ["row-a", "row-b", "row-c"] }
+  ]
+}
+```
+
+Grid constraints snap-check the left/top edges by default; use `horizontal`
+(`left`, `center`, `right`) and `vertical` (`top`, `center`, `bottom`) to
+choose anchors. Constraints can include `sampleTimes` in clip-local seconds to
+check animated bounds explicitly. Without sample times, QA checks the clip's
+base bounds and leaves keyframed movement alone. `tolerancePixels` defaults to
+one pixel. Exceptions are excluded only from the constraint where they are listed.
 
 Flicker options:
 
@@ -1604,3 +1796,239 @@ Run `bun run doctor` or `bun src/cli.mjs capabilities` to check whether the
 selected Python environment has OpenTimelineIO and its `otio_json` adapter.
 Set `AIVE_OTIO_PYTHON` to the Python command for a separate environment when
 needed; the JavaScript capability API accepts the same override as `otioPython`.
+
+## Native Three.js scenes
+
+Use `aivee scene init <project> <id>` to create `scenes/<id>/scene.json` and an editable JavaScript module. Add a timed `scene3d` clip to an overlay track. For example, this instance shows a scene from project time 2 to 6 seconds.
+
+```json
+{
+  "id": "product-shot",
+  "timelineStart": 2,
+  "durationSeconds": 4,
+  "scene3d": {
+    "source": "scenes/product/scene.json",
+    "parameters": { "rotationSpeed": 0.8 }
+  },
+  "transitionIn": { "schemaVersion": 1, "type": "fade", "durationSeconds": 0.3 }
+}
+```
+
+The v1 descriptor names Three.js revision `"180"` and an entry module relative to the descriptor directory. Declare parameters in `parameters` by name. Use `{ "type": "number", "default": 0.8, "min": -10, "max": 10 }`, a boolean declaration with a boolean `default`, or a string declaration with a string `default` and integer `maxLength`. The descriptor and entry are local regular files. Write or prebundle the entry as a single ESM file with no imports. AIVEE ships the Three.js runtime in its package and passes it to your module.
+
+Export `createScene({ THREE, scene, camera, parameters })`. Return `{ renderAt(sourceTimeSeconds, signal), dispose() }`. Setup and drawing may be asynchronous. Derive every pose directly from source time, so a backward seek or a repeated frame produces the same result. Use seeded randomness whose seed depends on stable inputs and avoid time-of-day, frame accumulation and a separate animation loop. For an `AnimationMixer`, set its absolute time for each draw. Stop asynchronous drawing on abort, and release authored geometry, material, texture and other resources in `dispose()`. AIVEE draws the final transparent canvas and owns the renderer lifecycle.
+
+Preview and apply parameter changes with an operation such as:
+
+```json
+{
+  "type": "set-scene-parameters",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "parameters": { "rotationSpeed": 1.2 }
+}
+```
+
+```sh
+aivee scene inspect ./project product
+aivee scene validate ./project product
+aivee timeline preview-edit ./project/timeline.json ./operation.json --plan
+aivee timeline edit ./project/timeline.json ./operation.json ./edited.json
+aivee doctor --webgl --json
+```
+
+The edit commands read scene descriptors from the input timeline's directory by default. Pass the project directory as the final argument when the timeline lives elsewhere. The JS equivalents are `createScene3d`, `inspectScene3d`, `validateScene3d` and `probeSceneWebgl`. Pass `{ projectPath }` to `editTimeline`, `editTimelineBatch` or `previewTimelineEdit` when editing scene parameters. Save the edited timeline to the project before exporting or packaging it.
+
+Review the descriptor and module before approving execution. For scenes with a custom path or in a composed template, pass the project-relative descriptor path to `scene inspect` or `scene validate`. Copy the current `sourceDigest` reported by `scene inspect` into `trustedSceneDigests` in a render options file outside the project. For JS calls, pass that array explicitly in the options object. Inspect, validate, package and template operations read and hash scene files as data. Opening a relocated project requires you to supply approval again. A changed descriptor, module or bundled Three.js runtime requires a newly reviewed digest. Authored JavaScript executes with the browser capabilities available to the render process. Digest approval records a decision to execute code and provides no isolation.
+
+```sh
+aivee timeline preview ./project ./edited.json 1 2 ./preview.mp4 ./render-options.json
+aivee timeline render-range ./project ./edited.json 1 2 ./range.mp4 draft ./render-options.json
+aivee timeline render ./project ./project/timeline.json ./full.mp4 draft ./render-options.json
+```
+
+`previewTimelineAsync` renders a draft video for the requested time window. Full output and previews use the same scene timing, layer order, masks, transitions and compositing path. The WebGL2 diagnostic exercises a draw and pixel readback in a HyperFrames capture browser. It reports the runtime versions and a software, hardware, unknown or unavailable backend. Working software WebGL2 is supported. Render errors identify unavailable WebGL2, context loss, setup failure and draw failure. Install a compatible Chromium browser and FFmpeg before working offline.
+
+Each scene occurrence uses its own WebGL context in the capture page. Browser
+context and memory limits depend on the capture host. Use shorter range
+previews when reviewing a timeline with many scene occurrences.
+
+### Scene controls and keyframes
+
+The optional `controls` array in a v1 scene descriptor declares editable targets.
+The keys in `defaults` are the property allowlist for that target.
+
+```json
+{
+  "schemaVersion": 1,
+  "threeRevision": "180",
+  "entry": "scene.mjs",
+  "parameters": {},
+  "controls": [
+    { "id": "camera", "kind": "camera", "defaults": { "position": [0, 1, 6], "lookAt": [0, 1, 0], "fov": 45 } },
+    { "id": "fill", "kind": "ambientLight", "defaults": { "color": "#ffffff", "intensity": 1 } },
+    { "id": "model", "kind": "object", "defaults": { "visible": true } }
+  ]
+}
+```
+
+| Kind | Supported properties |
+| --- | --- |
+| `camera` | World-space `position`, world-space `lookAt`, vertical `fov` in degrees |
+| `ambientLight` | `color`, `intensity` |
+| `directionalLight` | `color`, `intensity`, local `position` |
+| `object` | Local `position`, `quaternion`, `scale`, `visible` |
+
+The engine binds the reserved `camera` ID to its perspective camera. In
+`createScene`, call `bindControl('fill', light)` or
+`bindControl('model', loadModel('actor'))` once per declared light or object.
+Each target binds a distinct object. The `object` kind accepts authored Three.js
+objects and GLB roots, with skeletal poses left to embedded animation. An
+embedded animation and a declared control must address different properties on
+the same object. Capture checks the bindings before drawing.
+
+Positions and scales are three-component vectors in Three.js's right-handed
+Y-up coordinate system. The engine normalizes `[x,y,z,w]` quaternions. Use
+six-digit sRGB hex colors and nonnegative intensities. Field of view must be
+between 0 and 180 degrees, exclusive. A camera position and look-at point must
+form a nonzero direction. Use standard Three.js transform updates for bound
+objects.
+
+Edit a single occurrence with the usual timeline edit commands and JS APIs.
+
+```json
+{
+  "type": "set-scene-keyframes",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "target": "camera",
+  "property": "position",
+  "keyframes": [
+    { "time": 0, "value": [0, 1, 6] },
+    { "time": 2, "value": [2, 1, 4] }
+  ]
+}
+```
+
+`timeline preview-edit` reports the changed target and property. Use `--plan`
+and `timeline apply-plan` for a revision-bound edit with undo and redo. The plan
+checks the timeline, scene descriptor and entry, capture runtime, bound model
+files and per-occurrence overrides. `timeline edit` writes a separate timeline
+file. The JS APIs are `previewTimelineEdit`, `applyTimelineReviewPlan` and
+`editTimeline`. Pass `{ projectPath }` to preview and direct edits.
+
+Each curve lives under `clip.scene3d.keyframes[target][property]`. Use `[]` in
+the edit to clear a curve. Times are finite, nonnegative and strictly increasing
+in scene source seconds. Full and range renders use the original composition
+inpoint and project frame rate. Each seek restores declared defaults, seeks any
+embedded animation, runs authored `renderAt`, then applies the declared values.
+They use the default before the first key and hold after the last. Numeric and
+vector curves are linear, colors interpolate in linear RGB, quaternions follow
+the shortest arc, and visibility steps at each key.
+
+Save a query like this and run
+`aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent
+is `inspectTimeline(timeline, query, { projectPath })`. For a CLI timeline stored
+outside its project, append the project directory after the query path.
+
+```json
+{
+  "schemaVersion": 1,
+  "view": "scene-controls",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "sourceTimeSeconds": 1.5
+}
+```
+
+The result includes the selected occurrence, source inpoint, revision identity,
+control kinds, defaults, effective values, and each channel's key count and time
+bounds. Effective colors are linear `[r,g,b]` values in `[0,1]`. Set both
+`target` and `property` to return the exact keys for one channel. Inspection
+reads files as data and does not run the scene module. Each descriptor supports
+32 targets, with up to 1,024 keys per channel and 8,192 per occurrence.
+
+The software WebGL smoke compares corresponding decoded 320×180 full and
+range frames within a mean RGB difference of 2 levels on the 0–255 scale and
+within 1 pixel of landmark movement. Analytic landmark checks allow 1.5 pixels,
+and decoded audio duration allows 50 milliseconds of codec padding. These are
+fixture tolerances for lossy output on a single capture host.
+
+### Portable GLB models
+
+Register a binary glTF 2.0 asset and inspect its verified metadata offline.
+
+```sh
+aivee asset register ./project ./actor.glb actor-model
+aivee asset inspect ./project actor-model
+```
+
+The JavaScript equivalents are `registerMediaAsset` or `registerMediaAssetAsync` and
+`inspectModelAsset(projectPath, assetId)`. The catalog stores `model3d`, a
+project-relative path, byte length and SHA-256. Inspection reads the file as data
+and returns counts, bounded node, mesh, skin, material and animation lists,
+animation durations, and embedded image dependencies. Each list reports whether
+it was truncated. Model assets are used through scene bindings.
+
+Add these fields to the occurrence's `scene3d` object alongside `source`.
+
+```json
+{
+  "assets": { "actor": { "assetId": "actor-model" } },
+  "animations": [
+    {
+      "id": "motion",
+      "target": "actor",
+      "clip": "Walk",
+      "startSeconds": 0.5,
+      "sourceOffsetSeconds": 0,
+      "rate": 1,
+      "loop": "repeat"
+    }
+  ]
+}
+```
+
+In `createScene({ scene, loadModel, ...context })`, call
+`scene.add(loadModel('actor'))` to attach the ready Three.js group. AIVEE loads
+and owns the model's resources for this occurrence. Release separately authored
+resources in `dispose()`. The engine seeks the model before calling your
+`renderAt`. Before the binding's start, it restores the model's original pose.
+At or after the start, it evaluates `sourceOffsetSeconds + (sourceTimeSeconds -
+startSeconds) * rate`. `repeat` wraps that value by the embedded clip duration
+and `hold` clamps it to the end. Starts and offsets use clip source time, which
+is preserved by timeline ranges. Each binding may select one uniquely named
+animation with a positive duration and playback rate.
+
+Use `set-scene-binding` with `trackId`, `clipId` and `bindingId` in a timeline
+edit or preview. For a model binding, `bindingId` is the alias passed to
+`loadModel` and the payload is `assetId`. For an animation binding, `bindingId`
+is the animation entry's `id` and the payload is `animation` with `target`,
+`clip`, `startSeconds`, `sourceOffsetSeconds`, `rate` and `loop`. Pass `null`
+as the payload to remove the binding. Pass `{ projectPath }` to the JavaScript
+edit and preview APIs. Templates preserve aliases and remap project asset IDs
+for each occurrence, including nested compositions. Package save and open
+verify declared model hashes. Use `asset relink` to replace a registered model
+and update its revision. Rendering still requires the applicable scene source
+digests through `trustedSceneDigests`.
+
+GLB v1 accepts one embedded BIN buffer, the default scene's core geometry and
+materials, optional embedded PNG or JPEG textures, and the
+`KHR_materials_unlit` extension. URIs, compressed geometry or texture
+extensions, and animated PNG are rejected. Interleaved vertex data must include
+complete r180 stride rows. Sparse accessors use packed scalar or vector data.
+Morph targets support position deltas and optional
+normal deltas. Skinned and rigid nodes require separate mesh definitions.
+Animation inspection flags clips that target nodes outside the
+default scene or animate weights above a descendant morph mesh.
+
+Validation caps each file at 32 MiB, JSON at 1 MiB with depth 48, texture edges
+at 4096 pixels, and estimated expanded data at 128 MiB per model. The estimate
+includes buffer view copies, accessors, textures and expanded geometry.
+A capture allows at most 128 MiB of distinct GLB files and 256 MiB across its
+model bindings including each instance's expanded data. Each scene occurrence
+supports 16 model bindings. The per-file limits include 4096 buffer views and
+accessors, 512 nodes and mesh primitives, 256 meshes and materials, 128 joints
+per skin, 32 skins, 32 images, 64 textures and animations, and 1024 animation
+channels. Inspection lists return at most 32 entries, with names capped at
+128 characters. Model errors report a stable `MODEL_…` code and an asset ID.

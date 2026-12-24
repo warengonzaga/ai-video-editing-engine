@@ -4,9 +4,9 @@ import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from '
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 const CHECKPOINT_VERSION = 1;
-const EXCLUDED_DIRECTORIES = new Set(['.git', '.aive-checkpoints', 'node_modules', 'renders']);
+const EXCLUDED_DIRECTORIES = new Set(['.git', '.aive-checkpoints', '.hyperframes', 'node_modules', 'renders']);
 
-export async function fingerprintRenderProject(projectPath, profile) {
+export async function fingerprintRenderProject(projectPath, profile, options = {}) {
   const root = resolve(projectPath);
   const hash = createHash('sha256');
   hash.update(JSON.stringify(profile));
@@ -14,9 +14,28 @@ export async function fingerprintRenderProject(projectPath, profile) {
   for (const file of files) {
     const relativePath = relative(root, file).split(sep).join('/');
     hash.update(`\0${relativePath}\0`);
+    if (options.normalizeGeneratedAssetPaths && relativePath === 'index.html') {
+      hash.update(await normalizeGeneratedAssetPaths(file, root));
+      continue;
+    }
     for await (const chunk of createReadStream(file)) hash.update(chunk);
   }
   return hash.digest('hex');
+}
+
+async function normalizeGeneratedAssetPaths(file, root) {
+  const pattern =
+    /(assets\/(?:rate|ramp|reverse|effects|video-stream)-[^/"'<>?#\s]+?)-[a-f0-9]{8}-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(\.(?:mp4|wav))/gi;
+  const content = await readFile(file, 'utf8');
+  const matches = [...content.matchAll(pattern)];
+  let normalized = content;
+  for (const match of matches) {
+    const assetPath = resolve(root, ...match[0].split('/'));
+    if (assetPath !== root && !assetPath.startsWith(`${root}${sep}`)) continue;
+    if (await lstatIfPresent(assetPath)) continue;
+    normalized = normalized.replace(match[0], `${match[1]}-<generated>${match[2]}`);
+  }
+  return normalized;
 }
 
 export async function prepareRenderCheckpoint(outputPath, fingerprint, options = {}) {
@@ -177,6 +196,7 @@ async function collectFiles(root) {
     const entries = await readdir(directory, { withFileTypes: true });
     entries.sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
+      if (/^aivee-capture\.tmp-/.test(entry.name)) continue;
       const path = join(directory, entry.name);
       if (entry.isSymbolicLink()) {
         const target = await stat(path);

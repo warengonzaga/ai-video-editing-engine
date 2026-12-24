@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { fingerprintSceneRevision } from '../scene/capture.mjs';
+import { assertSceneChannel, validateSceneChannels } from '../scene/controls.mjs';
+import { readTimelineModels } from '../scene/model-bindings.mjs';
+import { readScene3d, resolveSceneParameters, validateParameterOverrides } from '../scene/sources.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
+import { timelineFingerprint } from './fingerprint.mjs';
 import { sliceVisualKeyframes } from './keyframes.mjs';
 import { sliceSpeedRamp, speedRampDuration, speedRampSourceAtTime } from './speed-ramp.mjs';
 import { validateClipTransition } from './transition.mjs';
@@ -47,12 +52,22 @@ export function removeTimelineMarker(timeline, markerId) {
   const index = (next.markers ?? []).findIndex((marker) => marker.id === markerId);
   if (index < 0) throw new TypeError(`Unknown timeline marker: ${markerId}`);
   next.markers.splice(index, 1);
+  if (next.markers.length === 0) delete next.markers;
   return validateTimeline(next);
 }
 
 /** Create a renderable, non-destructive timeline window from project time. */
 export function extractTimelineRange(timeline, startSeconds, endSeconds) {
   validateTimeline(timeline);
+  return validateTimeline(sliceTimelineRange(timeline, startSeconds, endSeconds));
+}
+
+/** @internal Slice a previously validated timeline before render-only rule filtering. */
+export function extractTimelineRangeForRender(timeline, startSeconds, endSeconds) {
+  return sliceTimelineRange(timeline, startSeconds, endSeconds, true);
+}
+
+function sliceTimelineRange(timeline, startSeconds, endSeconds, forRender = false) {
   if (
     !Number.isFinite(startSeconds) ||
     !Number.isFinite(endSeconds) ||
@@ -85,13 +100,18 @@ export function extractTimelineRange(timeline, startSeconds, endSeconds) {
       if (overlapEnd <= overlapStart) return [];
       const localStart = overlapStart - clipStart;
       const localEnd = overlapEnd - clipStart;
-      assertRangeDoesNotCutEdgeEffects(clip, localStart, localEnd);
+      const sceneCapture = forRender && clip.scene3d !== undefined;
+      if (!sceneCapture) assertRangeDoesNotCutEdgeEffects(clip, localStart, localEnd);
       const segment = sliceTimelineClip(clip, track.kind, localStart, localEnd, overlapStart - startSeconds);
       if (!segment) return [];
+      if (sceneCapture) {
+        // Capture evaluates these effects against the original scene occurrence.
+        for (const field of ['fadeInSeconds', 'fadeOutSeconds', 'transitionIn', 'transitionOut']) delete segment[field];
+      }
       return [segment];
     });
   }
-  return validateTimeline(next);
+  return next;
 }
 
 function assertRangeDoesNotCutEdgeEffects(clip, localStart, localEnd) {
@@ -774,6 +794,24 @@ export function setTimelineClipKeyframes(timeline, trackId, clipId, keyframes) {
   return validateTimeline(next);
 }
 
+export function setTimelineClipColorGrade(timeline, trackId, clipId, colorGrade) {
+  if (colorGrade === undefined) throw new TypeError('Set colorGrade or use null to clear it.');
+  const next = structuredClone(timeline);
+  const { track, clip } = findClipEntry(next, trackId, clipId);
+  if (track.kind !== 'video') throw new TypeError('Color grades are supported only on video tracks.');
+  if (colorGrade === null) delete clip.colorGrade;
+  else clip.colorGrade = structuredClone(colorGrade);
+  return validateTimeline(next);
+}
+
+export function setTimelineColorGradePresets(timeline, colorGradePresets) {
+  if (colorGradePresets === undefined) throw new TypeError('Set colorGradePresets or use null to clear them.');
+  const next = structuredClone(timeline);
+  if (colorGradePresets === null) delete next.colorGradePresets;
+  else next.colorGradePresets = structuredClone(colorGradePresets);
+  return validateTimeline(next);
+}
+
 export function setTimelineClipRegionEffects(timeline, trackId, clipId, regionEffects) {
   if (regionEffects !== null && !Array.isArray(regionEffects))
     throw new TypeError('regionEffects must be an array or null.');
@@ -904,6 +942,7 @@ export function setTimelineOverlay(timeline, trackId, clipId, properties) {
   const allowed = [
     'text',
     'composition',
+    'scene3d',
     'x',
     'y',
     'width',
@@ -951,7 +990,7 @@ export function setTimelineOverlay(timeline, trackId, clipId, properties) {
   return validateTimeline(next);
 }
 
-export function editTimeline(timeline, operation) {
+export function editTimeline(timeline, operation, { projectPath } = {}) {
   if (!operation || typeof operation !== 'object') throw new TypeError('Timeline edit operation must be an object.');
   const { type, trackId, clipId } = operation;
   if (type === 'add-track') return addTimelineTrack(timeline, operation.track);
@@ -1006,6 +1045,8 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-video-state') return setTimelineClipVideoState(timeline, trackId, clipId, operation.state);
   if (type === 'set-clip-state') return setTimelineClipState(timeline, trackId, clipId, operation.state);
   if (type === 'set-keyframes') return setTimelineClipKeyframes(timeline, trackId, clipId, operation.keyframes);
+  if (type === 'set-color-grade') return setTimelineClipColorGrade(timeline, trackId, clipId, operation.colorGrade);
+  if (type === 'set-color-grade-presets') return setTimelineColorGradePresets(timeline, operation.colorGradePresets);
   if (type === 'set-region-effects')
     return setTimelineClipRegionEffects(timeline, trackId, clipId, operation.regionEffects);
   if (type === 'set-framing') return setTimelineClipFraming(timeline, trackId, clipId, operation.framing);
@@ -1015,26 +1056,109 @@ export function editTimeline(timeline, operation) {
   if (type === 'set-audio-mix') return setTimelineAudioMix(timeline, operation.audioMix);
   if (type === 'set-audio-mastering') return setTimelineAudioMastering(timeline, operation.audioMastering);
   if (type === 'set-project-state') return setTimelineProjectState(timeline, operation.state);
+  if (type === 'set-scene-parameters') {
+    if (!projectPath) throw new TypeError('Setting scene parameters requires projectPath to validate the descriptor.');
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    validateParameterOverrides(operation.parameters, `Clip ${clipId}`);
+    if (!Object.keys(operation.parameters).length) throw new TypeError('Supply at least one scene parameter.');
+    const { descriptor } = readScene3d(projectPath, clip.scene3d.source);
+    const overrides = { ...clip.scene3d.parameters, ...operation.parameters };
+    resolveSceneParameters(descriptor.parameters, overrides);
+    clip.scene3d.parameters = overrides;
+    return validateTimeline(next);
+  }
+  if (type === 'set-scene-keyframes') {
+    if (!projectPath) throw new TypeError('Setting scene keyframes requires projectPath to validate the descriptor.');
+    const { target, property, keyframes } = operation;
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    const { descriptor } = readScene3d(projectPath, clip.scene3d.source);
+    const controls = descriptor.controls ?? [];
+    const label = `${trackId}/${clipId}`;
+    assertSceneChannel(controls, target, property, label);
+    if (!Array.isArray(keyframes)) throw new TypeError('Supply a keyframes array. Use [] to clear the channel.');
+    const overrides = { ...clip.scene3d.keyframes };
+    const channels = Object.hasOwn(overrides, target) ? { ...overrides[target] } : {};
+    if (keyframes.length) channels[property] = keyframes;
+    else delete channels[property];
+    if (Object.keys(channels).length) overrides[target] = channels;
+    else delete overrides[target];
+    if (Object.keys(overrides).length) clip.scene3d.keyframes = overrides;
+    else delete clip.scene3d.keyframes;
+    validateTimeline(next);
+    validateSceneChannels(controls, overrides, label);
+    if (keyframes.length) channels[property] = structuredClone(keyframes);
+    return next;
+  }
+  if (type === 'set-scene-binding') {
+    if (!projectPath) throw new TypeError('Setting a scene binding requires projectPath to validate model metadata.');
+    const { bindingId, assetId, animation } = operation;
+    if (
+      typeof bindingId !== 'string' ||
+      !/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/.test(bindingId) ||
+      (assetId === undefined) === (animation === undefined)
+    )
+      throw new TypeError('Supply a bindingId and exactly one assetId or animation. Use null to remove the binding.');
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    if (assetId !== undefined) {
+      const assets = { ...clip.scene3d.assets, [bindingId]: { assetId } };
+      if (assetId === null) delete assets[bindingId];
+      clip.scene3d.assets = assets;
+    } else {
+      const animations = clip.scene3d.animations ?? [];
+      const index = animations.findIndex(({ id }) => id === bindingId);
+      if (animation === null) {
+        if (index >= 0) animations.splice(index, 1);
+      } else {
+        if (!animation || typeof animation !== 'object' || Array.isArray(animation) || Object.hasOwn(animation, 'id'))
+          throw new TypeError('Supply an animation object keyed only by bindingId.');
+        const binding = { id: bindingId, ...animation };
+        if (index >= 0) animations[index] = binding;
+        else animations.push(binding);
+      }
+      clip.scene3d.animations = animations;
+    }
+    validateTimeline(next);
+    readTimelineModels(projectPath, next);
+    return next;
+  }
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-region-effects, set-framing, set-track-state, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, set-scene-keyframes, or set-overlay.',
   );
 }
 
 /** Apply a non-empty edit plan in order, returning one validated result or no changes. */
-export function editTimelineBatch(timeline, operations) {
+export function editTimelineBatch(timeline, operations, options = {}) {
   if (!Array.isArray(operations) || operations.length === 0) {
     throw new TypeError('Timeline edit batch must be a non-empty array of operations.');
   }
   let next = timeline;
-  for (const operation of operations) next = editTimeline(next, operation);
+  for (const operation of operations) next = editTimeline(next, operation, options);
+  if (Array.isArray(timeline.markers) && timeline.markers.length === 0 && !Object.hasOwn(next, 'markers')) {
+    next.markers = [];
+  }
   return next;
 }
 
 /** Describe the exact result of an edit plan without changing the source timeline. */
-export function previewTimelineEdit(timeline, operationOrOperations) {
+export function previewTimelineEdit(timeline, operationOrOperations, options = {}) {
+  if (
+    !options ||
+    typeof options !== 'object' ||
+    Array.isArray(options) ||
+    Object.keys(options).some((key) => !['includePlan', 'projectPath'].includes(key)) ||
+    (options.includePlan !== undefined && typeof options.includePlan !== 'boolean')
+  ) {
+    throw new TypeError('Timeline edit preview options accept includePlan and projectPath.');
+  }
   const operations = Array.isArray(operationOrOperations) ? operationOrOperations : [operationOrOperations];
-  const edited = editTimelineBatch(timeline, operations);
+  const edited = editTimelineBatch(timeline, operations, options);
   const changes = [];
   const beforeTracks = new Map(timeline.tracks.map((track) => [track.id, track]));
   const afterTracks = new Map(edited.tracks.map((track) => [track.id, track]));
@@ -1049,37 +1173,143 @@ export function previewTimelineEdit(timeline, operationOrOperations) {
         entity: 'track',
         change: beforeTrack ? (afterTrack ? 'updated' : 'removed') : 'added',
         trackId,
-        before: beforeMetadata ?? null,
-        after: afterMetadata ?? null,
+        before: beforeMetadata ? structuredClone(beforeMetadata) : null,
+        after: afterMetadata ? structuredClone(afterMetadata) : null,
       });
     }
 
     const beforeClips = new Map((beforeTrack?.clips ?? []).map((clip) => [clip.id, clip]));
     const afterClips = new Map((afterTrack?.clips ?? []).map((clip) => [clip.id, clip]));
     for (const clipId of new Set([...beforeClips.keys(), ...afterClips.keys()])) {
-      const before = beforeClips.get(clipId);
-      const after = afterClips.get(clipId);
+      let before = beforeClips.get(clipId);
+      let after = afterClips.get(clipId);
+      if (before?.scene3d && after?.scene3d && !isDeepStrictEqual(before.scene3d.keyframes, after.scene3d.keyframes)) {
+        diffSceneKeyframes(changes, { trackId, clipId }, before, after);
+        before = withoutSceneKeyframes(before);
+        after = withoutSceneKeyframes(after);
+      }
       if (!isDeepStrictEqual(before, after)) {
         changes.push({
           entity: 'clip',
           change: before ? (after ? 'updated' : 'removed') : 'added',
           trackId,
           clipId,
-          before: before ?? null,
-          after: after ?? null,
+          before: before ? structuredClone(before) : null,
+          after: after ? structuredClone(after) : null,
         });
       }
     }
   }
 
-  return {
+  const beforeProject = timeline.project;
+  const afterProject = edited.project;
+  for (const field of new Set([...Object.keys(beforeProject), ...Object.keys(afterProject)])) {
+    const beforePresent = Object.hasOwn(beforeProject, field) && beforeProject[field] !== undefined;
+    const afterPresent = Object.hasOwn(afterProject, field) && afterProject[field] !== undefined;
+    addPreviewValueChange(
+      changes,
+      'project',
+      field,
+      beforeProject[field],
+      afterProject[field],
+      beforePresent,
+      afterPresent,
+    );
+  }
+
+  const beforeMarkers = new Map((timeline.markers ?? []).map((marker) => [marker.id, marker]));
+  const afterMarkers = new Map((edited.markers ?? []).map((marker) => [marker.id, marker]));
+  for (const markerId of new Set([...beforeMarkers.keys(), ...afterMarkers.keys()])) {
+    addPreviewValueChange(
+      changes,
+      'marker',
+      markerId,
+      beforeMarkers.get(markerId),
+      afterMarkers.get(markerId),
+      beforeMarkers.has(markerId),
+      afterMarkers.has(markerId),
+      { markerId },
+    );
+  }
+
+  for (const [entity, key] of [
+    ['audioMix', 'audioMix'],
+    ['audioMastering', 'audioMastering'],
+    ['colorGradePresets', 'colorGradePresets'],
+  ]) {
+    const beforePresent = timeline[key] !== undefined;
+    const afterPresent = edited[key] !== undefined;
+    addPreviewValueChange(changes, entity, key, timeline[key], edited[key], beforePresent, afterPresent);
+  }
+
+  const preview = {
     schemaVersion: 1,
     operationCount: operations.length,
+    baseTimelineSha256: timelineFingerprint(timeline),
+    resultTimelineSha256: timelineFingerprint(edited),
     durationBeforeSeconds: timeline.project.durationSeconds,
     durationAfterSeconds: edited.project.durationSeconds,
     durationDeltaSeconds: edited.project.durationSeconds - timeline.project.durationSeconds,
     changes,
   };
+
+  if (options.includePlan) {
+    if (operations.length > 2000) throw new TypeError('Review plans may contain at most 2000 operations.');
+    preview.reviewPlan = {
+      schemaVersion: 1,
+      type: 'timeline-edit',
+      reviewRequired: true,
+      baseTimelineSha256: preview.baseTimelineSha256,
+      ...(operations.some(({ type }) => type === 'set-scene-keyframes')
+        ? {
+            baseSceneSha256: fingerprintSceneRevision(options.projectPath, timeline),
+            resultSceneSha256: fingerprintSceneRevision(options.projectPath, edited),
+          }
+        : {}),
+      operations: structuredClone(operations),
+    };
+  }
+  return preview;
+}
+
+function diffSceneKeyframes(changes, ids, before, after) {
+  const original = new Map(Object.entries(before.scene3d.keyframes ?? {}));
+  const edited = new Map(Object.entries(after.scene3d.keyframes ?? {}));
+  for (const target of new Set([...original.keys(), ...edited.keys()])) {
+    const oldChannels = original.get(target) ?? {};
+    const newChannels = edited.get(target) ?? {};
+    for (const property of new Set([...Object.keys(oldChannels), ...Object.keys(newChannels)])) {
+      addPreviewValueChange(
+        changes,
+        'scene-keyframes',
+        undefined,
+        oldChannels[property],
+        newChannels[property],
+        Object.hasOwn(oldChannels, property),
+        Object.hasOwn(newChannels, property),
+        { ...ids, target, property },
+      );
+    }
+  }
+}
+
+function withoutSceneKeyframes(clip) {
+  const { keyframes, ...scene3d } = clip.scene3d;
+  return { ...clip, scene3d };
+}
+
+function addPreviewValueChange(changes, entity, id, before, after, beforePresent, afterPresent, identifiers = {}) {
+  if (beforePresent === afterPresent && (!beforePresent || isDeepStrictEqual(before, after))) return;
+  changes.push({
+    entity,
+    change: beforePresent ? (afterPresent ? 'updated' : 'removed') : 'added',
+    ...identifiers,
+    ...(entity === 'project' ? { field: id } : {}),
+    beforePresent,
+    afterPresent,
+    before: beforePresent ? structuredClone(before) : null,
+    after: afterPresent ? structuredClone(after) : null,
+  });
 }
 
 function withoutClips(track) {
@@ -1094,7 +1324,7 @@ function sliceTimelineClip(clip, kind, localStart, localEnd, timelineStart) {
   const originalDuration = clip.durationSeconds;
   segment.timelineStart = timelineStart;
   segment.durationSeconds = durationSeconds;
-  if (kind === 'overlay' && clip.composition) {
+  if (kind === 'overlay' && (clip.composition || clip.scene3d)) {
     segment.compositionTimeOffsetSeconds = (clip.compositionTimeOffsetSeconds ?? 0) + localStart;
   }
   const keyframes = sliceVisualKeyframes(clip.keyframes, localStart, localEnd);

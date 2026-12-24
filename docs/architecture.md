@@ -404,3 +404,35 @@ the local FFmpeg inventory before ingest; it does not decode the full file.
 Pinned package versions are an initial baseline from the installed Herk Edit Kit
 setup, not a promise of compatibility with future releases. Recheck versions and
 licenses before upgrades or distributing a build.
+
+## Native scene runtime
+
+The timeline creates a timed HyperFrames frame source for each track/clip occurrence and preserves the root GSAP timeline. The source receives HyperFrames' playback inpoint plus clip-local time, so a range seek applies the source offset once. The engine compiles a temporary capture entry for scenes and removes it after capture. Scene bytes come from the validated digest snapshot. A document with active scenes loads one Three.js bundle, and the scene sources await setup and drawing through the normal capture barrier.
+
+The pinned Three.js r180 bundle, its MIT license, upstream npm integrity and bundle SHA-256 live under `src/scene/vendor`. To reproduce the bundle, install `three@0.180.0` and `esbuild@0.25.12` in a separate build directory and run:
+
+```sh
+./node_modules/.bin/esbuild ./node_modules/three/build/three.module.js \
+  --bundle --format=iife --global-name=AIVEE_THREE --target=es2020 \
+  --minify --legal-comments=none --outfile=three-r180.js
+sha256sum three-r180.js
+```
+
+Check the resulting hash against `src/scene/vendor/three-r180.json`. Capture verifies the shipped artifact before using it.
+
+### Portable model capture
+
+A `model3d` asset is a local, hash-verified GLB data file. Registration,
+inspection, and portability share the bounded GLB validator. Timeline
+occurrences store model aliases separately from authored scene modules.
+Composition remaps the asset IDs in these bindings and retains the authored
+source bytes. Render checkpoint identity includes the model hashes and the
+pinned loader and adapter revisions.
+
+The packaged GLTFLoader comes from the same Three.js r180 distribution as the
+core runtime. Its bare Three.js imports resolve to the existing runtime
+namespace. The adapter passes in verified GLB bytes, limits texture loading to
+embedded blob data, and waits for the loaded model before running scene setup.
+Each model binding has its own scene objects and animation mixer. HyperFrames
+supplies source time through the same frame-source path used by other
+`scene3d` overlays.

@@ -73,6 +73,8 @@ async function generateAssetPreviewWithProgress(projectPath, assetId, previewOpt
     throw new TypeError('Asset manifest must use schemaVersion 1 and an assets array.');
   const asset = manifest.assets.find((entry) => entry?.id === assetId);
   if (!asset) throw new Error(`Asset is not registered: ${assetId}`);
+  if (asset.type === 'model3d')
+    throw new TypeError(`Model ${assetId} uses "asset inspect" or a scene3d binding for preview.`);
   if (!['video', 'audio', 'image'].includes(asset.type) || !/^[\da-f]{64}$/.test(asset.sha256 ?? ''))
     throw new TypeError(`Asset manifest entry is invalid: ${assetId}`);
   const assetParts = typeof asset.path === 'string' ? asset.path.split('/') : [];

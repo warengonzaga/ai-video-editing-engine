@@ -36,6 +36,7 @@ export { createSfxFilterGraph, mixSfx, parseSfxCues, parseSfxOptions } from './m
 export {
   createAssetProxy,
   createAssetProxyAsync,
+  inspectModelAsset,
   listProjectAssets,
   registerMediaAsset,
   registerMediaAssetAsync,
@@ -58,6 +59,8 @@ export {
   instantiateProjectTemplate,
   validateProjectTemplate,
 } from './project/templates.mjs';
+export { inspectAudioQuality } from './qa/audio-quality.mjs';
+export { inspectCanvasLayout } from './qa/canvas-layout.mjs';
 export { listSafeZonePresets, SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 export { inspectRegionFlicker } from './qa/region-flicker.mjs';
 export { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
@@ -78,6 +81,8 @@ export {
   renderProjectAsync,
   transcribeProject,
 } from './render/hyperframes.mjs';
+export { probeSceneWebgl } from './scene/doctor.mjs';
+export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';
 export { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 export { assembleEditedTimeline, renderEditedProject, renderEditedProjectAsync } from './timeline/assemble.mjs';
 export { blendModeStyle, validateBlendMode } from './timeline/blend-mode.mjs';
@@ -111,6 +116,7 @@ export {
   setTimelineAudioMix,
   setTimelineClipAudioEffects,
   setTimelineClipAudioState,
+  setTimelineClipColorGrade,
   setTimelineClipFraming,
   setTimelineClipKeyframes,
   setTimelineClipRegionEffects,
@@ -119,6 +125,7 @@ export {
   setTimelineClipState,
   setTimelineClipVideoState,
   setTimelineClipVolumeKeyframes,
+  setTimelineColorGradePresets,
   setTimelineMarker,
   setTimelineOverlay,
   setTimelineProjectState,
@@ -141,8 +148,10 @@ export {
   undoTimelineFile,
 } from './timeline/history-store.mjs';
 export { inspectTimeline } from './timeline/inspect.mjs';
+export { alignCanvasBounds, createCanvasLayout, distributeCanvasBounds, snapCanvasBounds } from './timeline/layout.mjs';
 export { createProjectTimeline } from './timeline/project.mjs';
 export {
+  previewTimelineAsync,
   renderTimeline,
   renderTimelineAsync,
   renderTimelineRange,
