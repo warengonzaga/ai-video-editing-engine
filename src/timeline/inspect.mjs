@@ -73,6 +73,7 @@ export function inspectTimeline(timeline, query) {
       id: asset.id,
       path: asset.path,
       ...(asset.type === undefined ? {} : { type: asset.type }),
+      ...(asset.type === 'model3d' ? { sha256: asset.sha256, sizeBytes: asset.sizeBytes } : {}),
       ...(asset.durationSeconds === undefined ? {} : { durationSeconds: asset.durationSeconds }),
       ...(asset.width === undefined ? {} : { width: asset.width }),
       ...(asset.height === undefined ? {} : { height: asset.height }),

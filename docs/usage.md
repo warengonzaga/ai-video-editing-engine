@@ -1835,3 +1835,82 @@ aivee timeline render ./project ./project/timeline.json ./full.mp4 draft ./rende
 ```
 
 `previewTimelineAsync` renders a draft video for the requested time window. Full output and previews use the same scene timing, layer order, masks, transitions and compositing path. The WebGL2 diagnostic exercises a draw and pixel readback in a HyperFrames capture browser. It reports the runtime versions and a software, hardware, unknown or unavailable backend. Working software WebGL2 is supported. Render errors identify unavailable WebGL2, context loss, setup failure and draw failure. Install a compatible Chromium browser and FFmpeg before working offline.
+
+### Portable GLB models
+
+Register a binary glTF 2.0 asset and inspect its verified metadata offline.
+
+```sh
+aivee asset register ./project ./actor.glb actor-model
+aivee asset inspect ./project actor-model
+```
+
+The JavaScript equivalents are `registerMediaAsset` or `registerMediaAssetAsync` and
+`inspectModelAsset(projectPath, assetId)`. The catalog stores `model3d`, a
+project-relative path, byte length and SHA-256. Inspection reads the file as data
+and returns counts, bounded node, mesh, skin, material and animation lists,
+animation durations, and embedded image dependencies. Each list reports whether
+it was truncated. Model assets are used through scene bindings.
+
+Add these fields to the occurrence's `scene3d` object alongside `source`.
+
+```json
+{
+  "assets": { "actor": { "assetId": "actor-model" } },
+  "animations": [
+    {
+      "id": "motion",
+      "target": "actor",
+      "clip": "Walk",
+      "startSeconds": 0.5,
+      "sourceOffsetSeconds": 0,
+      "rate": 1,
+      "loop": "repeat"
+    }
+  ]
+}
+```
+
+In `createScene({ scene, loadModel, ...context })`, call
+`scene.add(loadModel('actor'))` to attach the ready Three.js group. AIVEE loads
+and owns the model's resources for this occurrence. Release separately authored
+resources in `dispose()`. The engine seeks the model before calling your
+`renderAt`. Before the binding's start, it restores the model's original pose.
+At or after the start, it evaluates `sourceOffsetSeconds + (sourceTimeSeconds -
+startSeconds) * rate`. `repeat` wraps that value by the embedded clip duration
+and `hold` clamps it to the end. Starts and offsets use clip source time, which
+is preserved by timeline ranges. Each binding may select one uniquely named
+animation with a positive duration and playback rate.
+
+Use `set-scene-binding` with `trackId`, `clipId` and `bindingId` in a timeline
+edit or preview. For a model binding, `bindingId` is the alias passed to
+`loadModel` and the payload is `assetId`. For an animation binding, `bindingId`
+is the animation entry's `id` and the payload is `animation` with `target`,
+`clip`, `startSeconds`, `sourceOffsetSeconds`, `rate` and `loop`. Pass `null`
+as the payload to remove the binding. Pass `{ projectPath }` to the JavaScript
+edit and preview APIs. Templates preserve aliases and remap project asset IDs
+for each occurrence, including nested compositions. Package save and open
+verify declared model hashes. Use `asset relink` to replace a registered model
+and update its revision. Rendering still requires the applicable scene source
+digests through `trustedSceneDigests`.
+
+GLB v1 accepts one embedded BIN buffer, the default scene's core geometry and
+materials, optional embedded PNG or JPEG textures, and the
+`KHR_materials_unlit` extension. URIs, compressed geometry or texture
+extensions, and animated PNG are rejected. Interleaved vertex data must include
+complete r180 stride rows. Sparse accessors use packed scalar or vector data.
+Morph targets support position deltas and optional
+normal deltas. Skinned and rigid nodes require separate mesh definitions.
+Animation inspection flags clips that target nodes outside the
+default scene or animate weights above a descendant morph mesh.
+
+Validation caps each file at 32 MiB, JSON at 1 MiB with depth 48, texture edges
+at 4096 pixels, and estimated expanded data at 128 MiB per model. The estimate
+includes buffer view copies, accessors, textures and expanded geometry.
+A capture allows at most 128 MiB of distinct GLB files and 256 MiB across its
+model bindings including each instance's expanded data. Each scene occurrence
+supports 16 model bindings. The per-file limits include 4096 buffer views and
+accessors, 512 nodes and mesh primitives, 256 meshes and materials, 128 joints
+per skin, 32 skins, 32 images, 64 textures and animations, and 1024 animation
+channels. Inspection lists return at most 32 entries, with names capped at
+128 characters. Model errors report a stable `MODEL_…` code and an asset ID.

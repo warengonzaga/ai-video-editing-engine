@@ -17,8 +17,11 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
+import { modelError } from '../scene/glb.mjs';
+import { portableModelRecords, readTimelineModels } from '../scene/model-bindings.mjs';
 import { readTimelineScenes } from '../scene/sources.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
 import { readTimelineColorLuts } from './color-luts.mjs';
@@ -131,6 +134,33 @@ async function hashFile(path) {
   return hash.digest('hex');
 }
 
+function streamModel(file, asset) {
+  const hash = createHash('sha256');
+  let bytes = 0;
+  const source = createReadStream(file.fullPath, { start: 0, end: asset.sizeBytes });
+  const verified = new Transform({
+    transform(chunk, _encoding, callback) {
+      bytes += chunk.length;
+      if (bytes > asset.sizeBytes) {
+        callback(modelError('MODEL_INTEGRITY', asset.id, 'grew while writing the package'));
+        return;
+      }
+      hash.update(chunk);
+      callback(null, chunk);
+    },
+    flush(callback) {
+      callback(
+        bytes === asset.sizeBytes && hash.digest('hex') === asset.sha256
+          ? undefined
+          : modelError('MODEL_INTEGRITY', asset.id, 'changed while writing the package'),
+      );
+    },
+  });
+  source.on('error', (error) => verified.destroy(error));
+  verified.on('close', () => source.destroy());
+  return source.pipe(verified);
+}
+
 export async function saveProjectPackage(projectPath, packagePath) {
   const root = resolve(projectPath);
   const output = resolve(packagePath);
@@ -143,6 +173,9 @@ export async function saveProjectPackage(projectPath, packagePath) {
   validateTimeline(timeline);
   validateCompositionSources(root, timeline);
   readTimelineScenes(root, timeline);
+  const modelRecords = portableModelRecords(root, timeline);
+  readTimelineModels(root, { ...timeline, assets: modelRecords });
+  const models = new Map(modelRecords.map((asset) => [asset.path, asset]));
   const files = await projectFiles(root);
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   if (totalSize > MAX_TOTAL_BYTES) throw new RangeError('Project exceeds the 8 GiB package limit.');
@@ -151,12 +184,20 @@ export async function saveProjectPackage(projectPath, packagePath) {
   validateCompositionSources(root, timeline, packagedPaths);
   readTimelineScenes(root, timeline, packagedPaths);
   readTimelineColorLuts(root, timeline, packagedPaths);
+  const fileRecords = new Map(files.map((file) => [file.path, file]));
+  for (const asset of models.values()) {
+    const file = fileRecords.get(asset.path);
+    if (!file) throw modelError('MODEL_SOURCE_NOT_INCLUDED', asset.id, 'is not included in the portable project');
+    if (file.sha256 !== asset.sha256 || file.size !== asset.sizeBytes)
+      throw modelError('MODEL_INTEGRITY', asset.id, 'changed while planning the package');
+  }
   for (const asset of timeline.assets) {
     if (!packagedPaths.has(asset.path)) throw new Error(`Project is missing registered timeline asset: ${asset.path}`);
     for (const proxy of asset.proxies ?? [])
       if (!packagedPaths.has(proxy.path)) throw new Error(`Project is missing registered asset proxy: ${proxy.path}`);
   }
   const archive = new yazl.ZipFile();
+  archive.on('error', (error) => archive.outputStream.destroy(error));
   archive.addBuffer(
     Buffer.from(
       `${JSON.stringify(
@@ -172,12 +213,27 @@ export async function saveProjectPackage(projectPath, packagePath) {
     'manifest.json',
     { compress: true },
   );
-  for (const file of files)
-    archive.addReadStream(createReadStream(file.fullPath), `project/${file.path}`, {
-      size: file.size,
-      mode: 0o100000 | file.mode,
-      compress: false,
-    });
+  for (const file of files) {
+    const asset = models.get(file.path);
+    archive.addReadStreamLazy(
+      `project/${file.path}`,
+      {
+        size: file.size,
+        mode: 0o100000 | file.mode,
+        compress: false,
+      },
+      (callback) => {
+        const stream = asset ? streamModel(file, asset) : createReadStream(file.fullPath);
+        stream.on('error', (error) => archive.outputStream.destroy(error));
+        archive.outputStream.once('close', destroyStream);
+        stream.once('close', () => archive.outputStream.removeListener('close', destroyStream));
+        function destroyStream() {
+          stream.destroy();
+        }
+        callback(null, stream);
+      },
+    );
+  }
   mkdirSync(dirname(output), { recursive: true });
   const temporary = `${output}.${randomUUID()}.tmp`;
   try {
@@ -337,7 +393,8 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
     const lock = join(projectsDirectory, `.${slug}.aivee-open.lock`);
     let locked = false;
     try {
-      for (const [path, file] of expected) {
+      const metadataPaths = ['timeline.json', 'meta.json', 'assets/manifest.json'];
+      async function extract(path, file) {
         const target = join(stagedProject, ...path.split('/'));
         mkdirSync(dirname(target), { recursive: true });
         const actual = await streamEntry(zip, entries.get(`project/${path}`), target);
@@ -345,10 +402,36 @@ export async function openProjectPackage(packagePath, slug, options = {}) {
           throw new Error(`Integrity check failed for package file: ${path}`);
         chmodSync(target, file.mode);
       }
-      const timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
+      for (const path of metadataPaths) {
+        const file = expected.get(path);
+        if (file) {
+          if (file.size > MAX_PROJECT_JSON_BYTES)
+            throw new RangeError(`Package metadata exceeds the 16 MiB limit: ${path}`);
+          await extract(path, file);
+        }
+      }
+      let timeline;
+      let timelineReadError;
+      try {
+        timeline = readProjectJson(join(stagedProject, 'timeline.json'), 'Package timeline');
+      } catch (error) {
+        timelineReadError = error;
+      }
+      const models = portableModelRecords(stagedProject, timeline, expected);
+      for (const asset of models) {
+        const entry = expected.get(asset.path);
+        if (!entry) throw modelError('MODEL_SOURCE_NOT_INCLUDED', asset.id, 'is not included in the portable project');
+        if (entry.size !== asset.sizeBytes || entry.sha256 !== asset.sha256)
+          throw modelError('MODEL_INTEGRITY', asset.id, 'archive and project model records disagree');
+      }
+      for (const [path, file] of expected) {
+        if (!metadataPaths.includes(path)) await extract(path, file);
+      }
+      if (timelineReadError) throw timelineReadError;
       validateTimeline(timeline);
       validateCompositionSources(stagedProject, timeline, expected.keys());
       readTimelineScenes(stagedProject, timeline, expected.keys());
+      readTimelineModels(stagedProject, { ...timeline, assets: models }, expected.keys());
       readTimelineColorLuts(stagedProject, timeline, expected.keys());
       readProjectJson(join(stagedProject, 'meta.json'), 'Package metadata');
       for (const asset of timeline.assets) {

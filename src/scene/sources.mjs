@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } f
 import { createRequire } from 'node:module';
 import { join, posix, resolve } from 'node:path';
 import { isProjectRelativePath, resolveProjectSource } from '../project/composition-sources.mjs';
+import { validateSceneModels } from './model-bindings.mjs';
 
 const require = createRequire(import.meta.url);
 export const threeRuntime = require('./vendor/three-r180.json');
@@ -85,11 +86,15 @@ export function validateScene3d(projectPath, id) {
 }
 
 export function validateSceneInstance(instance, label) {
-  if (!isRecord(instance) || Object.keys(instance).some((key) => !['source', 'parameters'].includes(key)))
-    throw new TypeError(`${label} scene3d must contain source and optional parameters.`);
+  if (
+    !isRecord(instance) ||
+    Object.keys(instance).some((key) => !['source', 'parameters', 'assets', 'animations'].includes(key))
+  )
+    throw new TypeError(`${label} scene3d must contain source and may define parameters, assets, and animations.`);
   if (!isLocalScenePath(instance.source) || !instance.source.endsWith('.json'))
     throw new TypeError(`${label} scene3d source must be a project-relative JSON path.`);
   if (instance.parameters !== undefined) validateParameterOverrides(instance.parameters, label);
+  validateSceneModels(instance, label);
 }
 
 export function validateParameterOverrides(parameters, label) {

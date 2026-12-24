@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { probeWebgl, registerScenes } from './browser.mjs';
+import { createBrowserModels } from './browser-models.mjs';
+import { readTimelineModels } from './model-bindings.mjs';
 import { readTimelineScenes, resolveSceneParameters, sceneError, threeRuntime } from './sources.mjs';
 
 export function readTrustedScenes(root, timeline, trustedSceneDigests) {
@@ -20,26 +22,41 @@ export function readTrustedScenes(root, timeline, trustedSceneDigests) {
         `Review ${source} and supply its current sourceDigest (${sourceDigest}).`,
       );
   }
-  return scenes;
+  return { scenes, models: readTimelineModels(root, timeline, undefined, { capture: true }) };
 }
 
 const browserBootstrap = registerScenes.toString();
-export function sceneCaptureRevision(scenes) {
+const modelBootstrap = createBrowserModels.toString();
+const loaderSha256 = threeRuntime.gltfLoader.sha256;
+
+export function sceneCaptureRevision({ scenes, models }) {
   if (scenes.size === 0) return undefined;
   return {
     bundle: threeRuntime.sha256,
     adapter: createHash('sha256').update(browserBootstrap).update(probeWebgl.toString()).digest('hex'),
+    ...(models.size
+      ? {
+          modelLoader: loaderSha256,
+          modelAdapter: createHash('sha256').update(modelBootstrap).digest('hex'),
+          models: [...models].map(([id, { sha256 }]) => ({ id, sha256 })),
+        }
+      : {}),
     sources: [...scenes.values()].map(({ source, sourceDigest }) => ({ source, sourceDigest })),
     gpu: process.env.PRODUCER_BROWSER_GPU_MODE ?? 'software',
   };
 }
 
-export function createSceneCapture(root, scenes) {
+export function createSceneCapture(root, scenes, models = new Map()) {
   const bundle = readFileSync(new URL('./vendor/three-r180.js', import.meta.url));
   if (createHash('sha256').update(bundle).digest('hex') !== threeRuntime.sha256)
     throw sceneError('SCENE_RUNTIME_MISMATCH', 'Bundled Three.js failed its integrity check.');
+  const loader = models.size ? readFileSync(new URL('./vendor/gltf-loader-r180.js', import.meta.url)) : undefined;
+  if (loader && createHash('sha256').update(loader).digest('hex') !== loaderSha256)
+    throw sceneError('SCENE_RUNTIME_MISMATCH', 'Bundled GLTFLoader failed its integrity check.');
   const captureId = `aivee-capture.tmp-${randomUUID()}`;
   const bundlePath = `${captureId}-three.js`;
+  const loaderPath = `${captureId}-gltf.js`;
+  const modelIndices = new Map([...models.keys()].map((id, index) => [id, index]));
   const entry = `${captureId}.html`;
   const modules = [...scenes.values()];
   const moduleIndices = new Map(modules.map(({ source }, index) => [source, index]));
@@ -47,7 +64,9 @@ export function createSceneCapture(root, scenes) {
   const written = [];
   return {
     entry,
-    bundleTag: `<script src="${bundlePath}" data-aivee-three="${threeRuntime.revision}"></script>`,
+    bundleTag:
+      `<script src="${bundlePath}" data-aivee-three="${threeRuntime.revision}"></script>` +
+      (loader ? `<script src="${loaderPath}"></script>` : ''),
     addInstance(track, clip, original) {
       const module = moduleIndices.get(clip.scene3d.source);
       const id = `aivee-scene_${track.id}_${clip.id}`;
@@ -64,12 +83,29 @@ export function createSceneCapture(root, scenes) {
           inSeconds: wipeIn?.durationSeconds,
           outSeconds: wipeOut?.durationSeconds,
         };
+      const { assets, animations = [] } = clip.scene3d;
       instances.push({
         id,
         trackId: track.id,
         clipId: clip.id,
         module,
         parameters: resolveSceneParameters(modules[module].descriptor.parameters, clip.scene3d.parameters),
+        ...(assets && Object.keys(assets).length
+          ? {
+              bindings: Object.fromEntries(
+                Object.entries(assets).map(([name, { assetId }]) => [
+                  name,
+                  { index: modelIndices.get(assetId), assetId },
+                ]),
+              ),
+              animations: animations.map((animation) => ({
+                ...animation,
+                index: models
+                  .get(assets[animation.target].assetId)
+                  .animations.findIndex(({ name }) => name === animation.clip),
+              })),
+            }
+          : {}),
         transitions,
         durationSeconds: original.durationSeconds,
         animationSourceOffset: original.compositionTimeOffsetSeconds ?? 0,
@@ -83,14 +119,12 @@ export function createSceneCapture(root, scenes) {
         threeRevision: threeRuntime.revision,
         modules: modules.map(({ bytes }) => bytes.toString('base64')),
         instances,
+        models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()}${loader ? `,${modelBootstrap}` : ''});</script>`;
     },
     write(html) {
-      for (const [file, content] of [
-        [bundlePath, bundle],
-        [entry, html],
-      ]) {
+      for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {
         const path = join(root, file);
         writeFileSync(path, content, { flag: 'wx' });
         written.push(path);

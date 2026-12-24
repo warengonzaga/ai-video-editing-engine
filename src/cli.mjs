@@ -21,6 +21,7 @@ import { createSceneReviewPackAsync } from './media/scene-review.mjs';
 import { mixSfx } from './media/sfx-mix.mjs';
 import {
   createAssetProxyAsync,
+  inspectModelAsset,
   listProjectAssets,
   registerMediaAssetAsync,
   registerMediaAssetsAsync,
@@ -51,6 +52,7 @@ import {
   transcribeProject,
 } from './render/hyperframes.mjs';
 import { probeSceneWebgl } from './scene/doctor.mjs';
+import { readTimelineModels } from './scene/model-bindings.mjs';
 import { createScene3d, inspectScene3d, readTimelineScenes, validateScene3d } from './scene/sources.mjs';
 import { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 import { renderEditedProjectAsync } from './timeline/assemble.mjs';
@@ -315,6 +317,7 @@ async function main(args) {
     if (commandArgs[2] !== undefined) {
       readTimelineColorLuts(resolve(commandArgs[2]), timeline);
       readTimelineScenes(resolve(commandArgs[2]), timeline);
+      readTimelineModels(resolve(commandArgs[2]), timeline);
     }
     console.log('Timeline valid.');
     return;
@@ -632,6 +635,10 @@ async function main(args) {
       'Asset registration',
     );
     console.log(JSON.stringify(asset, null, 2));
+    return;
+  }
+  if (command === 'asset' && commandArgs[0] === 'inspect' && commandArgs.length === 3) {
+    console.log(JSON.stringify(inspectModelAsset(resolve(commandArgs[1]), commandArgs[2]), null, 2));
     return;
   }
   if (command === 'asset' && commandArgs[0] === 'list' && commandArgs.length === 2) {
@@ -988,6 +995,7 @@ async function main(args) {
   studio setup <studio-id> [--home <aivee-home>]
   studio project create <studio-id> <slug> [--home <aivee-home>] [canvas options]
   presets list | probe <media> | media support <media>
+  asset inspect <project> <modelAssetId>
   asset register <project> <media> [assetId] | asset register-many <project> <media>...
   asset unregister <project> <asset-id>
   asset verify <project>

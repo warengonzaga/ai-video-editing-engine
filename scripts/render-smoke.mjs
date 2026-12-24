@@ -30,8 +30,8 @@ import {
   timelineForRender,
 } from '../src/index.mjs';
 import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '../test/fixtures/composed-template.mjs';
-
 import { renderMixedSceneSmoke } from '../test/fixtures/mixed-scene.mjs';
+import { renderModelSmoke } from '../test/fixtures/model-render.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
@@ -85,6 +85,7 @@ const visualCueFrame = Math.round(audioCueTimelineSeconds * 24);
 try {
   await renderMixedSceneSmoke(root);
   await renderSceneLifecycleSmoke(root);
+  await renderModelSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

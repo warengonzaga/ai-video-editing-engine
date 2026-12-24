@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { readTimelineModels } from '../scene/model-bindings.mjs';
 import { readScene3d, resolveSceneParameters, validateParameterOverrides } from '../scene/sources.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
@@ -1066,9 +1067,43 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
     clip.scene3d.parameters = overrides;
     return validateTimeline(next);
   }
+  if (type === 'set-scene-binding') {
+    if (!projectPath) throw new TypeError('Setting a scene binding requires projectPath to validate model metadata.');
+    const { bindingId, assetId, animation } = operation;
+    if (
+      typeof bindingId !== 'string' ||
+      !/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/.test(bindingId) ||
+      (assetId === undefined) === (animation === undefined)
+    )
+      throw new TypeError('Supply a bindingId and exactly one assetId or animation. Use null to remove the binding.');
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    if (assetId !== undefined) {
+      const assets = { ...clip.scene3d.assets, [bindingId]: { assetId } };
+      if (assetId === null) delete assets[bindingId];
+      clip.scene3d.assets = assets;
+    } else {
+      const animations = clip.scene3d.animations ?? [];
+      const index = animations.findIndex(({ id }) => id === bindingId);
+      if (animation === null) {
+        if (index >= 0) animations.splice(index, 1);
+      } else {
+        if (!animation || typeof animation !== 'object' || Array.isArray(animation) || Object.hasOwn(animation, 'id'))
+          throw new TypeError('Supply an animation object keyed only by bindingId.');
+        const binding = { id: bindingId, ...animation };
+        if (index >= 0) animations[index] = binding;
+        else animations.push(binding);
+      }
+      clip.scene3d.animations = animations;
+    }
+    validateTimeline(next);
+    readTimelineModels(projectPath, next);
+    return next;
+  }
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, or set-overlay.',
   );
 }
 
