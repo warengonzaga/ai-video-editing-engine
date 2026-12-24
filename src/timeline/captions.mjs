@@ -24,20 +24,20 @@ if (el.dataset.wordHighlightColor) {
     }
     if (wordStart < 0) {
       const popDuration = Math.min(0.14, wordEnd - wordStart);
-      const elapsed = -wordStart;
+      const startProgress = -wordStart / popDuration;
+      const activePop = animation === 'pop' && startProgress < 1;
       const ease = gsap.parseEase('back.out(1.6)');
-      const startProgress = elapsed / popDuration;
-      const startEase = ease(startProgress);
-      const scale = animation === 'pop' && elapsed < popDuration ? 0.92 + 0.16 * startEase : 1.08;
+      const scale = activePop ? 0.92 + 0.16 * ease(startProgress) : 1.08;
       timeline.set(word, { color: highlightColor, scale }, 0);
-      if (animation === 'pop' && elapsed < popDuration) {
-        const remaining = popDuration - elapsed;
-        timeline.to(
+      if (activePop) {
+        timeline.fromTo(
           word,
+          { scale: 0.92 },
           {
             scale: 1.08,
-            duration: remaining,
-            ease: (progress) => (ease(startProgress + (1 - startProgress) * progress) - startEase) / (1 - startEase),
+            duration: popDuration + wordStart,
+            ease: (progress) => ease(startProgress + (1 - startProgress) * progress),
+            immediateRender: false,
           },
           0,
         );
