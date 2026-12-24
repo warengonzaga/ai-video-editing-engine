@@ -24,20 +24,20 @@ if (el.dataset.wordHighlightColor) {
     }
     if (wordStart < 0) {
       const popDuration = Math.min(0.14, wordEnd - wordStart);
-      const elapsed = -wordStart;
+      const startProgress = -wordStart / popDuration;
+      const activePop = animation === 'pop' && startProgress < 1;
       const ease = gsap.parseEase('back.out(1.6)');
-      const startProgress = elapsed / popDuration;
-      const startEase = ease(startProgress);
-      const scale = animation === 'pop' && elapsed < popDuration ? 0.92 + 0.16 * startEase : 1.08;
+      const startEase = activePop ? ease(startProgress) : 1;
+      const scale = 0.92 + 0.16 * startEase;
       timeline.set(word, { color: highlightColor, scale }, 0);
-      if (animation === 'pop' && elapsed < popDuration) {
-        const remaining = popDuration - elapsed;
+      if (activePop) {
+        // Use the original amplitude even if the remaining curve starts and ends at the same scale.
         timeline.to(
           word,
           {
-            scale: 1.08,
-            duration: remaining,
-            ease: (progress) => (ease(startProgress + (1 - startProgress) * progress) - startEase) / (1 - startEase),
+            scale: scale + 0.16,
+            duration: popDuration + wordStart,
+            ease: (progress) => ease(startProgress + (1 - startProgress) * progress) - startEase,
           },
           0,
         );
