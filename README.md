@@ -10,13 +10,13 @@
   AIVEE is a free, open-source (MIT) AI Video Editing Engine: an embeddable engine for apps, studios, and agent skills, including <a href="https://github.com/warengonzaga/explainer-studio">Explainer Studio</a>. External model and API services may have separate costs.
 </p>
 
-AI agents use the CLI, JavaScript API, or code to make targeted edits to an
-editable timeline and render previews. People direct the creative intent, review
-the result, and decide what to render. Agents can work with structured edits
-instead of operating a human timeline GUI.
+AI agents use the CLI or JavaScript API to inspect an editable timeline, propose
+structured edits, and render previews. People direct the creative intent,
+review the change, and decide what to render.
 
-Built with ChatGPT and Codex. Designed for AI agents that can use AIVEE's
-supported CLI or JavaScript API.
+Built with ChatGPT and Codex, AIVEE is designed for agents that can run its CLI
+or call its JavaScript API. Core editing and rendering run locally and are
+independent of the model provider or Studio using the engine.
 
 ## See the work
 
@@ -26,34 +26,34 @@ needing animated cursors or an elaborate GUI.
 
 ## ✨ Features
 
-- **Generic timeline:** editable video, audio, and overlay tracks with validated clips, transitions, keyframes, masks, region-scoped blur and pixelation, speech-bubble captions, keyword emphasis, and other overlays.
+- **Reviewable timeline edits** let agents inspect a bounded frame window or a specific clip, preview a structured diff, and apply a reviewed plan tied to the timeline revision. Editable tracks support transitions, 2D keyframes, masks, regional effects, and timed captions.
+- **SDR color grading** applies to video and still clips. Use per-clip settings or reusable presets for exposure, white balance, lift/gamma/gain, color curves, selective hue, and project-local 3D `.cube` LUTs.
+- **Native 3D scenes** render trusted, project-local Three.js code alongside 2D layers. Bind self-contained GLB models and their embedded animations, and edit declared camera, light, and object keyframes per scene occurrence. Capture requires WebGL2 in a compatible Chromium runtime.
 - **Executable project templates:** export a checksummed, versioned project package with typed input slots, then inspect, validate, and instantiate an independent editable project. See the [template workflow](docs/usage.md#reuse-an-editable-project-as-a-template) for the format, render settings, and reproducibility limits.
 - **Template composition:** compose reusable templates into one frame-aligned editable project and re-exportable template. Sections retain source files, editable tracks, clips, effects and slots; composition never executes template source.
 - **Portable projects:** save an editable project and its source files to a versioned `.aivee` archive, then reopen a separate writable copy and continue editing. This is project save/open, not template instantiation.
 - **Media workflow:** register and verify assets, create proxies and previews, inspect scenes, and plan reviewable B-roll edits.
 - **Studio workspaces:** initialize per-Studio libraries and create editable projects under a shared, user-selected AIVEE root.
 - **Audio and transcripts:** retime word-level transcripts, trim voiceover-only audio with optional join fades, place timed sound effects on a source, mix and master audio, apply fades and ducking, and export subtitle files.
-- **Rendering:** render MP4, WebM, MOV, GIF, or PNG sequences with progress, cancellation, output checks, and resumable capture checkpoints.
-- **Render QA:** measure flicker inside named frame regions and check that layers or caller boxes stay inside a configurable safe zone.
+- **Full and range renders** support timed captions and audio diagnostics. Export MP4, WebM, MOV, GIF, or PNG sequences. Async file renders can reuse completed capture after an interrupted final encode.
+- **Render QA** measures delivered audio loudness and true peak, checks frame-region flicker and safe zones, and validates explicitly selected layout constraints against an invisible canvas grid.
 - **Interchange and animation:** optional OpenTimelineIO support, generic timed image layers, and keyframes. Avatar art and speech-driven character animation are owned by consuming studios such as [Explainer Studio](https://github.com/warengonzaga/explainer-studio).
 - **AI-ready interfaces:** use the same versioned timeline through the CLI or JavaScript API; proposed content cuts remain reviewable before application.
 
 ## 🖥️ Platform Support
 
 Windows and Linux are supported. Windows has a local test and render-smoke
-baseline. Linux passed all 137 tests, the full render smoke, and the production
-dependency audit in a Debian Bookworm Docker container with Node.js 22, FFmpeg,
-and the HyperFrames headless browser. Container rendering used software
-graphics. Repository development now uses Bun. The published `aivee` command
+baseline. The earlier Debian Bookworm Docker baseline passed its 137-test
+suite, full render smoke, and production dependency audit with Node.js 22,
+FFmpeg, and the HyperFrames headless browser. Container rendering used software
+graphics. Repository development uses Bun. The published `aivee` command
 requires Node.js 22.19.0 or newer, matching the pinned HyperFrames runtime.
 
 Native macOS verification passed on released AIVEE v0.5.0, commit
 `bcd30f68ab00f129660c39788725e1a314d9bf18`, on one Apple Silicon M4 system
 running macOS 27.0.1 (26A434). The run used FFmpeg-full and ffprobe 9.1 with
 the `rubberband` filter. This verifies that specific Apple Silicon/macOS
-configuration. Intel Macs and other macOS versions remain untested; community
-verification is welcome. See the [recorded evidence and contributor checklist](https://github.com/warengonzaga/ai-video-editing-engine/blob/dev/docs/handoff.md#native-macos-verification)
-and [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2).
+configuration. See the [recorded evidence and contributor checklist](https://github.com/warengonzaga/ai-video-editing-engine/blob/dev/docs/handoff.md#native-macos-verification).
 
 ## 🚀 Getting Started
 
@@ -80,7 +80,7 @@ bun run new-video -- vertical-video 1080x1920 30 15
 bun src/cli.mjs presets list
 ```
 
-After the first release, install the CLI from npm with:
+Install the released CLI from npm:
 
 ```sh
 npm install --global aivee
@@ -110,6 +110,8 @@ Related references:
 
 - [Aspect ratio presets](docs/aspect-ratio-presets.md)
 - [Architecture and API boundaries](docs/architecture.md)
+- [Native scene, GLB, and keyframe workflows](docs/usage.md#native-threejs-scenes)
+- [Benchmark evidence](benchmarks/token-efficiency/README.md). The reported token differences cover a synthetic context lookup and one matched mute task. A repeated, end-to-end editing comparison is still open in [#69](https://github.com/warengonzaga/ai-video-editing-engine/issues/69).
 
 ## 🧪 Development and Validation
 
@@ -126,8 +128,9 @@ bun audit --omit=dev
 APIs this suite uses, including `t.skip()`, `t.after()`, and the `{ skip }`
 option, so the tests stay on `node:test` and `node:assert/strict`.
 
-`bun run check` is the Biome lint and format gate. `bun run lint` reports lint
-findings, and `bun run format` writes formatting changes. Biome covers
+`bun run check` runs Biome and Markdown lint. Run `bun run lint:markdown` to
+check the documentation by itself. `bun run lint` reports Biome lint findings,
+and `bun run format` writes formatting changes. Biome covers
 `src/`, `test/`, `scripts/`, and `package.json`.
 
 Build Flow runs on pull requests targeting `dev` or `main`, pushes to `dev` or
@@ -151,8 +154,8 @@ release decision.
 
 Report defects, request capabilities, or track platform validation through
 [GitHub Issues](https://github.com/warengonzaga/ai-video-editing-engine/issues).
-See [issue #2](https://github.com/warengonzaga/ai-video-editing-engine/issues/2)
-for open community verification of Intel Macs and other macOS versions.
+See [issue #55](https://github.com/warengonzaga/ai-video-editing-engine/issues/55)
+for the native Intel Mac verification checklist.
 
 ## 📄 License
 
