@@ -263,8 +263,9 @@ Use `aivee asset register <project> <model.glb> <asset-id>` and
 `aivee asset inspect <project> <asset-id>` with self-contained GLB assets.
 Use `set-scene-binding` for model and embedded animation bindings, and
 `set-scene-keyframes` for declared camera, light, or object channels. Query
-`view: "scene-controls"` with a `trackId` and `clipId` for one scene occurrence.
-Keyframes use scene source time. See the [native scene usage guide](../../docs/usage.md#native-threejs-scenes)
+`view: "scene-controls"` with `trackId`, `clipId`, and `sourceTimeSeconds`
+to sample one scene occurrence. Keyframes use scene source time. See the
+[native scene usage guide](../../docs/usage.md#native-threejs-scenes)
 for schemas, formats, and capture limits.
 
 ## Source-first animation and voiceover QA

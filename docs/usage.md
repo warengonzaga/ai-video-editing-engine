@@ -273,6 +273,10 @@ bun src/cli.mjs timeline render-range video-projects/my-video timeline.json 12.5
 bun src/cli.mjs render video-projects/my-video renders/frames high png-options.json
 ```
 
+If you use a nonstandard project rate with audio, check the delivered stream
+durations as well as the frame count. A 2D fixture at `8000/1001` fps rendered
+2.5025 seconds of video with 0.834 seconds of audio on the v0.6.0 baseline.
+
 `timeline render-range` renders a selected project-time window from the source
 timeline without editing it. Timed caption renders keep the complete in-flight
 caption layout and shift word highlighting to the selected project-time window.
@@ -1844,6 +1848,10 @@ aivee timeline render ./project ./project/timeline.json ./full.mp4 draft ./rende
 ```
 
 `previewTimelineAsync` renders a draft video for the requested time window. Full output and previews use the same scene timing, layer order, masks, transitions and compositing path. The WebGL2 diagnostic exercises a draw and pixel readback in a HyperFrames capture browser. It reports the runtime versions and a software, hardware, unknown or unavailable backend. Working software WebGL2 is supported. Render errors identify unavailable WebGL2, context loss, setup failure and draw failure. Install a compatible Chromium browser and FFmpeg before working offline.
+
+Each scene occurrence uses its own WebGL context in the capture page. Browser
+context and memory limits depend on the capture host. Use shorter range
+previews when reviewing a timeline with many scene occurrences.
 
 ### Scene controls and keyframes
 
