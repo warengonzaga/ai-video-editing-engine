@@ -25,12 +25,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reuse an intact completed capture after an interruption during final encoding, including when clip playback needs preprocessing (#66).
 
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- record narrow matched mute task (#43)
+- portable project save and open (.aivee)
+- add bundled AIVEE usage manual (#47)
+- compose editable templates (#44)
+
+### Changed
+
+- accept canonical evidence newline
+- lint benchmark documentation
+- preserve composed audio mixes (#78)
+- preserve resolved composition inputs (#77)
+- clarify template history behavior
+- compare complete nested instance render output
+- write synthetic timeline before template export
+- export render fixture before runtime state
+- clarify agent access and provenance
+- show code edits and rendered previews
+- enforce Markdown lint checks
+- foreground free AI editing value
+- clarify external service costs
+- clarify AI-first editing workflow
+- record native macOS verification (#54)
+
+### Fixed
+
+- isolate history for template instances
+- reject unresolved native composition sources
+- upgrade HyperFrames and preserve renders
+- update guide version in wrapped sentence
+- align guide version and block npm credentials
+
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- add executable project templates
+
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- add AIVEE command and tracks icon (#37)
+- add masked blur and pixelation effects (#35)
+
+### Changed
+
+- fix masked rendering and show the AIVEE mark (#38)
+
+## [0.3.0] - 2026-11-27
+
+### Added
+
+- add SFX cue mixing (#33)
+- trim audio-only sources with join fades (#30)
+- add region flicker and safe-zone checks (#28)
+- add keyword emphasis and keep hyphens intact (#26)
+
 ## [0.2.0] - 2026-11-14
 
 ### Added
 
-- Create a namespaced data directory for Studio-owned workflows inside Engine projects (#23).
+- return Studio data namespace from projects (#23)
+- add workspace setup commands
 
+## [0.1.1] - 2026-11-11
+
+### Changed
+
+- bump build-flow-action to v1.0.3 (#19)
+- run development on Bun and Biome (#18)
+- pad sidechain inputs so ducked music is not truncated (#17)
 
 ## [0.1.0] - 2026-11-09
 
