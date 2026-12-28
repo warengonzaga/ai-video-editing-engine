@@ -42,6 +42,7 @@ import {
 } from './project/templates.mjs';
 import { inspectAudioQuality } from './qa/audio-quality.mjs';
 import { inspectCanvasLayout } from './qa/canvas-layout.mjs';
+import { createFrameProof } from './qa/frame-proof.mjs';
 import { inspectRegionFlicker } from './qa/region-flicker.mjs';
 import { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
 import {
@@ -967,6 +968,20 @@ async function main(args) {
     if (!report.passed) process.exitCode = 1;
     return;
   }
+  if (command === 'qa' && commandArgs[0] === 'proof' && commandArgs.length >= 5 && commandArgs.length <= 6) {
+    const [, projectPath, timelinePath, outputPath, optionsPath, beforePath] = commandArgs;
+    const report = await runWithInterrupt(
+      (signal) =>
+        createFrameProof(projectPath, readJson(resolve(timelinePath)), outputPath, readJson(resolve(optionsPath)), {
+          ...(beforePath ? { before: readJson(resolve(beforePath)) } : {}),
+          signal,
+        }),
+      'Frame proof',
+    );
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.passed) process.exitCode = 1;
+    return;
+  }
   if (command === 'qa' && commandArgs[0] === 'audio' && commandArgs.length >= 2 && commandArgs.length <= 3) {
     const [, mediaPath, targetsPath] = commandArgs;
     const report = await runWithInterrupt(
@@ -1014,6 +1029,7 @@ async function main(args) {
   analyze <media> <provider-module.mjs> <new-analysis.json> [provider-options.json]
   detect-scenes <media> <new-analysis.json> [options.json]
   scene-review <media> <new-output-directory> [options.json]
+  qa proof <project> <timeline.json> <output-directory> <options.json> [before-timeline.json]
   qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa layout <timeline.json> <options.json> | qa audio <media> [targets.json]
   analysis-to-edl <analysis.json> <review-required-edl.json> [options.json]
   approve-edl <reviewed-edl.json> <new-approved-edl.json>

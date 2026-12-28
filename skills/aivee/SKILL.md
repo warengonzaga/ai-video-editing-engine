@@ -268,6 +268,27 @@ rules, range-local sidechain context, or mastering reanalysis. Use
 and true peak after rendering. With `resumeCheckpoint: true` in async render
 options, repeating an interrupted render can reuse completed browser capture.
 
+## Inspect exact rendered frames
+
+Run `aivee qa proof <project> <timeline.json> <new-output-dir> <options.json> [before-timeline.json]`
+for local visual evidence. Set `HYPERFRAMES_BROWSER_PATH` to a Chromium
+executable and check `render.frameProof` in `aivee capabilities`. Choose
+1–16 unique, zero-based indexes in `frames`. Add an integer pixel `crop`,
+`contactSheet: true`, or up to 24 ordered `replayFrames` from the selected
+frames per revision. The optional before timeline uses the same project
+inputs, canvas, and frame rate.
+
+The command saves silent PNG evidence and a versioned `manifest.json` with
+frame times, input and runtime identity, and file and decoded pixel hashes.
+A replay mismatch exits 1 and keeps the evidence. Pixel comparison describes
+the recorded environment. Use a new output directory outside the project.
+
+Each revision must align to whole frames and fit both limits, 300 frames
+and 250 million capture pixels. For example, a 1080×1920 timeline at 30 fps
+can cover up to 120 frames (4 seconds). Use a short, frame-aligned project
+or separately prepared excerpt for longer material. See the
+[frame proof guide](../../docs/frame-proof.md) for input and replay details.
+
 ## Render native 3D scenes
 
 Run `aivee scene init <project> <id>` to scaffold a local Three.js scene and
