@@ -35,6 +35,14 @@ test('commits immutable frame entries, verifies hits, and discards a corrupt ent
   writeFileSync(committed.files[0], Buffer.concat([PNG_1X1, Buffer.from('corrupt')]));
   assert.deepEqual(await store.lookup(span), { hit: false, reason: 'invalid-frame' });
   await assert.rejects(lstat(join(cacheRoot, 'entries', span.key)), { code: 'ENOENT' });
+
+  const repaired = await store.commit(span, [first, second], {
+    jobKey: 'recovery-job',
+    fps: { numerator: 30, denominator: 1 },
+  });
+  assert.equal(repaired.hit, true);
+  assert.equal(repaired.frameCount, 2);
+  assert.equal((await store.lookup(span)).hit, true);
 });
 
 test('enforces a single writer lease and refuses symlinked cache roots', async (context) => {

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createVideoProject, renderTimelineAsync } from '../src/index.mjs';
 
 test('cold and warm incremental timeline PNG renders preserve pixels and reuse a clean local cache', {
-  timeout: 180_000,
+  timeout: 300_000,
 }, async (context) => {
   const browser = [
     process.env.HYPERFRAMES_BROWSER_PATH,
@@ -35,7 +35,7 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     width: 320,
     height: 180,
     fps: 30,
-    durationSeconds: 2,
+    durationSeconds: 12,
     backgroundColor: '#14283c',
   });
   const timelinePath = join(project, 'timeline.json');
@@ -43,8 +43,8 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   timeline.tracks[2].clips.push({
     id: 'title',
     text: 'A stable title',
-    timelineStart: 0,
-    durationSeconds: 2,
+    timelineStart: 5,
+    durationSeconds: 20 / 30,
     x: 0.1,
     y: 0.35,
     width: 0.8,
@@ -66,7 +66,7 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     incremental: 'auto',
   });
   assert.equal(cold.incremental.mode, 'auto');
-  assert.equal(cold.incremental.capturedFrames, 60);
+  assert.equal(cold.incremental.capturedFrames, 360);
   assert.equal(cold.incremental.reusedFrames, 0);
   assert.deepEqual(readFileSync(join(project, 'index.html')), originalHtml);
   assert.deepEqual(readFileSync(join(project, 'meta.json')), originalMeta);
@@ -77,21 +77,43 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     workers: 1,
     incremental: 'auto',
   });
-  assert.equal(warm.incremental.cacheHits, 1);
-  assert.equal(warm.incremental.reusedFrames, 60);
+  assert.equal(warm.incremental.cacheHits, 3);
+  assert.equal(warm.incremental.reusedFrames, 360);
   assert.equal(warm.incremental.capturedFrames, 0);
   compareDirectories(continuous.output, warm.output);
 
+  const cacheEntries = join(project, 'renders', '.aivee-cache', 'v1', 'entries');
+  const firstCacheEntry = readdirSync(cacheEntries).find((name) => /^[a-f0-9]{64}$/.test(name));
+  assert.ok(firstCacheEntry);
+  const cachedFrame = join(cacheEntries, firstCacheEntry, '00000000.png');
+  writeFileSync(cachedFrame, Buffer.concat([readFileSync(cachedFrame), Buffer.from('corrupt')]));
+  const repaired = await renderTimelineAsync(project, timeline, join(root, 'repaired'), 'draft', {
+    format: 'png-sequence',
+    workers: 1,
+    incremental: 'auto',
+  });
+  assert.equal(repaired.incremental.cacheHits, 2);
+  assert.equal(repaired.incremental.cacheMisses, 1);
+  assert.equal(repaired.incremental.capturedFrames, 120);
+  assert.equal(repaired.incremental.reusedFrames, 240);
+  compareDirectories(continuous.output, repaired.output);
+
   timeline.tracks[2].clips[0].text = 'A revised title';
   writeTimeline(timelinePath, timeline);
+  const continuousEdited = await renderTimelineAsync(project, timeline, join(root, 'continuous-edited'), 'draft', {
+    format: 'png-sequence',
+    workers: 1,
+  });
   const edited = await renderTimelineAsync(project, timeline, join(root, 'edited'), 'draft', {
     format: 'png-sequence',
     workers: 1,
     incremental: 'auto',
   });
+  assert.equal(edited.incremental.cacheHits, 2);
   assert.equal(edited.incremental.cacheMisses, 1);
-  assert.equal(edited.incremental.capturedFrames, 60);
-  assert.equal(edited.incremental.reusedFrames, 0);
+  assert.equal(edited.incremental.capturedFrames, 120);
+  assert.equal(edited.incremental.reusedFrames, 240);
+  compareDirectories(continuousEdited.output, edited.output);
 });
 
 function writeTimeline(path, timeline) {

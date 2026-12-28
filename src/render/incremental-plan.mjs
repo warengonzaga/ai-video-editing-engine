@@ -54,7 +54,7 @@ export function planCapture({ timeline, renderSpec, profile, dependencies = {} }
     const dependenciesForSpan = active
       .filter((entry) => entry.start < end && entry.end > start)
       .map(({ track, clip, asset, start: clipStart, end: clipEnd }) => ({
-        track: { id: track.id, kind: track.kind, order: track.order, visible: track.visible, muted: track.muted },
+        track: { kind: track.kind, order: track.order, visible: track.visible, muted: track.muted },
         clip: canonicalClip(clip),
         asset: asset
           ? { id: asset.id, type: asset.type, sha256: dependencies.assetDigests?.[asset.id] ?? asset.sha256 }

@@ -15,13 +15,15 @@ export async function captureIncremental(context, plan, store, control) {
   let capturedFrames = 0;
   let reusedFrames = 0;
   let cacheBytes = 0;
-  const captureStarted = performance.now();
+  const stageTimes = { cacheVerifyMs: 0, captureMs: 0, commitMs: 0, assemblyMs: 0 };
   try {
     snapshotProject = await createProjectSnapshot(context.projectPath, context.timeline, staging, control);
     await store.prune();
     for (const [spanIndex, span] of plan.spans.entries()) {
       control.assertActive();
+      const lookupStarted = performance.now();
       const hit = context.mode === 'refresh' ? { hit: false, reason: 'refresh' } : await store.lookup(span);
+      stageTimes.cacheVerifyMs += performance.now() - lookupStarted;
       if (hit.hit) {
         hits += 1;
         reusedFrames += hit.frameCount;
@@ -31,7 +33,9 @@ export async function captureIncremental(context, plan, store, control) {
       }
       misses += 1;
       const destination = join(captureRoot, `${String(spanIndex).padStart(4, '0')}`);
+      const captureStarted = performance.now();
       const captured = await context.captureWindow(span, destination, snapshotProject);
+      stageTimes.captureMs += performance.now() - captureStarted;
       control.assertActive();
       if (captured.files.length !== span.end - span.start)
         throw incrementalError(
@@ -39,6 +43,7 @@ export async function captureIncremental(context, plan, store, control) {
           `Window ${span.start}–${span.end} returned ${captured.files.length} frames.`,
         );
       let committed;
+      const commitStarted = performance.now();
       try {
         committed = await store.commit(span, captured.files, {
           jobKey: plan.jobKey,
@@ -49,6 +54,8 @@ export async function captureIncremental(context, plan, store, control) {
         if (error.code === 'CACHE_INVALID_ENTRY')
           throw incrementalError('backend-mismatch', `Captured PNG validation failed: ${error.message}`);
         throw error;
+      } finally {
+        stageTimes.commitMs += performance.now() - commitStarted;
       }
       if (!committed.hit)
         throw incrementalError('backend-mismatch', `Could not verify captured window ${span.start}–${span.end}.`);
@@ -62,6 +69,7 @@ export async function captureIncremental(context, plan, store, control) {
         `Assembled frame count ${orderedFrames.length} does not match ${plan.frameCount}.`,
       );
     control.assertActive();
+    const assemblyStarted = performance.now();
     await mkdir(stagedOutput, { mode: 0o700 });
     for (let index = 0; index < orderedFrames.length; index++) {
       control.assertActive();
@@ -76,7 +84,7 @@ export async function captureIncremental(context, plan, store, control) {
       if (sha256(data) !== sha256(await readFile(destination)))
         throw incrementalError('backend-mismatch', 'A frame changed during assembly.');
     }
-    const captureMs = performance.now() - captureStarted;
+    stageTimes.assemblyMs += performance.now() - assemblyStarted;
     return {
       stagedOutput,
       summary: {
@@ -88,7 +96,7 @@ export async function captureIncremental(context, plan, store, control) {
         capturedFrames,
         reusedFrames,
         bytes: cacheBytes,
-        stageTimes: { captureMs, totalMs: performance.now() - startedAt },
+        stageTimes: { ...stageTimes, totalMs: performance.now() - startedAt },
       },
     };
   } catch (error) {

@@ -40,6 +40,20 @@ test('plans exact frame coverage and localizes static text dependencies to inter
   assert.equal(updated.spans[0].key, plan.spans[0].key);
   assert.notEqual(updated.spans[1].key, plan.spans[1].key);
   assert.equal(updated.spans[2].key, plan.spans[2].key);
+
+  const regeneratedIds = structuredClone(timeline);
+  regeneratedIds.tracks[2].id = 'regenerated-track-id';
+  for (const clip of regeneratedIds.tracks[2].clips) clip.id = `new-${clip.id}`;
+  const stable = planCapture({
+    timeline: regeneratedIds,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-a' },
+  });
+  assert.deepEqual(
+    stable.spans.map(({ key }) => key),
+    plan.spans.map(({ key }) => key),
+  );
 });
 
 test('uses rational frame indexes and refuses durations or visual dependencies outside the certified profile', () => {
