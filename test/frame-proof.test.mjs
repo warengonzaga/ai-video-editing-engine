@@ -103,3 +103,40 @@ test('CLI proves rational frame indexes, before and after, crops and ordered ind
   assert.equal(duplicate.status, 1);
   assert.match(duplicate.stderr, /Output already exists/);
 });
+
+test('CLI capabilities and guide publish proof requirements and capture limits', () => {
+  const env = { ...process.env };
+  delete env.HYPERFRAMES_BROWSER_PATH;
+  delete env.PRODUCER_HEADLESS_SHELL_PATH;
+  const run = (command) => {
+    const result = spawnSync(process.execPath, [cli, command], { encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const { frameProof, outputs } = JSON.parse(run('capabilities')).render;
+  assert.equal(frameProof.available, false);
+  assert.equal(frameProof.browser.configured, false);
+  assert.deepEqual(frameProof.browser.environmentVariables, [
+    'HYPERFRAMES_BROWSER_PATH',
+    'PRODUCER_HEADLESS_SHELL_PATH',
+  ]);
+  assert.equal(frameProof.manifestSchemaVersion, 1);
+  assert.equal(frameProof.wholeFrameDurationRequired, true);
+  assert.equal(frameProof.maxFramesPerRevision, 300);
+  assert.equal(frameProof.maxCapturePixelsPerRevision, 250_000_000);
+  assert.equal(frameProof.maxSelectedFrames, 16);
+  assert.equal(frameProof.maxReplayRequestsPerRevision, 24);
+  assert.equal(frameProof.timeoutSeconds, 300);
+  assert.equal(typeof outputs.mp4.defaultCodecAvailable, 'boolean');
+
+  const guide = run('guide');
+  for (const field of [
+    'qa proof',
+    'render.frameProof',
+    'HYPERFRAMES_BROWSER_PATH',
+    '250 million',
+    '4 seconds',
+    'replayFrames',
+  ])
+    assert(guide.includes(field), `Guide is missing ${field}`);
+});

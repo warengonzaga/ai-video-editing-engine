@@ -9,6 +9,7 @@ import { hashFileSync } from '../files.mjs';
 import { frameRateNumber, normalizeFrameRate } from '../media/frame-rate.mjs';
 import { frameToSeconds } from '../media/frame-time.mjs';
 import { fingerprintRenderProject } from '../render/checkpoints.mjs';
+import { FRAME_PROOF_BROWSER_ENV, FRAME_PROOF_LIMITS } from '../render/frame-proof-limits.mjs';
 import { runProcess } from '../render/process.mjs';
 import { renderTimelineAsync, renderTimelineRangeAsync } from '../timeline/render.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
@@ -16,8 +17,6 @@ import { validateTimeline } from '../timeline/validate.mjs';
 const require = createRequire(import.meta.url);
 const EXCLUDED = new Set(['.git', '.aive-checkpoints', '.hyperframes', 'node_modules', 'renders']);
 const PROFILE = { quality: 'draft', format: 'png-sequence', workers: 1, lowMemoryMode: false, useProxies: false };
-const MAX_FRAMES = 300;
-const MAX_PIXELS = 250_000_000;
 
 /** Capture local visual evidence from an isolated copy of an Engine project. */
 export async function createFrameProof(projectPath, timeline, outputPath, options, { before, signal } = {}) {
@@ -39,7 +38,7 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
     if (error.code !== 'ENOENT') throw error;
   }
 
-  const control = AbortSignal.timeout(300_000);
+  const control = AbortSignal.timeout(FRAME_PROOF_LIMITS.timeoutSeconds * 1000);
   const deadline = signal ? AbortSignal.any([signal, control]) : control;
   const runtime = await readRuntime(deadline);
   const work = await mkdtemp(join(tmpdir(), 'aivee-proof-'));
@@ -100,7 +99,11 @@ function proofSettings(timeline, options) {
   const frameCount = Math.round(durationFrames);
   if (Math.abs(durationFrames - frameCount) > 1e-6)
     throw new TypeError('Frame proof requires a project duration aligned to a whole number of frames.');
-  if (frameCount < 1 || frameCount > MAX_FRAMES || width * height * frameCount > MAX_PIXELS)
+  if (
+    frameCount < 1 ||
+    frameCount > FRAME_PROOF_LIMITS.maxFramesPerRevision ||
+    width * height * frameCount > FRAME_PROOF_LIMITS.maxCapturePixelsPerRevision
+  )
     throw new TypeError('Frame proof supports 1–300 project frames and up to 250 million capture pixels per revision.');
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw new TypeError('Frame proof requires an options object.');
@@ -112,12 +115,16 @@ function proofSettings(timeline, options) {
   if (
     !Array.isArray(frames) ||
     frames.length < 1 ||
-    frames.length > 16 ||
+    frames.length > FRAME_PROOF_LIMITS.maxSelectedFrames ||
     new Set(frames).size !== frames.length ||
     frames.some((frame) => !Number.isSafeInteger(frame) || frame < 0 || frame >= frameCount)
   )
     throw new TypeError('Frame proof frames must contain 1–16 unique in-range project frame indexes.');
-  if (!Array.isArray(replayFrames) || replayFrames.length > 24 || replayFrames.some((frame) => !frames.includes(frame)))
+  if (
+    !Array.isArray(replayFrames) ||
+    replayFrames.length > FRAME_PROOF_LIMITS.maxReplayRequestsPerRevision ||
+    replayFrames.some((frame) => !frames.includes(frame))
+  )
     throw new TypeError('replayFrames must contain up to 24 selected frame indexes in request order.');
   if (typeof contactSheet !== 'boolean') throw new TypeError('contactSheet must be a boolean.');
   if (
@@ -149,8 +156,7 @@ function proofSettings(timeline, options) {
 }
 
 async function readRuntime(signal) {
-  const override = process.env.HYPERFRAMES_BROWSER_PATH;
-  const producerOverride = process.env.PRODUCER_HEADLESS_SHELL_PATH;
+  const [override, producerOverride] = FRAME_PROOF_BROWSER_ENV.map((key) => process.env[key]);
   if (!override && !producerOverride)
     throw new TypeError('Set HYPERFRAMES_BROWSER_PATH to an installed Chromium binary for frame proof.');
   const browser = await realpath(override ?? producerOverride);

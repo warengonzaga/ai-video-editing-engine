@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   listFfmpegDecoders,
@@ -8,6 +9,7 @@ import {
 } from './media/ffmpeg-capabilities.mjs';
 import { CANVAS_PRESETS } from './project/presets.mjs';
 import { SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
+import { FRAME_PROOF_BROWSER_ENV, FRAME_PROOF_LIMITS } from './render/frame-proof-limits.mjs';
 
 const require = createRequire(import.meta.url);
 const VIDEO_ENCODERS = Object.freeze({
@@ -64,6 +66,8 @@ export function getEngineCapabilities(options = {}) {
   const renderRuntimeAvailable = nodeMajor >= 22 && ffmpeg.available && ffprobe.available && hyperframes && gsap;
   const supportsFilter = (name) => filters.has(name);
   const supportsEncoder = (name) => encoders.has(name);
+  const proofBrowser = frameProofBrowserConfigured();
+  const frameProofAvailable = renderRuntimeAvailable && proofBrowser && supportsFilter('format');
   const colorProfiles = {
     rec709: { available: supportsFilter('colorspace'), formats: ['mp4', 'mov', 'webm'] },
     'rec2020-sdr': { available: supportsFilter('colorspace'), formats: ['mp4', 'mov', 'webm'] },
@@ -354,6 +358,26 @@ export function getEngineCapabilities(options = {}) {
           acceptedHexDigits: [3, 4, 6, 8],
         },
       },
+      frameProof: {
+        available: frameProofAvailable,
+        command: 'qa proof',
+        manifestSchemaVersion: 1,
+        output: 'png',
+        audio: false,
+        crop: frameProofAvailable && supportsEncoder('png') && supportsFilter('crop'),
+        contactSheet:
+          frameProofAvailable && supportsEncoder('png') && ['scale', 'pad', 'setsar', 'xstack'].every(supportsFilter),
+        beforeAfter: true,
+        independentRangeReplay: true,
+        decodedPixelComparison: 'same-environment',
+        wholeFrameDurationRequired: true,
+        browser: {
+          configured: proofBrowser,
+          explicitPathRequired: true,
+          environmentVariables: [...FRAME_PROOF_BROWSER_ENV],
+        },
+        ...FRAME_PROOF_LIMITS,
+      },
       canvasPresets: CANVAS_PRESETS.map(({ id, aspectRatio, width, height, platforms }) => ({
         id,
         aspectRatio,
@@ -381,6 +405,16 @@ export function getEngineCapabilities(options = {}) {
     },
     requiredToolsReady: nodeMajor >= 22 && ffmpeg.available && ffprobe.available && hyperframes && gsap,
   };
+}
+
+function frameProofBrowserConfigured() {
+  const paths = FRAME_PROOF_BROWSER_ENV.map((key) => process.env[key]).filter(Boolean);
+  if (paths.length === 0 || !paths.every(existsSync)) return false;
+  try {
+    return new Set(paths.map((path) => realpathSync(path))).size === 1;
+  } catch {
+    return false;
+  }
 }
 
 function inspectCommand(command, args = ['-version']) {
