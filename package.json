@@ -25,6 +25,7 @@
     "LICENSE",
     "docs/architecture.md",
     "docs/usage.md",
+    "docs/frame-proof.md",
     "docs/releasing.md",
     "docs/aspect-ratio-presets.md",
     "CHANGELOG.md",

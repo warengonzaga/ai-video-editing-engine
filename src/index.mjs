@@ -61,6 +61,7 @@ export {
 } from './project/templates.mjs';
 export { inspectAudioQuality } from './qa/audio-quality.mjs';
 export { inspectCanvasLayout } from './qa/canvas-layout.mjs';
+export { createFrameProof } from './qa/frame-proof.mjs';
 export { listSafeZonePresets, SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 export { inspectRegionFlicker } from './qa/region-flicker.mjs';
 export { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
