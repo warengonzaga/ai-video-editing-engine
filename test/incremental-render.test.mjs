@@ -65,7 +65,7 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     workers: 1,
     incremental: 'auto',
   });
-  assert.equal(cold.incremental.mode, 'auto');
+  assert.equal(cold.incremental.mode, 'auto', JSON.stringify(cold.incremental));
   assert.equal(cold.incremental.capturedFrames, 360);
   assert.equal(cold.incremental.reusedFrames, 0);
   assert.deepEqual(readFileSync(join(project, 'index.html')), originalHtml);
