@@ -3,10 +3,12 @@ import { frameToSeconds } from '../media/frame-time.mjs';
 import { sampleVisualProperty, sampleVisualPropertyFromBase } from '../timeline/keyframes.mjs';
 import { createCanvasLayout, snapCanvasBounds } from '../timeline/layout.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
+import {
+  CANVAS_LAYOUT_LIMITS,
+  CANVAS_LAYOUT_PREFLIGHT_RULES,
+  CANVAS_LAYOUT_STATIC_RULES,
+} from './canvas-layout-limits.mjs';
 import { axisAlignedBounds } from './frame-rect.mjs';
-
-const PREFLIGHT_TYPES = new Set(['bounds', 'overlap', 'spacing', 'short-lived', 'motion']);
-const MAX_PREFLIGHT_SAMPLES = 18000;
 
 const CONSTRAINT_KEYS = new Set([
   'type',
@@ -58,10 +60,10 @@ export function inspectCanvasLayout(timeline, options = {}) {
     const excluded = new Set(constraint.exceptions ?? []);
     const selected = constraint.clipIds.filter((id) => !excluded.has(id)).map((id) => ({ id, ...clips.get(id) }));
     const minimumSelected = minimumClipsFor(constraint.type);
-    const preflight = PREFLIGHT_TYPES.has(constraint.type);
+    const preflight = CANVAS_LAYOUT_PREFLIGHT_RULES.includes(constraint.type);
     if (preflight) {
       preflightSamples += constraint.projectFrames.length * Math.max(1, selected.length);
-      if (preflightSamples > MAX_PREFLIGHT_SAMPLES)
+      if (preflightSamples > CANVAS_LAYOUT_LIMITS.maxPreflightClipFrameSamples)
         throw new TypeError('Canvas layout preflight exceeds 18000 clip-frame samples.');
     }
     if (selected.length > 0 && selected.length < minimumSelected) {
@@ -267,7 +269,7 @@ function validateConstraint(constraint, index, clips, project) {
   for (const key of Object.keys(constraint))
     if (!CONSTRAINT_KEYS.has(key))
       throw new TypeError(`Canvas layout constraint ${index} has unsupported field ${key}.`);
-  if (!['grid', 'align', 'distribution'].includes(constraint.type) && !PREFLIGHT_TYPES.has(constraint.type))
+  if (!CANVAS_LAYOUT_STATIC_RULES.includes(constraint.type) && !CANVAS_LAYOUT_PREFLIGHT_RULES.includes(constraint.type))
     throw new TypeError(`Canvas layout constraint ${index} has unknown type.`);
   const minimumClips = minimumClipsFor(constraint.type);
   if (
@@ -313,7 +315,7 @@ function validateConstraint(constraint, index, clips, project) {
     if (
       !Array.isArray(constraint.projectFrames) ||
       constraint.projectFrames.length === 0 ||
-      constraint.projectFrames.length > 18000 ||
+      constraint.projectFrames.length > CANVAS_LAYOUT_LIMITS.maxProjectFramesPerConstraint ||
       new Set(constraint.projectFrames).size !== constraint.projectFrames.length ||
       constraint.projectFrames.some((frame) => !Number.isSafeInteger(frame) || frame < 0 || frame >= frameCount)
     ) {
@@ -328,7 +330,7 @@ function validateConstraint(constraint, index, clips, project) {
   ) {
     throw new TypeError(`Canvas layout constraint ${index} tolerancePixels must be non-negative.`);
   }
-  if (PREFLIGHT_TYPES.has(constraint.type)) {
+  if (CANVAS_LAYOUT_PREFLIGHT_RULES.includes(constraint.type)) {
     validatePreflight(constraint, project, index);
     return;
   }
@@ -371,7 +373,12 @@ function validatePreflight(rule, project, index) {
     throw invalid('minPixels');
   if (type === 'motion' && (!Number.isFinite(rule.maxPixelsPerFrame) || rule.maxPixelsPerFrame <= 0))
     throw invalid('maxPixelsPerFrame');
-  if (type === 'short-lived' && (!Number.isSafeInteger(rule.minFrames) || rule.minFrames < 2 || rule.minFrames > 120))
+  if (
+    type === 'short-lived' &&
+    (!Number.isSafeInteger(rule.minFrames) ||
+      rule.minFrames < CANVAS_LAYOUT_LIMITS.minShortLivedThresholdFrames ||
+      rule.minFrames > CANVAS_LAYOUT_LIMITS.maxShortLivedThresholdFrames)
+  )
     throw invalid('minFrames (expected 2–120)');
   if (rule.intentionalOverlap !== undefined && typeof rule.intentionalOverlap !== 'boolean')
     throw invalid('intentionalOverlap');
@@ -379,7 +386,7 @@ function validatePreflight(rule, project, index) {
     const frameCount = Math.round(project.durationSeconds * frameRateNumber(project.fps));
     if (
       !Array.isArray(rule.expectedCuts) ||
-      rule.expectedCuts.length > MAX_PREFLIGHT_SAMPLES ||
+      rule.expectedCuts.length > CANVAS_LAYOUT_LIMITS.maxProjectFramesPerConstraint ||
       rule.expectedCuts.some((frame) => !Number.isSafeInteger(frame) || frame < 1 || frame >= frameCount)
     )
       throw invalid('expectedCuts');

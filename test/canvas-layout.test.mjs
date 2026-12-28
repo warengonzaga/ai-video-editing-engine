@@ -402,3 +402,45 @@ test('overlap tolerance uses the actual intersection of a contained rectangle', 
   assert(Math.abs(result.diagnostics[0].overlapPixels.height - 10) < 1e-8);
   assert.equal(inspectCanvasLayout(input, { constraints: [{ ...rule, tolerancePixels: 11 }] }).passed, true);
 });
+
+test('CLI capabilities and guide describe the layout clocks, preflight rules and bounds', () => {
+  const run = (command) => {
+    const result = spawnSync(process.execPath, [cliPath, command], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const { layout, flicker, safeZone } = JSON.parse(run('capabilities')).media.regionQuality;
+  assert.equal(layout.available, true);
+  assert.equal(layout.schemaVersion, 1);
+  assert.deepEqual(layout.staticAndClipLocalRules, ['grid', 'align', 'distribution']);
+  assert.deepEqual(layout.projectFrameRules, [
+    'grid',
+    'align',
+    'distribution',
+    'bounds',
+    'overlap',
+    'spacing',
+    'short-lived',
+    'motion',
+  ]);
+  assert.deepEqual(layout.unsupportedProjectFrameSubjects, ['composition', 'scene3d']);
+  assert.equal(layout.maxProjectFramesPerConstraint, 18_000);
+  assert.equal(layout.maxPreflightClipFrameSamples, 18_000);
+  assert.equal(layout.maxShortLivedThresholdFrames, 120);
+  assert.equal(layout.expectedCutsRule, 'motion');
+  assert.equal(layout.intentionalOverlapRule, 'overlap');
+  assert.equal(typeof flicker.available, 'boolean');
+  assert.equal(safeZone.defaultPreset, 'title-safe');
+
+  const guide = run('guide');
+  for (const field of [
+    'projectFrames',
+    'sampleTimes',
+    'short-lived',
+    'expectedCuts',
+    'intentionalOverlap',
+    '18,000',
+    'passed: null',
+  ])
+    assert(guide.includes(field), `Guide is missing ${field}`);
+});

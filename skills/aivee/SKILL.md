@@ -111,11 +111,26 @@ For video or still clips, use `set-color-grade` to apply an SDR grade or a
 preset from `set-color-grade-presets`. Keep `.cube` LUT files inside the
 project and declare the LUT color space as `srgb` or `linear-srgb`. Use
 `aivee qa layout <timeline.json> <options.json>` to check selected canvas
-alignment, spacing, or snapping rules. Use a constraint's `projectFrames`
-for simultaneous clip placement at zero-based project frames, rather than
-`sampleTimes` for independent clip-local times. Review incomplete coverage
-(`passed: null`) instead of treating it as a successful QA pass. Layout checks
-leave rendered pixels and the timeline unchanged.
+alignment, equal spacing, or grid snapping with `align`, `distribution`,
+or `grid`. Set a constraint's `projectFrames` for simultaneous placement
+at zero-based project frames, or `sampleTimes` for independent clip-local
+samples. Use only one clock per constraint.
+
+Project frames also support `bounds` for overflow and edge padding,
+`overlap` and `spacing` for an explicitly named clip pair, `short-lived`
+for visible runs that start on a sampled frame, and `motion` for placement
+jumps from the previous frame. Set `minPixels` for padding or minimum
+spacing, `minFrames` (2–120) for short runs, or `maxPixelsPerFrame` for
+motion. Use `severity: "warning"` for advisory findings. Set
+`expectedCuts` to exempt exact motion frames and `intentionalOverlap: true`
+to exempt one overlap pair.
+
+Use at most 18,000 project frames per constraint and 18,000 combined
+clip-frame samples for the preflight rules. Opaque compositions and 3D
+scenes have unsupported placement coverage. An incomplete check without
+an error reports `passed: null` and exits 1. These read-only checks measure
+placement geometry. Use rendered evidence for masks, fades, pixel clipping,
+and visual quality.
 
 ## Templates, composition, and rendering
 
