@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -15,7 +15,15 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
-  ].find((candidate) => candidate && existsSync(candidate));
+  ].find((candidate) => {
+    if (!candidate || !existsSync(candidate)) return false;
+    try {
+      const info = lstatSync(candidate);
+      return info.isFile() && !info.isSymbolicLink();
+    } catch {
+      return false;
+    }
+  });
   if (!browser) return context.skip('A local Chromium browser is not installed.');
 
   const root = mkdtempSync(join(tmpdir(), 'aive-incremental-render-'));
