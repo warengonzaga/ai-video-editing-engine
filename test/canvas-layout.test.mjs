@@ -390,3 +390,15 @@ test('preflight reports scoped placement, spacing, duration and motion at exact 
     ['intentional-overlap', 'expected-cut'],
   );
 });
+
+test('overlap tolerance uses the actual intersection of a contained rectangle', () => {
+  const input = timeline({
+    clips: [object('outer', 0.1, 0.1, 0.5, 0.5), object('inner', 0.2, 0.2, 0.01, 0.02)],
+  });
+  const rule = { type: 'overlap', clipIds: ['outer', 'inner'], projectFrames: [0] };
+  const result = inspectCanvasLayout(input, { constraints: [rule] });
+  assert.equal(result.passed, false);
+  assert(Math.abs(result.diagnostics[0].overlapPixels.width - 10) < 1e-8);
+  assert(Math.abs(result.diagnostics[0].overlapPixels.height - 10) < 1e-8);
+  assert.equal(inspectCanvasLayout(input, { constraints: [{ ...rule, tolerancePixels: 11 }] }).passed, true);
+});

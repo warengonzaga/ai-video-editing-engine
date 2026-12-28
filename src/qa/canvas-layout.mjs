@@ -179,8 +179,8 @@ function inspectPreflight(subjects, rule, project, frame, findings) {
   });
   if (rule.type === 'overlap' || rule.type === 'spacing') {
     const [{ rect: a }, { rect: b }] = rects;
-    const gapX = Math.max(a.x - b.right, b.x - a.right);
-    const gapY = Math.max(a.y - b.bottom, b.y - a.bottom);
+    const gapX = Math.max(a.x, b.x) - Math.min(a.right, b.right);
+    const gapY = Math.max(a.y, b.y) - Math.min(a.bottom, b.bottom);
     const tolerance = rule.tolerancePixels ?? 1;
     if (rule.type === 'overlap' && gapX < -tolerance && gapY < -tolerance)
       findings.push({ code: 'overlap', layers: rects, overlapPixels: { width: -gapX, height: -gapY } });
