@@ -1,3 +1,5 @@
+import { frameRateNumber } from '../media/frame-rate.mjs';
+import { frameToSeconds } from '../media/frame-time.mjs';
 import { sampleVisualProperty } from '../timeline/keyframes.mjs';
 import { createCanvasLayout, snapCanvasBounds } from '../timeline/layout.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
@@ -11,6 +13,7 @@ const CONSTRAINT_KEYS = new Set([
   'horizontal',
   'vertical',
   'sampleTimes',
+  'projectFrames',
   'tolerancePixels',
 ]);
 
@@ -37,34 +40,79 @@ export function inspectCanvasLayout(timeline, options = {}) {
     }
   }
   const diagnostics = [];
+  const projectFrameSamples = [];
+  let incomplete = false;
   options.constraints.forEach((constraint, index) => {
-    validateConstraint(constraint, index, clips);
+    validateConstraint(constraint, index, clips, timeline.project);
     const excluded = new Set(constraint.exceptions ?? []);
     const selected = constraint.clipIds.filter((id) => !excluded.has(id)).map((id) => ({ id, ...clips.get(id) }));
     const minimumSelected = constraint.type === 'grid' ? 1 : constraint.type === 'distribution' ? 3 : 2;
     if (selected.length > 0 && selected.length < minimumSelected) {
       throw new TypeError(`Canvas layout constraint ${index} has too few non-exempt clip ids.`);
     }
+    if (constraint.projectFrames !== undefined) {
+      let checked = false;
+      for (const projectFrame of constraint.projectFrames) {
+        const time = frameToSeconds(projectFrame, timeline.project.fps);
+        const active = selected.filter((subject) => activeAt(subject, projectFrame, timeline.project.fps));
+        const sample = { constraintIndex: index, projectFrame, timeSeconds: time, clipIds: active.map(({ id }) => id) };
+        if (active.length < minimumSelected) {
+          projectFrameSamples.push({ ...sample, status: 'not-applicable' });
+          continue;
+        }
+        const unsupportedClipIds = active.filter(({ clip }) => clip.composition || clip.scene3d).map(({ id }) => id);
+        if (unsupportedClipIds.length > 0) {
+          incomplete = true;
+          projectFrameSamples.push({ ...sample, status: 'unsupported', unsupportedClipIds });
+          continue;
+        }
+        checked = true;
+        const sampled = active.map((subject) => ({
+          ...subject,
+          bounds: boundsAt(subject.track, subject.clip, Math.max(0, time - subject.clip.timelineStart)),
+        }));
+        const findings = [];
+        inspectConstraint(sampled, constraint, index, layout, timeline.project, null, findings);
+        diagnostics.push(...findings.map((finding) => ({ ...finding, projectFrame, timeSeconds: time })));
+        projectFrameSamples.push({ ...sample, status: 'checked', passed: findings.length === 0 });
+      }
+      if (!checked) incomplete = true;
+      return;
+    }
     for (const time of constraint.sampleTimes ?? [null]) {
       const sampled = selected.map((subject) => ({ ...subject, bounds: boundsAt(subject.track, subject.clip, time) }));
-      if (constraint.type === 'grid') inspectGrid(sampled, constraint, index, layout, time, diagnostics);
-      if (constraint.type === 'align')
-        inspectAlignment(sampled, constraint, index, timeline.project, time, diagnostics);
-      if (constraint.type === 'distribution')
-        inspectDistribution(sampled, constraint, index, timeline.project, time, diagnostics);
+      inspectConstraint(sampled, constraint, index, layout, timeline.project, time, diagnostics);
     }
   });
   return {
     schemaVersion: 1,
     kind: 'canvas-layout',
-    passed: diagnostics.length === 0,
+    passed: diagnostics.length > 0 ? false : incomplete ? null : true,
     frame: { width: timeline.project.width, height: timeline.project.height },
     layout,
     diagnostics,
+    ...(projectFrameSamples.length === 0 ? {} : { projectFrameSamples }),
   };
 }
 
-function validateConstraint(constraint, index, clips) {
+function inspectConstraint(sampled, constraint, index, layout, frame, time, diagnostics) {
+  if (constraint.type === 'grid') inspectGrid(sampled, constraint, index, layout, time, diagnostics);
+  if (constraint.type === 'align') inspectAlignment(sampled, constraint, index, frame, time, diagnostics);
+  if (constraint.type === 'distribution') inspectDistribution(sampled, constraint, index, frame, time, diagnostics);
+}
+
+function activeAt({ track, clip }, frame, fps) {
+  if (track.visible === false || clip.enabled === false) return false;
+  const rate = frameRateNumber(fps);
+  // Match safe-zone QA's half-open rendered frame span.
+  const start = Math.ceil(clip.timelineStart * rate - 1e-9);
+  const end = Math.ceil((clip.timelineStart + clip.durationSeconds) * rate - 1e-9);
+  if (frame < start || frame >= end) return false;
+  const localTime = Math.max(0, frameToSeconds(frame, fps) - clip.timelineStart);
+  return sampleVisualProperty(clip.keyframes, 'opacity', localTime, 1) > 0;
+}
+
+function validateConstraint(constraint, index, clips, project) {
   if (!constraint || typeof constraint !== 'object' || Array.isArray(constraint))
     throw new TypeError(`Canvas layout constraint ${index} must be an object.`);
   for (const key of Object.keys(constraint))
@@ -108,6 +156,22 @@ function validateConstraint(constraint, index, clips) {
       ))
   ) {
     throw new TypeError(`Canvas layout constraint ${index} sampleTimes must fit every selected clip duration.`);
+  }
+  if (constraint.projectFrames !== undefined) {
+    const frameCount = Math.round(project.durationSeconds * frameRateNumber(project.fps));
+    if (constraint.sampleTimes !== undefined)
+      throw new TypeError(`Canvas layout constraint ${index} cannot combine projectFrames and sampleTimes.`);
+    if (
+      !Array.isArray(constraint.projectFrames) ||
+      constraint.projectFrames.length === 0 ||
+      constraint.projectFrames.length > 18000 ||
+      new Set(constraint.projectFrames).size !== constraint.projectFrames.length ||
+      constraint.projectFrames.some((frame) => !Number.isSafeInteger(frame) || frame < 0 || frame >= frameCount)
+    ) {
+      throw new TypeError(
+        `Canvas layout constraint ${index} projectFrames must contain 1–18000 unique in-range frames.`,
+      );
+    }
   }
   if (
     constraint.tolerancePixels !== undefined &&

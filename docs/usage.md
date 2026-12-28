@@ -1699,6 +1699,33 @@ check animated bounds explicitly. Without sample times, QA checks the clip's
 base bounds and leaves keyframed movement alone. `tolerancePixels` defaults to
 one pixel. Exceptions are excluded only from the constraint where they are listed.
 
+For alignment at the same displayed project frame, use `projectFrames` instead
+of `sampleTimes`. Supply 1–18000 distinct, zero-based integer frame indexes.
+Each clip is sampled at its own local time, relative to the shared project
+clock. Only active clips on visible tracks participate: disabled clips and
+clips with zero keyframed opacity are omitted, and the end of a clip is
+exclusive. Grid needs one active clip, alignment two, and distribution three.
+
+```json
+{
+  "constraints": [
+    { "type": "align", "axis": "horizontal", "edge": "left",
+      "clipIds": ["title", "subtitle"], "projectFrames": [30, 45, 60] }
+  ]
+}
+```
+
+The optional `projectFrameSamples` report records each frame, project seconds,
+active clip IDs and status (`checked`, `not-applicable`, or `unsupported`).
+A frame with insufficient active clips is not checked. A frame containing
+opaque authored compositions or 3D scenes is unsupported rather than guessed.
+Violations include the frame and project time. A report with no applicable
+check for any requested frame constraint, or with unsupported coverage, has
+`passed: null` unless a violation is found; the CLI exits 1 for incomplete or
+failed checks. This is placement-rectangle QA only, not rendered pixel
+inspection, glyph measurement, occlusion, fades, masks, or transformed visual
+bounds. Legacy clip-local checks and reports are unchanged.
+
 Flicker options:
 
 | Field | Default | Meaning |

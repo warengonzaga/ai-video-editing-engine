@@ -111,8 +111,11 @@ For video or still clips, use `set-color-grade` to apply an SDR grade or a
 preset from `set-color-grade-presets`. Keep `.cube` LUT files inside the
 project and declare the LUT color space as `srgb` or `linear-srgb`. Use
 `aivee qa layout <timeline.json> <options.json>` to check selected canvas
-alignment, spacing, or snapping rules. Layout checks leave rendered pixels
-and the timeline unchanged.
+alignment, spacing, or snapping rules. Use a constraint's `projectFrames`
+for simultaneous clip placement at zero-based project frames, rather than
+`sampleTimes` for independent clip-local times. Review incomplete coverage
+(`passed: null`) instead of treating it as a successful QA pass. Layout checks
+leave rendered pixels and the timeline unchanged.
 
 ## Templates, composition, and rendering
 
