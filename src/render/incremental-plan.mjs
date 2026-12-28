@@ -57,7 +57,11 @@ export function planCapture({ timeline, renderSpec, profile, dependencies = {} }
         track: { kind: track.kind, order: track.order, visible: track.visible, muted: track.muted },
         clip: canonicalClip(clip),
         asset: asset
-          ? { id: asset.id, type: asset.type, sha256: dependencies.assetDigests?.[asset.id] ?? asset.sha256 }
+          ? {
+              type: asset.type,
+              path: asset.path,
+              sha256: dependencies.assetDigests?.[asset.id] ?? asset.sha256,
+            }
           : undefined,
         coverage: { start: clipStart, end: clipEnd },
       }));
@@ -133,7 +137,7 @@ function isCertifiedStaticClip(clip, asset) {
 function canonicalClip(clip) {
   const result = {};
   for (const key of Object.keys(clip).sort()) {
-    if (key === 'id') continue;
+    if (key === 'id' || key === 'assetId') continue;
     result[key] = clip[key];
   }
   return result;

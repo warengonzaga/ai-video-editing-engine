@@ -79,6 +79,59 @@ test('uses rational frame indexes and refuses durations or visual dependencies o
   assert.equal(planCapture({ timeline: video, renderSpec: profile, profile }).reason, 'unsupported-visual');
 });
 
+test('keys images by resolved bytes and path, and invalidates all spans when the runtime changes', () => {
+  const timeline = makeTimeline(30, 12);
+  timeline.assets.push({ id: 'generated-asset-id', path: 'assets/card.png', type: 'image', sha256: 'a'.repeat(64) });
+  timeline.tracks[0].clips.push({
+    id: 'generated-clip-id',
+    assetId: 'generated-asset-id',
+    timelineStart: 0,
+    durationSeconds: 12,
+    sourceIn: 0,
+    sourceOut: 12,
+  });
+  const plan = planCapture({
+    timeline,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-a' },
+  });
+  assert.equal(plan.eligible, true);
+
+  const regeneratedIds = structuredClone(timeline);
+  regeneratedIds.assets[0].id = 'different-generated-asset-id';
+  regeneratedIds.tracks[0].clips[0].id = 'different-generated-clip-id';
+  regeneratedIds.tracks[0].clips[0].assetId = regeneratedIds.assets[0].id;
+  const stable = planCapture({
+    timeline: regeneratedIds,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-a' },
+  });
+  assert.deepEqual(
+    stable.spans.map(({ key }) => key),
+    plan.spans.map(({ key }) => key),
+  );
+
+  const changedAsset = structuredClone(timeline);
+  changedAsset.assets[0].sha256 = 'b'.repeat(64);
+  const changedBytes = planCapture({
+    timeline: changedAsset,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-a' },
+  });
+  assert.ok(changedBytes.spans.every((span, index) => span.key !== plan.spans[index].key));
+
+  const changedRuntime = planCapture({
+    timeline,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-b' },
+  });
+  assert.ok(changedRuntime.spans.every((span, index) => span.key !== plan.spans[index].key));
+});
+
 test('falls back for audio, mastering, non-draft, multi-worker, and non-PNG profiles', () => {
   const timeline = makeTimeline(30, 1);
   assert.equal(
