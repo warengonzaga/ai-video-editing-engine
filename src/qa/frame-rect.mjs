@@ -105,3 +105,27 @@ function toPixels(value, axisSize, unit) {
   if (unit === 'percent') return (value / 100) * axisSize;
   return value * axisSize;
 }
+
+export function axisAlignedBounds(rect, rotationDegrees) {
+  if (!rotationDegrees) return rect;
+  const radians = (rotationDegrees * Math.PI) / 180;
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+  const centerX = rect.x + rect.width / 2;
+  const centerY = rect.y + rect.height / 2;
+  const corners = [
+    [rect.x, rect.y],
+    [rect.x + rect.width, rect.y],
+    [rect.x, rect.y + rect.height],
+    [rect.x + rect.width, rect.y + rect.height],
+  ].map(([x, y]) => {
+    const dx = x - centerX;
+    const dy = y - centerY;
+    return [centerX + dx * cosine - dy * sine, centerY + dx * sine + dy * cosine];
+  });
+  const xs = corners.map((corner) => corner[0]);
+  const ys = corners.map((corner) => corner[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}

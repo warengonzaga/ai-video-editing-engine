@@ -1,8 +1,12 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
 import { frameToSeconds } from '../media/frame-time.mjs';
-import { sampleVisualProperty } from '../timeline/keyframes.mjs';
+import { sampleVisualProperty, sampleVisualPropertyFromBase } from '../timeline/keyframes.mjs';
 import { createCanvasLayout, snapCanvasBounds } from '../timeline/layout.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
+import { axisAlignedBounds } from './frame-rect.mjs';
+
+const PREFLIGHT_TYPES = new Set(['bounds', 'overlap', 'spacing', 'short-lived', 'motion']);
+const MAX_PREFLIGHT_SAMPLES = 18000;
 
 const CONSTRAINT_KEYS = new Set([
   'type',
@@ -15,6 +19,12 @@ const CONSTRAINT_KEYS = new Set([
   'sampleTimes',
   'projectFrames',
   'tolerancePixels',
+  'severity',
+  'minPixels',
+  'minFrames',
+  'maxPixelsPerFrame',
+  'expectedCuts',
+  'intentionalOverlap',
 ]);
 
 /** Inspect explicitly constrained timeline objects without changing the timeline. */
@@ -42,38 +52,80 @@ export function inspectCanvasLayout(timeline, options = {}) {
   const diagnostics = [];
   const projectFrameSamples = [];
   let incomplete = false;
+  let preflightSamples = 0;
   options.constraints.forEach((constraint, index) => {
     validateConstraint(constraint, index, clips, timeline.project);
     const excluded = new Set(constraint.exceptions ?? []);
     const selected = constraint.clipIds.filter((id) => !excluded.has(id)).map((id) => ({ id, ...clips.get(id) }));
-    const minimumSelected = constraint.type === 'grid' ? 1 : constraint.type === 'distribution' ? 3 : 2;
+    const minimumSelected = minimumClipsFor(constraint.type);
+    const preflight = PREFLIGHT_TYPES.has(constraint.type);
+    if (preflight) {
+      preflightSamples += constraint.projectFrames.length * Math.max(1, selected.length);
+      if (preflightSamples > MAX_PREFLIGHT_SAMPLES)
+        throw new TypeError('Canvas layout preflight exceeds 18000 clip-frame samples.');
+    }
     if (selected.length > 0 && selected.length < minimumSelected) {
       throw new TypeError(`Canvas layout constraint ${index} has too few non-exempt clip ids.`);
     }
     if (constraint.projectFrames !== undefined) {
       let checked = false;
+      const cuts = new Set(constraint.expectedCuts ?? []);
       for (const projectFrame of constraint.projectFrames) {
         const time = frameToSeconds(projectFrame, timeline.project.fps);
         const active = selected.filter((subject) => activeAt(subject, projectFrame, timeline.project.fps));
+        const applicable =
+          constraint.type === 'motion' && !cuts.has(projectFrame)
+            ? active.filter((subject) => projectFrame > 0 && activeAt(subject, projectFrame - 1, timeline.project.fps))
+            : active;
         const sample = { constraintIndex: index, projectFrame, timeSeconds: time, clipIds: active.map(({ id }) => id) };
-        if (active.length < minimumSelected) {
+        if (applicable.length < minimumSelected) {
           projectFrameSamples.push({ ...sample, status: 'not-applicable' });
           continue;
         }
-        const unsupportedClipIds = active.filter(({ clip }) => clip.composition || clip.scene3d).map(({ id }) => id);
+        if (
+          (constraint.type === 'overlap' && constraint.intentionalOverlap === true) ||
+          (constraint.type === 'motion' && cuts.has(projectFrame))
+        ) {
+          checked = true;
+          projectFrameSamples.push({
+            ...sample,
+            status: 'exempt',
+            reason: constraint.type === 'motion' ? 'expected-cut' : 'intentional-overlap',
+          });
+          continue;
+        }
+        const unsupportedClipIds = applicable
+          .filter(({ clip }) => clip.composition || clip.scene3d)
+          .map(({ id }) => id);
         if (unsupportedClipIds.length > 0) {
           incomplete = true;
           projectFrameSamples.push({ ...sample, status: 'unsupported', unsupportedClipIds });
           continue;
         }
         checked = true;
-        const sampled = active.map((subject) => ({
+        const sampled = applicable.map((subject) => ({
           ...subject,
-          bounds: boundsAt(subject.track, subject.clip, Math.max(0, time - subject.clip.timelineStart)),
+          bounds: boundsAt(
+            subject.track,
+            subject.clip,
+            Math.max(0, time - subject.clip.timelineStart),
+            sampleVisualPropertyFromBase,
+          ),
         }));
         const findings = [];
-        inspectConstraint(sampled, constraint, index, layout, timeline.project, null, findings);
-        diagnostics.push(...findings.map((finding) => ({ ...finding, projectFrame, timeSeconds: time })));
+        if (preflight) {
+          inspectPreflight(sampled, constraint, timeline.project, projectFrame, findings);
+        } else {
+          inspectConstraint(sampled, constraint, index, layout, timeline.project, null, findings);
+        }
+        diagnostics.push(
+          ...findings.map((finding) => ({
+            ...finding,
+            ...(preflight ? { constraintIndex: index, severity: constraint.severity ?? 'error' } : {}),
+            projectFrame,
+            timeSeconds: time,
+          })),
+        );
         projectFrameSamples.push({ ...sample, status: 'checked', passed: findings.length === 0 });
       }
       if (!checked) incomplete = true;
@@ -87,7 +139,7 @@ export function inspectCanvasLayout(timeline, options = {}) {
   return {
     schemaVersion: 1,
     kind: 'canvas-layout',
-    passed: diagnostics.length > 0 ? false : incomplete ? null : true,
+    passed: diagnostics.some(({ severity }) => severity !== 'warning') ? false : incomplete ? null : true,
     frame: { width: timeline.project.width, height: timeline.project.height },
     layout,
     diagnostics,
@@ -109,7 +161,104 @@ function activeAt({ track, clip }, frame, fps) {
   const end = Math.ceil((clip.timelineStart + clip.durationSeconds) * rate - 1e-9);
   if (frame < start || frame >= end) return false;
   const localTime = Math.max(0, frameToSeconds(frame, fps) - clip.timelineStart);
-  return sampleVisualProperty(clip.keyframes, 'opacity', localTime, 1) > 0;
+  return sampleVisualPropertyFromBase(clip.keyframes, 'opacity', localTime, 1) > 0;
+}
+
+function minimumClipsFor(type) {
+  if (['grid', 'bounds', 'short-lived', 'motion'].includes(type)) return 1;
+  return type === 'distribution' ? 3 : 2;
+}
+
+function inspectPreflight(subjects, rule, project, frame, findings) {
+  const rects = subjects.map(({ id, clip, bounds }) => {
+    const localTime = Math.max(0, frameToSeconds(frame, project.fps) - clip.timelineStart);
+    return {
+      clipId: id,
+      rect: pixelRect(bounds, project, sampleVisualPropertyFromBase(clip.keyframes, 'rotationDegrees', localTime, 0)),
+    };
+  });
+  if (rule.type === 'overlap' || rule.type === 'spacing') {
+    const [{ rect: a }, { rect: b }] = rects;
+    const gapX = Math.max(a.x - b.right, b.x - a.right);
+    const gapY = Math.max(a.y - b.bottom, b.y - a.bottom);
+    const tolerance = rule.tolerancePixels ?? 1;
+    if (rule.type === 'overlap' && gapX < -tolerance && gapY < -tolerance)
+      findings.push({ code: 'overlap', layers: rects, overlapPixels: { width: -gapX, height: -gapY } });
+    if (rule.type === 'spacing') {
+      const gapPixels = rule.axis === 'horizontal' ? gapX : gapY;
+      if (gapPixels + tolerance < rule.minPixels)
+        findings.push({ code: 'insufficient-spacing', layers: rects, gapPixels, minimumPixels: rule.minPixels });
+    }
+    return;
+  }
+  for (let index = 0; index < subjects.length; index++) {
+    const subject = subjects[index];
+    const layer = rects[index];
+    if (rule.type === 'bounds') {
+      const { rect } = layer;
+      const padding = rule.minPixels ?? 0;
+      const marginPixels = {
+        left: rect.x,
+        top: rect.y,
+        right: project.width - rect.right,
+        bottom: project.height - rect.bottom,
+      };
+      const tolerance = rule.tolerancePixels ?? 1;
+      if (rect.right <= rect.x || rect.bottom <= rect.y) findings.push({ code: 'empty-bounds', ...layer });
+      else if (Object.values(marginPixels).some((margin) => margin < -tolerance))
+        findings.push({ code: 'canvas-overflow', ...layer, marginPixels });
+      else if (Object.values(marginPixels).some((margin) => margin + tolerance < padding))
+        findings.push({ code: 'insufficient-padding', ...layer, marginPixels, minimumPixels: padding });
+    }
+    if (rule.type === 'motion') {
+      const priorTime = Math.max(0, frameToSeconds(frame - 1, project.fps) - subject.clip.timelineStart);
+      const previous = pixelRect(
+        boundsAt(subject.track, subject.clip, priorTime, sampleVisualPropertyFromBase),
+        project,
+        sampleVisualPropertyFromBase(subject.clip.keyframes, 'rotationDegrees', priorTime, 0),
+      );
+      const deltaPixels = Math.max(...Object.keys(previous).map((edge) => Math.abs(previous[edge] - layer.rect[edge])));
+      if (deltaPixels > rule.maxPixelsPerFrame)
+        findings.push({
+          code: 'motion-discontinuity',
+          ...layer,
+          previousFrame: frame - 1,
+          deltaPixels,
+          maximumPixels: rule.maxPixelsPerFrame,
+        });
+    }
+    if (rule.type === 'short-lived' && (frame === 0 || !activeAt(subject, frame - 1, project.fps))) {
+      let spanFrames = 1;
+      const frameCount = Math.round(project.durationSeconds * frameRateNumber(project.fps));
+      while (
+        spanFrames < rule.minFrames &&
+        frame + spanFrames < frameCount &&
+        activeAt(subject, frame + spanFrames, project.fps)
+      )
+        spanFrames++;
+      if (spanFrames < rule.minFrames)
+        findings.push({
+          code: 'short-lived-layer',
+          ...layer,
+          endFrameExclusive: frame + spanFrames,
+          spanFrames,
+          minimumFrames: rule.minFrames,
+        });
+    }
+  }
+}
+
+function pixelRect(bounds, { width, height }, rotationDegrees) {
+  const {
+    x,
+    y,
+    width: w,
+    height: h,
+  } = axisAlignedBounds(
+    { x: bounds.x * width, y: bounds.y * height, width: bounds.width * width, height: bounds.height * height },
+    rotationDegrees,
+  );
+  return { x, y, right: x + w, bottom: y + h };
 }
 
 function validateConstraint(constraint, index, clips, project) {
@@ -118,9 +267,9 @@ function validateConstraint(constraint, index, clips, project) {
   for (const key of Object.keys(constraint))
     if (!CONSTRAINT_KEYS.has(key))
       throw new TypeError(`Canvas layout constraint ${index} has unsupported field ${key}.`);
-  if (!['grid', 'align', 'distribution'].includes(constraint.type))
-    throw new TypeError(`Canvas layout constraint ${index} type must be grid, align, or distribution.`);
-  const minimumClips = constraint.type === 'grid' ? 1 : constraint.type === 'distribution' ? 3 : 2;
+  if (!['grid', 'align', 'distribution'].includes(constraint.type) && !PREFLIGHT_TYPES.has(constraint.type))
+    throw new TypeError(`Canvas layout constraint ${index} has unknown type.`);
+  const minimumClips = minimumClipsFor(constraint.type);
   if (
     !Array.isArray(constraint.clipIds) ||
     constraint.clipIds.length < minimumClips ||
@@ -179,6 +328,13 @@ function validateConstraint(constraint, index, clips, project) {
   ) {
     throw new TypeError(`Canvas layout constraint ${index} tolerancePixels must be non-negative.`);
   }
+  if (PREFLIGHT_TYPES.has(constraint.type)) {
+    validatePreflight(constraint, project, index);
+    return;
+  }
+  for (const key of ['severity', 'minPixels', 'minFrames', 'maxPixelsPerFrame', 'expectedCuts', 'intentionalOverlap']) {
+    if (constraint[key] !== undefined) throw new TypeError(`Canvas layout constraint ${index} cannot use ${key}.`);
+  }
   if (constraint.type === 'grid') {
     if (constraint.horizontal !== undefined && !['left', 'center', 'right'].includes(constraint.horizontal))
       throw new TypeError(`Canvas layout constraint ${index} horizontal anchor is invalid.`);
@@ -191,6 +347,42 @@ function validateConstraint(constraint, index, clips, project) {
     const edges = constraint.axis === 'horizontal' ? ['left', 'center', 'right'] : ['top', 'center', 'bottom'];
     if (!edges.includes(constraint.edge))
       throw new TypeError(`Canvas layout constraint ${index} edge is invalid for its axis.`);
+  }
+}
+
+function validatePreflight(rule, project, index) {
+  const { type } = rule;
+  const specificKeys = {
+    bounds: ['minPixels', 'tolerancePixels'],
+    overlap: ['tolerancePixels', 'intentionalOverlap'],
+    spacing: ['axis', 'minPixels', 'tolerancePixels'],
+    'short-lived': ['minFrames'],
+    motion: ['maxPixelsPerFrame', 'expectedCuts'],
+  };
+  const allowed = new Set(['type', 'clipIds', 'exceptions', 'projectFrames', 'severity', ...specificKeys[type]]);
+  const invalid = (field) => new TypeError(`Canvas layout constraint ${index} has invalid ${field} for ${type}.`);
+  for (const key of Object.keys(rule)) if (!allowed.has(key)) throw invalid(key);
+  if (!rule.projectFrames) throw invalid('projectFrames');
+  if (!['error', 'warning'].includes(rule.severity ?? 'error')) throw invalid('severity');
+  if (['overlap', 'spacing'].includes(type) && (rule.clipIds.length !== 2 || rule.exceptions?.length))
+    throw invalid('clipIds (expected one pair without exceptions)');
+  if (type === 'spacing' && !['horizontal', 'vertical'].includes(rule.axis)) throw invalid('axis');
+  if ((type === 'spacing' || rule.minPixels !== undefined) && (!Number.isFinite(rule.minPixels) || rule.minPixels < 0))
+    throw invalid('minPixels');
+  if (type === 'motion' && (!Number.isFinite(rule.maxPixelsPerFrame) || rule.maxPixelsPerFrame <= 0))
+    throw invalid('maxPixelsPerFrame');
+  if (type === 'short-lived' && (!Number.isSafeInteger(rule.minFrames) || rule.minFrames < 2 || rule.minFrames > 120))
+    throw invalid('minFrames (expected 2–120)');
+  if (rule.intentionalOverlap !== undefined && typeof rule.intentionalOverlap !== 'boolean')
+    throw invalid('intentionalOverlap');
+  if (rule.expectedCuts !== undefined) {
+    const frameCount = Math.round(project.durationSeconds * frameRateNumber(project.fps));
+    if (
+      !Array.isArray(rule.expectedCuts) ||
+      rule.expectedCuts.length > MAX_PREFLIGHT_SAMPLES ||
+      rule.expectedCuts.some((frame) => !Number.isSafeInteger(frame) || frame < 1 || frame >= frameCount)
+    )
+      throw invalid('expectedCuts');
   }
 }
 
@@ -255,17 +447,14 @@ function inspectDistribution(subjects, constraint, index, frame, time, diagnosti
   });
 }
 
-function boundsAt(track, clip, time) {
+function boundsAt(track, clip, time, sample = sampleVisualProperty) {
   const defaults =
     track.kind === 'overlay' && typeof clip.text === 'string'
       ? { x: clip.x ?? 0.08, y: clip.y ?? 0.76, width: clip.width ?? 0.84, height: clip.height ?? 0.16 }
       : { x: clip.x ?? 0, y: clip.y ?? 0, width: clip.width ?? 1, height: clip.height ?? 1 };
   if (time === null || !clip.keyframes) return defaults;
   return Object.fromEntries(
-    Object.keys(defaults).map((property) => [
-      property,
-      sampleVisualProperty(clip.keyframes, property, time, defaults[property]),
-    ]),
+    Object.keys(defaults).map((property) => [property, sample(clip.keyframes, property, time, defaults[property])]),
   );
 }
 

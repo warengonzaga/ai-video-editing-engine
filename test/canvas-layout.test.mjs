@@ -320,3 +320,73 @@ test('CLI project frame QA rejects incomplete coverage without writing input', (
   assert.equal(report.projectFrameSamples[0].status, 'not-applicable');
   assert.equal(readFileSync(timelinePath, 'utf8'), original);
 });
+
+test('preflight reports scoped placement, spacing, duration and motion at exact frames', (t) => {
+  const source = timeline({
+    clips: [
+      object('moving', 0.01, 0.1, 0.2, 0.5, {
+        keyframes: [
+          { time: 0, properties: { x: 0.01, rotationDegrees: 0 } },
+          { time: 1 / 30, properties: { x: 0.79, rotationDegrees: 45 } },
+        ],
+      }),
+      object('nearby', 0.16, 0.1),
+      object('flash', 0.4, 0.4, 0.1, 0.1, { timelineStart: 1 / 30, durationSeconds: 2 / 30 }),
+    ],
+  });
+  const pair = { clipIds: ['moving', 'nearby'], projectFrames: [0] };
+  const constraints = [
+    { type: 'bounds', clipIds: ['moving'], projectFrames: [0, 1], minPixels: 20 },
+    { type: 'overlap', ...pair, severity: 'warning' },
+    { type: 'spacing', ...pair, axis: 'horizontal', minPixels: 10 },
+    { type: 'motion', clipIds: ['moving'], projectFrames: [1], maxPixelsPerFrame: 40 },
+    { type: 'short-lived', clipIds: ['flash'], projectFrames: [1, 2], minFrames: 3 },
+  ];
+  const before = structuredClone(source);
+  const report = inspectCanvasLayout(source, { constraints });
+  assert.equal(report.passed, false);
+  assert.deepEqual(
+    report.diagnostics.map(({ code, projectFrame }) => [code, projectFrame]),
+    [
+      ['insufficient-padding', 0],
+      ['canvas-overflow', 1],
+      ['overlap', 0],
+      ['insufficient-spacing', 0],
+      ['motion-discontinuity', 1],
+      ['short-lived-layer', 1],
+    ],
+  );
+  assert.equal(report.diagnostics[4].previousFrame, 0);
+  assert.equal(report.diagnostics[5].endFrameExclusive, 3);
+  assert.deepEqual(
+    report.diagnostics[2].layers.map(({ clipId }) => clipId),
+    ['moving', 'nearby'],
+  );
+  assert.deepEqual(source, before);
+
+  const root = mkdtempSync(join(tmpdir(), 'aivee-preflight-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const timelinePath = join(root, 'timeline.json');
+  const optionsPath = join(root, 'options.json');
+  const original = JSON.stringify(source);
+  writeFileSync(timelinePath, original);
+  writeFileSync(optionsPath, JSON.stringify({ constraints }));
+  const cli = spawnSync(process.execPath, [cliPath, 'qa', 'layout', timelinePath, optionsPath], { encoding: 'utf8' });
+  assert.equal(cli.status, 1, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), report);
+  assert.equal(readFileSync(timelinePath, 'utf8'), original);
+
+  assert.equal(inspectCanvasLayout(source, { constraints: [constraints[1]] }).passed, true);
+  const exempt = inspectCanvasLayout(source, {
+    constraints: [
+      { ...constraints[1], intentionalOverlap: true },
+      { ...constraints[3], expectedCuts: [1] },
+    ],
+  });
+  assert.equal(exempt.passed, true);
+  assert.deepEqual(exempt.diagnostics, []);
+  assert.deepEqual(
+    exempt.projectFrameSamples.map(({ reason }) => reason),
+    ['intentional-overlap', 'expected-cut'],
+  );
+});
