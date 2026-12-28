@@ -273,6 +273,29 @@ bun src/cli.mjs timeline render-range video-projects/my-video timeline.json 12.5
 bun src/cli.mjs render video-projects/my-video renders/frames high png-options.json
 ```
 
+The timeline CLI and `renderTimelineAsync` also accept an opt-in experimental
+incremental PNG profile. Use a new output directory and set one worker:
+
+```json
+{ "format": "png-sequence", "workers": 1, "incremental": "auto" }
+```
+
+This profile is limited to draft renders with an opaque SDR background, a
+whole-frame duration, a canvas up to four million pixels, and static image or
+Engine text clips. Text clips need an explicit `fontFamily` that resolves to a
+local font file. It does not reuse video, audio, transitions, masks, grading,
+proxy processing, or 3D scenes. Use `"incremental": "refresh"` to recapture
+eligible intervals while checking the cache for deterministic output. Omit the
+option or set it to `"off"` to use continuous rendering. Unsupported profiles
+fall back to continuous rendering; `aivee capabilities` reports the supported
+profile and fallback codes. The private project-local cache is stored under
+`renders/.aivee-cache/v1/` and is not included in project packages or templates.
+
+The result includes an `incremental` summary with cache hits and misses,
+captured and reused frames, bytes, and stage timing. The current certified
+profile is PNG sequence only; MP4 and audio delivery remain on the continuous
+path until their parity gates pass.
+
 If you use a nonstandard project rate with audio, check the delivered stream
 durations as well as the frame count. A 2D fixture at `8000/1001` fps rendered
 2.5025 seconds of video with 0.834 seconds of audio on the v0.6.0 baseline.

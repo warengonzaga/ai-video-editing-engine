@@ -370,6 +370,27 @@ export function getEngineCapabilities(options = {}) {
         gif: { available: renderRuntimeAvailable && supportsEncoder('gif') },
         'png-sequence': { available: hyperframes },
       },
+      incremental: {
+        schemaVersion: 1,
+        available: renderRuntimeAvailable,
+        runtime: { available: null, checked: false, checkCommand: 'aivee doctor' },
+        formats: ['png-sequence'],
+        modes: ['off', 'auto', 'refresh'],
+        profile: {
+          quality: 'draft',
+          workers: 1,
+          maximumPixels: 4_000_000,
+          wholeFrameDurationRequired: true,
+          staticVisualsOnly: true,
+          verifiedFontRequiredForText: true,
+          audio: false,
+          transitionsAndEffects: false,
+        },
+        targetSpanFrames: 120,
+        fallbackCodes: ['unsupported-profile', 'unsafe-boundary', 'cache-unavailable', 'backend-mismatch'],
+        exclusions: ['audio', 'mastering', 'video', 'transitions', 'masks', 'grading', 'proxy-processing', '3d-scenes'],
+        continuousRenderRemainsDefault: true,
+      },
       colorProfiles,
       canvas: {
         backgroundColor: {
