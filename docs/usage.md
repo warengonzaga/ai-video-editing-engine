@@ -1699,6 +1699,53 @@ check animated bounds explicitly. Without sample times, QA checks the clip's
 base bounds and leaves keyframed movement alone. `tolerancePixels` defaults to
 one pixel. Exceptions are excluded only from the constraint where they are listed.
 
+For alignment at the same displayed project frame, use `projectFrames` instead
+of `sampleTimes`. Supply 1–18000 distinct, zero-based integer frame indexes.
+Each clip is sampled at its own local time, relative to the shared project
+clock. Only active clips on visible tracks participate: disabled clips and
+clips with zero keyframed opacity are omitted, and the end of a clip is
+exclusive. Grid needs one active clip, alignment two, and distribution three.
+
+```json
+{
+  "constraints": [
+    { "type": "align", "axis": "horizontal", "edge": "left",
+      "clipIds": ["title", "subtitle"], "projectFrames": [30, 45, 60] }
+  ]
+}
+```
+
+The optional `projectFrameSamples` report records each frame, project seconds,
+active clip IDs and status (`checked`, `not-applicable`, or `unsupported`).
+A frame with insufficient active clips is not checked. A frame containing
+opaque authored compositions or 3D scenes is unsupported rather than guessed.
+Violations include the frame and project time. A report with no applicable
+check for any requested frame constraint, or with unsupported coverage, has
+`passed: null` unless a violation is found; the CLI exits 1 for incomplete or
+failed checks. This is placement-rectangle QA only, not rendered pixel
+inspection, glyph measurement, occlusion, fades, masks, or transformed visual
+bounds. Legacy clip-local checks and reports are unchanged.
+
+#### Pre-render placement and motion
+
+Use these opt-in constraints with `qa layout` and explicit `projectFrames`.
+
+| Type | Scope and settings |
+| --- | --- |
+| `bounds` | Selected clips. Checks overflow and empty placement; `minPixels` adds minimum canvas edge padding. |
+| `overlap` | Exactly two clips. Checks intersecting axis-aligned placement bounds, including rotation. Set `intentionalOverlap: true` to record an exemption for this pair and frame selection. |
+| `spacing` | Exactly two clips. Checks a gap of at least `minPixels` on the `horizontal` or `vertical` `axis`. |
+| `motion` | Selected clips. Checks edge movement against `maxPixelsPerFrame` where the same clip was active on the preceding frame. `expectedCuts` exempts exact destination frames in this rule. |
+| `short-lived` | Selected clips. Checks visible runs starting on a selected frame; `minFrames` is 2–120. Sample all candidate start frames for complete coverage. |
+
+A rule has `severity: "error"` by default. Set `"warning"` to report its
+findings without failing the command. Bounds, spacing, and overlap accept
+`tolerancePixels` (default: one). Findings name the affected clip or pair and
+project frame. The combined preflight budget is 18,000 clip-frame samples.
+Coverage is limited to requested frames, and treats keyframed opacity zero
+as inactive. Use rendered proof for text, clipping by masks, fades, other transforms,
+opaque compositions, and 3D. Assess style and readability in human review.
+
 Flicker options:
 
 | Field | Default | Meaning |

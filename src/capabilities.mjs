@@ -7,6 +7,11 @@ import {
   listFfmpegFilters,
 } from './media/ffmpeg-capabilities.mjs';
 import { CANVAS_PRESETS } from './project/presets.mjs';
+import {
+  CANVAS_LAYOUT_LIMITS,
+  CANVAS_LAYOUT_PREFLIGHT_RULES,
+  CANVAS_LAYOUT_STATIC_RULES,
+} from './qa/canvas-layout-limits.mjs';
 import { SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 
 const require = createRequire(import.meta.url);
@@ -231,6 +236,22 @@ export function getEngineCapabilities(options = {}) {
         },
       },
       regionQuality: {
+        layout: {
+          available: gsap,
+          command: 'qa layout',
+          schemaVersion: 1,
+          readOnly: true,
+          scope: 'placement-geometry',
+          staticAndClipLocalRules: [...CANVAS_LAYOUT_STATIC_RULES],
+          projectFrameRules: [...CANVAS_LAYOUT_STATIC_RULES, ...CANVAS_LAYOUT_PREFLIGHT_RULES],
+          projectFramesZeroBased: true,
+          projectFrameOnlyRules: [...CANVAS_LAYOUT_PREFLIGHT_RULES],
+          severities: ['error', 'warning'],
+          expectedCutsRule: 'motion',
+          intentionalOverlapRule: 'overlap',
+          unsupportedProjectFrameSubjects: ['composition', 'scene3d'],
+          ...CANVAS_LAYOUT_LIMITS,
+        },
         flicker: {
           available: ffmpeg.available && ffprobe.available && filters.has('scale') && filters.has('format'),
           metrics: ['luminance', 'pixel'],

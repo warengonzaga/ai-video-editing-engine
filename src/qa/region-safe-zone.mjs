@@ -1,7 +1,7 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
-import { sampleVisualProperty } from '../timeline/keyframes.mjs';
+import { sampleVisualPropertyFromBase } from '../timeline/keyframes.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
-import { resolveFrameRect, SAFE_ZONE_PRESETS } from './frame-rect.mjs';
+import { axisAlignedBounds, resolveFrameRect, SAFE_ZONE_PRESETS } from './frame-rect.mjs';
 
 const SAFE_OPTIONS = new Set([
   'preset',
@@ -232,7 +232,8 @@ function placementDefaults(subject) {
 
 function sampleSubject(subject, time, frameWidth, frameHeight, defaults) {
   const localTime = Math.max(0, time - subject.start);
-  const sample = (property, fallback) => sampleAnimatedProperty(subject.clip.keyframes, property, localTime, fallback);
+  const sample = (property, fallback) =>
+    sampleVisualPropertyFromBase(subject.clip.keyframes, property, localTime, fallback);
   return {
     time,
     opacity: sample('opacity', 1),
@@ -246,14 +247,6 @@ function sampleSubject(subject, time, frameWidth, frameHeight, defaults) {
       sample('rotationDegrees', 0),
     ),
   };
-}
-
-function sampleAnimatedProperty(keyframes, property, time, fallback) {
-  const points = Array.isArray(keyframes)
-    ? keyframes.filter((frame) => frame?.properties && Object.hasOwn(frame.properties, property))
-    : [];
-  if (points.length === 0 || points[0].time === 0) return sampleVisualProperty(keyframes, property, time, fallback);
-  return sampleVisualProperty([{ time: 0, properties: { [property]: fallback } }, ...points], property, time, fallback);
 }
 
 function frameTimes(start, duration, fps) {
@@ -288,30 +281,6 @@ function geometryVaries(clip, defaults) {
     }
   }
   return false;
-}
-
-function axisAlignedBounds(rect, rotationDegrees) {
-  if (!rotationDegrees) return rect;
-  const radians = (rotationDegrees * Math.PI) / 180;
-  const cosine = Math.cos(radians);
-  const sine = Math.sin(radians);
-  const centerX = rect.x + rect.width / 2;
-  const centerY = rect.y + rect.height / 2;
-  const corners = [
-    [rect.x, rect.y],
-    [rect.x + rect.width, rect.y],
-    [rect.x, rect.y + rect.height],
-    [rect.x + rect.width, rect.y + rect.height],
-  ].map(([x, y]) => {
-    const dx = x - centerX;
-    const dy = y - centerY;
-    return [centerX + dx * cosine - dy * sine, centerY + dx * sine + dy * cosine];
-  });
-  const xs = corners.map((corner) => corner[0]);
-  const ys = corners.map((corner) => corner[1]);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 function mergeSamples(samples, fps) {

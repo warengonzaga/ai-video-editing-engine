@@ -210,6 +210,14 @@ export function sampleVisualProperty(keyframes, property, time, fallback) {
   return sampled === undefined ? fallback : sampled;
 }
 
+// Browser animation tweens from the placement value when a property first appears after zero.
+export function sampleVisualPropertyFromBase(keyframes, property, time, fallback) {
+  const points = keyframes?.filter((frame) => Object.hasOwn(frame.properties, property)) ?? [];
+  if (points.length === 0) return fallback;
+  if (points[0].time > 0) points.unshift({ time: 0, properties: { [property]: fallback } });
+  return sampleProperty(points, property, time) ?? fallback;
+}
+
 function sampleProperty(points, property, time) {
   const priorIndex = points.findLastIndex((point) => point.time <= time);
   if (priorIndex < 0) return undefined;
