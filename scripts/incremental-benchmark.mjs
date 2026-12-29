@@ -15,10 +15,10 @@ import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createVideoProject, renderTimelineAsync } from '../src/index.mjs';
 
-const sample = Number(process.argv[2] ?? 2);
-const checkpointPath = resolve(process.argv[3] ?? 'benchmarks/incremental-render/sequential-raw-samples.json');
-if (!Number.isSafeInteger(sample) || sample < 2 || sample > 5)
-  throw new TypeError('Sequential paired samples must be numbered from 2 through 5.');
+const sample = Number(process.argv[2] ?? 1);
+const checkpointPath = resolve(process.argv[3] ?? 'benchmarks/incremental-render/cache-fill-raw-samples.json');
+if (!Number.isSafeInteger(sample) || sample < 1 || sample > 5)
+  throw new TypeError('Sequential paired samples must be numbered from 1 through 5.');
 if (process.env.AIVEE_BENCHMARK_CONCURRENCY && process.env.AIVEE_BENCHMARK_CONCURRENCY !== '1')
   throw new TypeError('The benchmark only supports one sequential process at a time.');
 
@@ -99,7 +99,7 @@ try {
   const pairResults = {};
   const data = {
     sample,
-    matrixVersion: 'paired-sequential-v2',
+    matrixVersion: 'paired-sequential-cache-fill-v3',
     profile: { width: 320, height: 180, fps: 30, durationSeconds: 12, frames: 360, quality: 'draft', workers: 1 },
     pairOrder,
     memoryMeasurement: 'runner process lifetime maxRSS; parent process only, not per-case process-tree peak',
@@ -152,6 +152,16 @@ try {
           rendered.incremental.reusedFrames !== pair.expected.reusedFrames
         )
           throw new Error(`${condition} has unexpected cache counters: ${JSON.stringify(rendered.incremental)}`);
+        const expectedCaptureStrategy =
+          pair.stage === 'baseline-cold'
+            ? 'continuous-cache-fill'
+            : pair.stage === 'baseline-warm'
+              ? 'cache-hit'
+              : 'range-capture';
+        if (rendered.incremental.captureStrategy !== expectedCaptureStrategy)
+          throw new Error(
+            `${condition} used ${rendered.incremental.captureStrategy}; expected ${expectedCaptureStrategy}.`,
+          );
       }
     }
     const parity = measured.continuous.sha256 === measured.incremental.sha256;

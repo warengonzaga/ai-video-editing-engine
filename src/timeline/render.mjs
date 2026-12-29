@@ -300,6 +300,18 @@ async function attemptIncrementalTimelineRender({
         timeline,
         outputPath: output,
         runtimeDigest: runtime.runtimeDigest,
+        captureAll: async (destination, snapshotProject) => {
+          const result = await renderTimelineAsync(snapshotProject, timeline, destination, 'draft', {
+            format: 'png-sequence',
+            workers: 1,
+            signal: renderControl.signal,
+          });
+          const files = readdirSync(result.output, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && entry.name.toLowerCase().endsWith('.png'))
+            .map((entry) => join(result.output, entry.name))
+            .sort();
+          return { files };
+        },
         captureWindow: async (span, destination, snapshotProject) => {
           const start = (span.readStart * plan.fps.denominator) / plan.fps.numerator;
           const end = (span.readEnd * plan.fps.denominator) / plan.fps.numerator;
@@ -333,6 +345,8 @@ async function attemptIncrementalTimelineRender({
     if (existsSync(output)) throw new Error(`Output already exists: ${output}`);
     renderControl.assertActive();
     await renameAsync(stagedOutput, output);
+    await discardIncrementalOutput(stagedOutput).catch(() => undefined);
+    stagedOutput = undefined;
     const result = {
       project: root,
       output,

@@ -1,0 +1,327 @@
+[
+  {
+    "sample": 1,
+    "matrixVersion": "paired-sequential-cache-fill-v3",
+    "profile": {
+      "width": 320,
+      "height": 180,
+      "fps": 30,
+      "durationSeconds": 12,
+      "frames": 360,
+      "quality": "draft",
+      "workers": 1
+    },
+    "pairOrder": [
+      "incremental",
+      "continuous"
+    ],
+    "memoryMeasurement": "runner process lifetime maxRSS; parent process only, not per-case process-tree peak",
+    "measurements": [
+      {
+        "sample": 1,
+        "condition": "baseline-cold-incremental",
+        "stage": "baseline-cold",
+        "lane": "incremental",
+        "elapsedMs": 53653.39678,
+        "runnerLifetimePeakRssKiB": 75124,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "incremental": {
+          "mode": "auto",
+          "revision": "d01a2959a20a1de6d90be9dd9a6c5367067d768c47c2c6d57aede088e1755b63",
+          "jobKey": "245577cf7157e6e6599e7d75c337c27a56996ca36c79d5259d2cf28d3f8196dd",
+          "cacheHits": 0,
+          "cacheMisses": 3,
+          "capturedFrames": 360,
+          "reusedFrames": 0,
+          "captureStrategy": "continuous-cache-fill",
+          "bytes": 401540,
+          "stageTimes": {
+            "cacheVerifyMs": 86.87747300000001,
+            "captureMs": 46243.354414,
+            "commitMs": 4107.562793999998,
+            "assemblyMs": 338.98844100000133,
+            "totalMs": 50916.665089
+          }
+        }
+      },
+      {
+        "sample": 1,
+        "condition": "baseline-cold-continuous",
+        "stage": "baseline-cold",
+        "lane": "continuous",
+        "elapsedMs": 33410.8097,
+        "runnerLifetimePeakRssKiB": 75124,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49"
+      },
+      {
+        "sample": 1,
+        "condition": "baseline-warm-incremental",
+        "stage": "baseline-warm",
+        "lane": "incremental",
+        "elapsedMs": 4654.963975000006,
+        "runnerLifetimePeakRssKiB": 80076,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "incremental": {
+          "mode": "auto",
+          "revision": "d01a2959a20a1de6d90be9dd9a6c5367067d768c47c2c6d57aede088e1755b63",
+          "jobKey": "245577cf7157e6e6599e7d75c337c27a56996ca36c79d5259d2cf28d3f8196dd",
+          "cacheHits": 3,
+          "cacheMisses": 0,
+          "capturedFrames": 0,
+          "reusedFrames": 360,
+          "captureStrategy": "cache-hit",
+          "bytes": 401540,
+          "stageTimes": {
+            "cacheVerifyMs": 1624.1955899999884,
+            "captureMs": 0,
+            "commitMs": 0,
+            "assemblyMs": 451.45835200000147,
+            "totalMs": 2114.3128080000024
+          }
+        }
+      },
+      {
+        "sample": 1,
+        "condition": "baseline-warm-continuous",
+        "stage": "baseline-warm",
+        "lane": "continuous",
+        "elapsedMs": 34304.71628600001,
+        "runnerLifetimePeakRssKiB": 80076,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49"
+      },
+      {
+        "sample": 1,
+        "condition": "edit-1-incremental",
+        "stage": "edit-1",
+        "lane": "incremental",
+        "elapsedMs": 33474.41035600001,
+        "runnerLifetimePeakRssKiB": 80076,
+        "pngCount": 360,
+        "pngBytes": 440800,
+        "sha256": "b084a806523d3c48b8f3e52ae5eaaf6e547c263f5a68d468c5ccfc613b43623f",
+        "incremental": {
+          "mode": "auto",
+          "revision": "fb23de0ee50eaaaa7a14c6bb3d83384844e36d8fb87170b9e187863d3056ac47",
+          "jobKey": "a967664455a52000e6dda29a69e9d25513b0a98340c39b2d4b40762896ca4b43",
+          "cacheHits": 2,
+          "cacheMisses": 1,
+          "capturedFrames": 120,
+          "reusedFrames": 240,
+          "captureStrategy": "range-capture",
+          "bytes": 440800,
+          "stageTimes": {
+            "cacheVerifyMs": 1102.5443950000044,
+            "captureMs": 27789.799912000002,
+            "commitMs": 1311.364007999975,
+            "assemblyMs": 494.3115220000036,
+            "totalMs": 30780.77379800001
+          }
+        }
+      },
+      {
+        "sample": 1,
+        "condition": "edit-1-continuous",
+        "stage": "edit-1",
+        "lane": "continuous",
+        "elapsedMs": 33821.734544000006,
+        "runnerLifetimePeakRssKiB": 80076,
+        "pngCount": 360,
+        "pngBytes": 440800,
+        "sha256": "b084a806523d3c48b8f3e52ae5eaaf6e547c263f5a68d468c5ccfc613b43623f"
+      },
+      {
+        "sample": 1,
+        "condition": "edit-2-incremental",
+        "stage": "edit-2",
+        "lane": "incremental",
+        "elapsedMs": 28660.874183999986,
+        "runnerLifetimePeakRssKiB": 84220,
+        "pngCount": 360,
+        "pngBytes": 497660,
+        "sha256": "fcb66f0c3e99a496a35b4de1c5cec9bc491b9f13a1648e7da8bc8b4a875a5f67",
+        "incremental": {
+          "mode": "auto",
+          "revision": "75bd5e21978a1a2f0f974973ad998953f70213d33287402ecec3ee322560da0f",
+          "jobKey": "1636945c2f1cb0f10fa06d8b92a7a1767d9b42cca40ec69b6e121daf71371ffe",
+          "cacheHits": 2,
+          "cacheMisses": 1,
+          "capturedFrames": 120,
+          "reusedFrames": 240,
+          "captureStrategy": "range-capture",
+          "bytes": 497660,
+          "stageTimes": {
+            "cacheVerifyMs": 1270.4902069999953,
+            "captureMs": 22950.433908999985,
+            "commitMs": 1520.3166060000076,
+            "assemblyMs": 276.65880400000606,
+            "totalMs": 26092.054306999984
+          }
+        }
+      },
+      {
+        "sample": 1,
+        "condition": "edit-2-continuous",
+        "stage": "edit-2",
+        "lane": "continuous",
+        "elapsedMs": 35443.035776000004,
+        "runnerLifetimePeakRssKiB": 84220,
+        "pngCount": 360,
+        "pngBytes": 497660,
+        "sha256": "fcb66f0c3e99a496a35b4de1c5cec9bc491b9f13a1648e7da8bc8b4a875a5f67"
+      },
+      {
+        "sample": 1,
+        "condition": "edit-3-incremental",
+        "stage": "edit-3",
+        "lane": "incremental",
+        "elapsedMs": 32286.891390999983,
+        "runnerLifetimePeakRssKiB": 84220,
+        "pngCount": 360,
+        "pngBytes": 531500,
+        "sha256": "c70324d1418dd011d47b51c34698c313dc7d191ca37923927b63e29a49e88a2b",
+        "incremental": {
+          "mode": "auto",
+          "revision": "1568b888c91d0aa3bd8a7d7247a6adf741a8d268ab7ef0f482382b445a2a6a57",
+          "jobKey": "914bc10b51a0d0b770deed3f2cc135ced2de4810323f4c7759847bd8b35fef96",
+          "cacheHits": 2,
+          "cacheMisses": 1,
+          "capturedFrames": 120,
+          "reusedFrames": 240,
+          "captureStrategy": "range-capture",
+          "bytes": 531500,
+          "stageTimes": {
+            "cacheVerifyMs": 1235.762652000005,
+            "captureMs": 26606.98439299999,
+            "commitMs": 1490.4134189999895,
+            "assemblyMs": 290.2033010000014,
+            "totalMs": 29671.40731499999
+          }
+        }
+      },
+      {
+        "sample": 1,
+        "condition": "edit-3-continuous",
+        "stage": "edit-3",
+        "lane": "continuous",
+        "elapsedMs": 32301.02060799999,
+        "runnerLifetimePeakRssKiB": 84220,
+        "pngCount": 360,
+        "pngBytes": 531500,
+        "sha256": "c70324d1418dd011d47b51c34698c313dc7d191ca37923927b63e29a49e88a2b"
+      }
+    ],
+    "pairs": {
+      "baseline-cold": {
+        "runOrder": [
+          "incremental",
+          "continuous"
+        ],
+        "continuous": {
+          "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+          "pngCount": 360,
+          "elapsedMs": 33410.8097
+        },
+        "incremental": {
+          "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+          "pngCount": 360,
+          "elapsedMs": 53653.39678
+        },
+        "outputMatches": true,
+        "deltaIncrementalMinusContinuousMs": 20242.587080000005
+      },
+      "baseline-warm": {
+        "runOrder": [
+          "incremental",
+          "continuous"
+        ],
+        "continuous": {
+          "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+          "pngCount": 360,
+          "elapsedMs": 34304.71628600001
+        },
+        "incremental": {
+          "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+          "pngCount": 360,
+          "elapsedMs": 4654.963975000006
+        },
+        "outputMatches": true,
+        "deltaIncrementalMinusContinuousMs": -29649.752311000004
+      },
+      "edit-1": {
+        "runOrder": [
+          "incremental",
+          "continuous"
+        ],
+        "continuous": {
+          "sha256": "b084a806523d3c48b8f3e52ae5eaaf6e547c263f5a68d468c5ccfc613b43623f",
+          "pngCount": 360,
+          "elapsedMs": 33821.734544000006
+        },
+        "incremental": {
+          "sha256": "b084a806523d3c48b8f3e52ae5eaaf6e547c263f5a68d468c5ccfc613b43623f",
+          "pngCount": 360,
+          "elapsedMs": 33474.41035600001
+        },
+        "outputMatches": true,
+        "deltaIncrementalMinusContinuousMs": -347.3241879999987
+      },
+      "edit-2": {
+        "runOrder": [
+          "incremental",
+          "continuous"
+        ],
+        "continuous": {
+          "sha256": "fcb66f0c3e99a496a35b4de1c5cec9bc491b9f13a1648e7da8bc8b4a875a5f67",
+          "pngCount": 360,
+          "elapsedMs": 35443.035776000004
+        },
+        "incremental": {
+          "sha256": "fcb66f0c3e99a496a35b4de1c5cec9bc491b9f13a1648e7da8bc8b4a875a5f67",
+          "pngCount": 360,
+          "elapsedMs": 28660.874183999986
+        },
+        "outputMatches": true,
+        "deltaIncrementalMinusContinuousMs": -6782.161592000019
+      },
+      "edit-3": {
+        "runOrder": [
+          "incremental",
+          "continuous"
+        ],
+        "continuous": {
+          "sha256": "c70324d1418dd011d47b51c34698c313dc7d191ca37923927b63e29a49e88a2b",
+          "pngCount": 360,
+          "elapsedMs": 32301.02060799999
+        },
+        "incremental": {
+          "sha256": "c70324d1418dd011d47b51c34698c313dc7d191ca37923927b63e29a49e88a2b",
+          "pngCount": 360,
+          "elapsedMs": 32286.891390999983
+        },
+        "outputMatches": true,
+        "deltaIncrementalMinusContinuousMs": -14.129217000008794
+      }
+    },
+    "completed": true,
+    "endToEnd": {
+      "stages": [
+        "baseline-cold",
+        "edit-1",
+        "edit-2",
+        "edit-3"
+      ],
+      "continuousLaneMs": 134976.600628,
+      "incrementalLaneMs": 148075.572711,
+      "deltaIncrementalMinusContinuousMs": 13098.972083,
+      "warmFullHitPairMs": 4654.963975000006
+    }
+  }
+]
