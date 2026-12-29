@@ -15,75 +15,37 @@ export async function captureIncremental(context, plan, store, control) {
   let capturedFrames = 0;
   let reusedFrames = 0;
   let cacheBytes = 0;
-  let captureStrategy = 'range-capture';
   const stageTimes = { cacheVerifyMs: 0, captureMs: 0, commitMs: 0, assemblyMs: 0 };
   try {
     snapshotProject = await createProjectSnapshot(context.projectPath, context.timeline, staging, control);
     await store.prune();
-    const spanLookups = [];
-    for (const span of plan.spans) {
+    for (const [spanIndex, span] of plan.spans.entries()) {
       control.assertActive();
       const lookupStarted = performance.now();
       const hit = context.mode === 'refresh' ? { hit: false, reason: 'refresh' } : await store.lookup(span);
       stageTimes.cacheVerifyMs += performance.now() - lookupStarted;
-      spanLookups.push({ span, hit });
-    }
-
-    if (spanLookups.length > 0 && spanLookups.every(({ hit }) => !hit.hit) && context.captureAll) {
-      captureStrategy = 'continuous-cache-fill';
-      misses = spanLookups.length;
-      const destination = join(captureRoot, 'full');
+      if (hit.hit) {
+        hits += 1;
+        reusedFrames += hit.frameCount;
+        orderedFrames.push(...hit.files);
+        cacheBytes += await sumFileSizes(hit.files);
+        continue;
+      }
+      misses += 1;
+      const destination = join(captureRoot, `${String(spanIndex).padStart(4, '0')}`);
       const captureStarted = performance.now();
-      const captured = await context.captureAll(destination, snapshotProject);
+      const captured = await context.captureWindow(span, destination, snapshotProject);
       stageTimes.captureMs += performance.now() - captureStarted;
       control.assertActive();
-      if (captured.files.length !== plan.frameCount)
+      if (captured.files.length !== span.end - span.start)
         throw incrementalError(
           'backend-mismatch',
-          `Continuous cache fill returned ${captured.files.length} frames; expected ${plan.frameCount}.`,
-        );
-
-      for (const { span } of spanLookups) {
-        control.assertActive();
-        const frames = captured.files.slice(span.start, span.end);
-        await commitSpan(span, frames);
-      }
-    } else {
-      if (spanLookups.length > 0 && spanLookups.every(({ hit }) => hit.hit)) captureStrategy = 'cache-hit';
-      for (const [spanIndex, { span, hit }] of spanLookups.entries()) {
-        control.assertActive();
-        if (hit.hit) {
-          hits += 1;
-          reusedFrames += hit.frameCount;
-          orderedFrames.push(...hit.files);
-          cacheBytes += await sumFileSizes(hit.files);
-          continue;
-        }
-        misses += 1;
-        const destination = join(captureRoot, `${String(spanIndex).padStart(4, '0')}`);
-        const captureStarted = performance.now();
-        const captured = await context.captureWindow(span, destination, snapshotProject);
-        stageTimes.captureMs += performance.now() - captureStarted;
-        control.assertActive();
-        if (captured.files.length !== span.end - span.start)
-          throw incrementalError(
-            'backend-mismatch',
-            `Window ${span.start}–${span.end} returned ${captured.files.length} frames.`,
-          );
-        await commitSpan(span, captured.files);
-      }
-    }
-
-    async function commitSpan(span, files) {
-      if (files.length !== span.end - span.start)
-        throw incrementalError(
-          'backend-mismatch',
-          `Capture ${span.start}–${span.end} returned ${files.length} frames.`,
+          `Window ${span.start}–${span.end} returned ${captured.files.length} frames.`,
         );
       let committed;
       const commitStarted = performance.now();
       try {
-        committed = await store.commit(span, files, {
+        committed = await store.commit(span, captured.files, {
           jobKey: plan.jobKey,
           fps: plan.fps,
           runtimeDigest: context.runtimeDigest,
@@ -133,7 +95,6 @@ export async function captureIncremental(context, plan, store, control) {
         cacheMisses: misses,
         capturedFrames,
         reusedFrames,
-        captureStrategy,
         bytes: cacheBytes,
         stageTimes: { ...stageTimes, totalMs: performance.now() - startedAt },
       },

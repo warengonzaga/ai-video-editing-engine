@@ -74,7 +74,6 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     incremental: 'auto',
   });
   assert.equal(cold.incremental.mode, 'auto', JSON.stringify(cold.incremental));
-  assert.equal(cold.incremental.captureStrategy, 'continuous-cache-fill');
   assert.equal(cold.incremental.capturedFrames, 360);
   assert.equal(cold.incremental.reusedFrames, 0);
   assert.equal(
@@ -91,7 +90,6 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
     incremental: 'auto',
   });
   assert.equal(warm.incremental.cacheHits, 3);
-  assert.equal(warm.incremental.captureStrategy, 'cache-hit');
   assert.equal(warm.incremental.reusedFrames, 360);
   assert.equal(warm.incremental.capturedFrames, 0);
   compareDirectories(continuous.output, warm.output);
@@ -108,7 +106,6 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   });
   assert.equal(repaired.incremental.cacheHits, 2);
   assert.equal(repaired.incremental.cacheMisses, 1);
-  assert.equal(repaired.incremental.captureStrategy, 'range-capture');
   assert.equal(repaired.incremental.capturedFrames, 120);
   assert.equal(repaired.incremental.reusedFrames, 240);
   compareDirectories(continuous.output, repaired.output);
@@ -126,7 +123,6 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   });
   assert.equal(edited.incremental.cacheHits, 2);
   assert.equal(edited.incremental.cacheMisses, 1);
-  assert.equal(edited.incremental.captureStrategy, 'range-capture');
   assert.equal(edited.incremental.capturedFrames, 120);
   assert.equal(edited.incremental.reusedFrames, 240);
   compareDirectories(continuousEdited.output, edited.output);

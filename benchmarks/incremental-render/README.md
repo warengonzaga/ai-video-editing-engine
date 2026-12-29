@@ -31,18 +31,8 @@ Samples 2–5 completed with all five stage pairs matching continuous PNG bytes 
 
 The median end-to-end lane was 156.0 seconds continuous and 184.2 seconds incremental, a 34.4 second incremental penalty. Per-sample penalties ranged from 10.2 to 51.2 seconds. The cold incremental capture stage alone had a 79.1 second median (about 93% of its 84.4 second internal total); validation and assembly were about 2.9 and 0.6 seconds. Three successive edits did not recover the cold-start cost. This benchmark does not qualify incremental MP4; MP4 remains on continuous rendering.
 
-## Cold cache fill candidate
+## Rejected cold cache fill candidate
 
-To reduce repeated browser starts on a fully cold cache, the candidate renders the complete PNG sequence once with the continuous renderer, then commits those exact frames into the existing per-span cache. Partial misses still capture only their dirty spans. Warm hits, cache identity, cache validation, and interrupted span recovery use the existing paths. This strategy is recorded as `continuous-cache-fill`; it does not change incremental eligibility or qualify MP4.
+A bounded candidate rendered the complete PNG sequence once with the continuous renderer on a completely cold cache, then committed those exact frames into the per-span cache. Partial misses still used range capture. All 25 pair comparisons matched PNG bytes and passed frame/cache-counter gates across five trials. Its cold penalty median fell from 50.2 seconds (range-per-span v2) to 6.2 seconds.
 
-The first candidate trial passed all five parity pairs and cache-counter gates. Its four-stage lane was 135.0 seconds continuous vs. 148.1 seconds incremental (+13.1 seconds); cold was 53.7 vs. 33.4 seconds (+20.2 seconds), compared with a four-trial median cold penalty of 50.2 seconds in the previous range-per-span implementation. This single candidate sample is exploratory; four more paired samples are needed before deciding whether to retain it.
-
-Run the candidate matrix one sample at a time:
-
-```sh
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 1 benchmarks/incremental-render/cache-fill-raw-samples.json
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 2 benchmarks/incremental-render/cache-fill-raw-samples.json
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 3 benchmarks/incremental-render/cache-fill-raw-samples.json
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 4 benchmarks/incremental-render/cache-fill-raw-samples.json
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 5 benchmarks/incremental-render/cache-fill-raw-samples.json
-```
+The candidate failed the blueprint's performance gate and was reverted. Its four-stage lane deltas (incremental minus continuous) were +13.1, +11.8, -8.8, -5.5, and +0.9 seconds, for a median **0.9 second penalty**. Edit 1 won only 3 of 5 trials; the gate requires a positive median end-to-end saving and at least 4 of 5 wins for warm and local-edit comparisons. Full v3 raw results, including the rejected `continuous-cache-fill` strategy marker and per-run stage data, remain in `cache-fill-raw-samples.json` as evidence. The checked-in implementation uses the prior per-span cold capture path. Incremental MP4 remains on continuous rendering.
