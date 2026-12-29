@@ -287,15 +287,18 @@ bounded by per-capture size and expiration, and removed after success. An
 interrupted browser capture starts over; this is stage-level recovery, not
 frame-level continuation. PNG sequences and synchronous rendering are excluded.
 The opt-in incremental timeline path uses a separate project-local interval
-cache and leaves checkpoint v1 unchanged. Its first certified profile is a
-single-worker draft PNG sequence containing only static stills and Engine text
-with verified local fonts. It requires whole-frame timing, an opaque SDR
-background, and a canvas no larger than four million pixels. It plans exact
-rational frame intervals, captures each miss as an absolute-time timeline
-window, validates PNG files and decoded RGBA hashes, and assembles the sequence
-in order. A private cache lease serializes writers. Continuous rendering stays
-the default and handles unsupported profiles. Audio, MP4, effects, proxies, and
-3D have not passed their separate parity gates and are not certified for reuse.
+cache and leaves checkpoint v1 unchanged. Its certified profile is a
+single-worker draft PNG sequence containing only certified static Engine text
+with verified local fonts. Static image assets fall back to continuous
+rendering until animated image formats are ruled out. The profile requires
+whole-frame timing, an opaque SDR background, and a canvas no larger than four
+million pixels. It plans exact rational frame intervals, groups identical
+visible text states, captures a representative per state in an isolated scratch
+composition, validates PNG files and decoded RGBA hashes, and expands verified
+frames into the full ordered sequence. A private cache lease serializes
+writers. Continuous rendering stays the default and handles unsupported
+profiles. Audio, MP4, effects, proxies, and 3D have not passed their separate
+parity gates and are not certified for reuse.
 The core validator does not require FFmpeg or a
 browser. Schema changes require a version increment or an explicit
 backward-compatible migration.

@@ -281,15 +281,19 @@ incremental PNG profile. Use a new output directory and set one worker:
 ```
 
 This profile is limited to draft renders with an opaque SDR background, a
-whole-frame duration, a canvas up to four million pixels, and static image or
+whole-frame duration, a canvas up to four million pixels, and certified static
 Engine text clips. Text clips need an explicit `fontFamily` that resolves to a
-local font file. It does not reuse video, audio, transitions, masks, grading,
-proxy processing, or 3D scenes. Use `"incremental": "refresh"` to recapture
-eligible intervals while checking the cache for deterministic output. Omit the
-option or set it to `"off"` to use continuous rendering. Unsupported profiles
-fall back to continuous rendering; `aivee capabilities` reports the supported
-profile and fallback codes. The private project-local cache is stored under
-`renders/.aivee-cache/v1/` and is not included in project packages or templates.
+local font file. Static image assets, including formats that may be animated,
+use continuous rendering until their time independence is proven. The cache
+does not reuse video, audio, transitions, masks, grading, proxy processing, or
+3D scenes. It captures one representative PNG for each certified visible text
+state and expands verified PNG bytes to the full ordered frame sequence. Use
+`"incremental": "refresh"` to recapture eligible states while checking the
+cache for deterministic output. Omit the option or set it to `"off"` to use
+continuous rendering. Unsupported profiles fall back to continuous rendering;
+`aivee capabilities` reports the supported profile and fallback codes. The
+private project-local cache is stored under `renders/.aivee-cache/v1/` and is
+not included in project packages or templates.
 
 The result includes an `incremental` summary with cache hits and misses,
 captured and reused frames, bytes, and stage timing. The current certified
