@@ -30,22 +30,62 @@ export function planCapture({ timeline, renderSpec, profile, dependencies = {} }
   const safeCuts = new Set([0, frameCount]);
   for (let boundary = DEFAULT_SPAN_FRAMES; boundary < frameCount; boundary += DEFAULT_SPAN_FRAMES)
     safeCuts.add(boundary);
-  for (const track of timeline.tracks) {
+  for (const [trackIndex, track] of timeline.tracks.entries()) {
     if (track.kind === 'audio' || track.visible === false) continue;
-    for (const clip of track.clips) {
+    for (const [clipIndex, clip] of track.clips.entries()) {
       if (clip.enabled === false) continue;
       const asset = timeline.assets.find((entry) => entry.id === clip.assetId);
-      if (!isCertifiedStaticClip(clip, asset)) return ineligible('unsupported-visual');
+      if (!isCertifiedStaticClip(clip)) return ineligible('unsupported-visual');
       const start = frameIndex(clip.timelineStart, fps, frameCount);
       const end = frameIndex(clip.timelineStart + clip.durationSeconds, fps, frameCount);
       if (start === undefined || end === undefined) return ineligible('unsafe-boundary');
       safeCuts.add(start);
       safeCuts.add(end);
-      active.push({ track, clip, asset, start, end });
+      active.push({ track, clip, asset, start, end, trackIndex, clipIndex });
     }
   }
 
   const cuts = [...safeCuts].sort((a, b) => a - b);
+  const staticRuns = [];
+  for (let index = 0; index < cuts.length - 1; index++) {
+    const runStart = cuts[index];
+    const runEnd = cuts[index + 1];
+    if (runEnd <= runStart) continue;
+    const visibleClips = active
+      .filter((entry) => entry.start <= runStart && entry.end >= runEnd)
+      .sort(
+        (left, right) =>
+          left.track.order - right.track.order ||
+          left.clip.timelineStart - right.clip.timelineStart ||
+          left.trackIndex - right.trackIndex ||
+          left.clipIndex - right.clipIndex,
+      )
+      .map(({ track, clip, trackIndex }, occurrence) => ({
+        clipId: clip.id,
+        trackIndex,
+        trackKind: track.kind,
+        occurrence,
+        visual: staticVisualClip(clip),
+      }));
+    const stateKey = createHash('sha256')
+      .update(
+        JSON.stringify(
+          stableValue({
+            schema: 'static-visual-state-v1',
+            environmentDigest: dependencies.environmentDigest,
+            canvas: {
+              width: timeline.project.width,
+              height: timeline.project.height,
+              fps,
+              backgroundColor: timeline.project.backgroundColor,
+            },
+            visibleClips: visibleClips.map(({ clipId, trackIndex, ...visual }) => visual),
+          }),
+        ),
+      )
+      .digest('hex');
+    staticRuns.push({ start: runStart, end: runEnd, stateKey, visibleClips });
+  }
   const spans = [];
   let start = 0;
   while (start < frameCount) {
@@ -85,6 +125,7 @@ export function planCapture({ timeline, renderSpec, profile, dependencies = {} }
       height: timeline.project.height,
       fps,
       key,
+      staticRuns: staticRuns.filter((run) => run.start >= start && run.end <= end),
     });
     start = end;
   }
@@ -100,10 +141,10 @@ export function planCapture({ timeline, renderSpec, profile, dependencies = {} }
       JSON.stringify(stableValue({ schema: PLAN_SCHEMA, revision, renderSpec, spans: spans.map(({ key }) => key) })),
     )
     .digest('hex');
-  return { eligible: true, reason: undefined, revision, jobKey, fps, frameCount, spans };
+  return { eligible: true, reason: undefined, revision, jobKey, fps, frameCount, spans, staticRuns };
 }
 
-function isCertifiedStaticClip(clip, asset) {
+function isCertifiedStaticClip(clip) {
   if (
     clip.scene3d ||
     clip.keyframes ||
@@ -118,26 +159,30 @@ function isCertifiedStaticClip(clip, asset) {
       typeof clip.fontFamily === 'string' &&
       Boolean(clip.fontFamily.trim()) &&
       !clip.wordTimings &&
+      !clip.mask &&
       !clip.masks &&
       !clip.effects &&
+      !clip.regionEffects &&
       !clip.colorGrade &&
       !clip.blendMode
     );
   }
-  return (
-    asset?.type === 'image' &&
-    typeof asset.sha256 === 'string' &&
-    !clip.masks &&
-    !clip.effects &&
-    !clip.colorGrade &&
-    !clip.blendMode
-  );
+  return false;
 }
 
 function canonicalClip(clip) {
   const result = {};
   for (const key of Object.keys(clip).sort()) {
     if (key === 'id' || key === 'assetId') continue;
+    result[key] = clip[key];
+  }
+  return result;
+}
+
+function staticVisualClip(clip) {
+  const result = {};
+  for (const key of Object.keys(clip).sort()) {
+    if (['id', 'timelineStart', 'durationSeconds'].includes(key)) continue;
     result[key] = clip[key];
   }
   return result;

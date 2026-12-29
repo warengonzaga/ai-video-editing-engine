@@ -29,6 +29,7 @@ export async function openStore(rootPath, limits = {}, signal) {
   const owner = `${process.pid}:${randomUUID()}`;
   const lease = await acquireLease(leasePath, owner);
   const pinned = new Set();
+  const decodedPixelDigests = new Map();
   let closed = false;
 
   const lookup = async (span) => {
@@ -77,8 +78,9 @@ export async function openStore(rootPath, limits = {}, signal) {
         const metadata = pngMetadata(bytes);
         if (!metadata || metadata.width !== manifest.width || metadata.height !== manifest.height)
           return discard(directory, 'invalid-png');
-        if (sha256(bytes) !== entry.sha256) return discard(directory, 'frame-digest-mismatch');
-        if (sha256(decodeRgba(bytes, metadata)) !== entry.rgbaSha256)
+        const byteDigest = sha256(bytes);
+        if (byteDigest !== entry.sha256) return discard(directory, 'frame-digest-mismatch');
+        if (verifiedRgbaDigest(byteDigest, bytes, metadata, decodedPixelDigests) !== entry.rgbaSha256)
           return discard(directory, 'pixel-digest-mismatch');
         files.push(path);
       }
@@ -122,11 +124,12 @@ export async function openStore(rootPath, limits = {}, signal) {
         const filename = `${String(index).padStart(8, '0')}.png`;
         const destination = join(stage, filename);
         await copyFile(source, destination, constants.COPYFILE_EXCL);
+        const byteDigest = sha256(data);
         records.push({
           name: filename,
           size: data.length,
-          sha256: sha256(data),
-          rgbaSha256: sha256(decodeRgba(data, image)),
+          sha256: byteDigest,
+          rgbaSha256: verifiedRgbaDigest(byteDigest, data, image, decodedPixelDigests),
         });
       }
       const manifest = {
@@ -373,6 +376,12 @@ function decodeRgba(data, metadata) {
   return rgba;
 }
 
+export function decodePngRgba(data) {
+  const metadata = pngMetadata(data);
+  if (!metadata) throw storeError('CACHE_INVALID_ENTRY', 'PNG metadata is invalid.');
+  return decodeRgba(data, metadata);
+}
+
 function paeth(left, above, upperLeft) {
   const prediction = left + above - upperLeft;
   const leftDistance = Math.abs(prediction - left);
@@ -436,6 +445,15 @@ function isKey(value) {
 
 function sha256(data) {
   return createHash('sha256').update(data).digest('hex');
+}
+
+function verifiedRgbaDigest(byteDigest, data, metadata, cache) {
+  const cached = cache.get(byteDigest);
+  if (cached && cached.width === metadata.width && cached.height === metadata.height) return cached.rgbaSha256;
+  const rgbaSha256 = sha256(decodeRgba(data, metadata));
+  if (cache.size >= 8192) cache.delete(cache.keys().next().value);
+  cache.set(byteDigest, { width: metadata.width, height: metadata.height, rgbaSha256 });
+  return rgbaSha256;
 }
 
 async function chmodPrivate(path) {

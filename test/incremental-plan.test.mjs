@@ -79,17 +79,9 @@ test('uses rational frame indexes and refuses durations or visual dependencies o
   assert.equal(planCapture({ timeline: video, renderSpec: profile, profile }).reason, 'unsupported-visual');
 });
 
-test('keys images by resolved bytes and path, and invalidates all spans when the runtime changes', () => {
+test('keys certified static text by its visual inputs and runtime digest', () => {
   const timeline = makeTimeline(30, 12);
-  timeline.assets.push({ id: 'generated-asset-id', path: 'assets/card.png', type: 'image', sha256: 'a'.repeat(64) });
-  timeline.tracks[0].clips.push({
-    id: 'generated-clip-id',
-    assetId: 'generated-asset-id',
-    timelineStart: 0,
-    durationSeconds: 12,
-    sourceIn: 0,
-    sourceOut: 12,
-  });
+  timeline.tracks[2].clips.push(text('generated-clip-id', 0, 12));
   const plan = planCapture({
     timeline,
     renderSpec: profile,
@@ -99,9 +91,7 @@ test('keys images by resolved bytes and path, and invalidates all spans when the
   assert.equal(plan.eligible, true);
 
   const regeneratedIds = structuredClone(timeline);
-  regeneratedIds.assets[0].id = 'different-generated-asset-id';
-  regeneratedIds.tracks[0].clips[0].id = 'different-generated-clip-id';
-  regeneratedIds.tracks[0].clips[0].assetId = regeneratedIds.assets[0].id;
+  regeneratedIds.tracks[2].clips[0].id = 'different-generated-clip-id';
   const stable = planCapture({
     timeline: regeneratedIds,
     renderSpec: profile,
@@ -114,7 +104,7 @@ test('keys images by resolved bytes and path, and invalidates all spans when the
   );
 
   const changedAsset = structuredClone(timeline);
-  changedAsset.assets[0].sha256 = 'b'.repeat(64);
+  changedAsset.tracks[2].clips[0].text = 'changed visual';
   const changedBytes = planCapture({
     timeline: changedAsset,
     renderSpec: profile,
@@ -130,6 +120,52 @@ test('keys images by resolved bytes and path, and invalidates all spans when the
     dependencies: { environmentDigest: 'runtime-b' },
   });
   assert.ok(changedRuntime.spans.every((span, index) => span.key !== plan.spans[index].key));
+});
+
+test('plans absolute static visual runs and reuses identical text states at different times', () => {
+  const timeline = makeTimeline(30, 1);
+  const first = text('first-occurrence', 0, 1 / 30);
+  const second = text('second-occurrence', 10 / 30, 1 / 30);
+  first.text = 'same visible title';
+  second.text = 'same visible title';
+  timeline.tracks[2].clips.push(first, second);
+  const plan = planCapture({
+    timeline,
+    renderSpec: profile,
+    profile,
+    dependencies: { environmentDigest: 'runtime-a' },
+  });
+  assert.equal(plan.eligible, true);
+  const activeRuns = plan.staticRuns.filter((run) => run.visibleClips.length === 1);
+  assert.equal(activeRuns.length, 2);
+  assert.deepEqual(
+    activeRuns.map(({ start, end }) => [start, end]),
+    [
+      [0, 1],
+      [10, 11],
+    ],
+  );
+  assert.equal(activeRuns[0].stateKey, activeRuns[1].stateKey);
+  assert.deepEqual(
+    plan.spans.flatMap((span) => span.staticRuns),
+    plan.staticRuns,
+  );
+});
+
+test('falls back for image assets, masks, and region effects during static-state qualification', () => {
+  const timeline = makeTimeline(30, 1);
+  timeline.assets.push({ id: 'image', path: 'assets/card.png', type: 'image', sha256: 'a'.repeat(64) });
+  timeline.tracks[0].clips.push({ id: 'image', assetId: 'image', timelineStart: 0, durationSeconds: 1 });
+  assert.equal(planCapture({ timeline, renderSpec: profile, profile }).reason, 'unsupported-visual');
+  timeline.tracks[0].clips = [];
+
+  for (const property of ['mask', 'regionEffects']) {
+    const masked = structuredClone(timeline);
+    const clip = text(`unsafe-${property}`, 0, 1);
+    clip[property] = property === 'mask' ? { type: 'rectangle' } : [{ type: 'blur', blurPixels: 2 }];
+    masked.tracks[2].clips.push(clip);
+    assert.equal(planCapture({ timeline: masked, renderSpec: profile, profile }).reason, 'unsupported-visual');
+  }
 });
 
 test('falls back for audio, mastering, non-draft, multi-worker, and non-PNG profiles', () => {

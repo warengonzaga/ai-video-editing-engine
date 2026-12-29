@@ -75,6 +75,8 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   });
   assert.equal(cold.incremental.mode, 'auto', JSON.stringify(cold.incremental));
   assert.equal(cold.incremental.capturedFrames, 360);
+  assert.equal(cold.incremental.physicalExposures, 2);
+  assert.equal(cold.incremental.expandedRepeatedFrames, 358);
   assert.equal(cold.incremental.reusedFrames, 0);
   assert.equal(
     readdirSync(root).some((entry) => entry.startsWith('.cold.incremental-')),
@@ -92,6 +94,7 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   assert.equal(warm.incremental.cacheHits, 3);
   assert.equal(warm.incremental.reusedFrames, 360);
   assert.equal(warm.incremental.capturedFrames, 0);
+  assert.equal(warm.incremental.physicalExposures, 0);
   compareDirectories(continuous.output, warm.output);
 
   const cacheEntries = join(project, 'renders', '.aivee-cache', 'v1', 'entries');
@@ -107,6 +110,8 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   assert.equal(repaired.incremental.cacheHits, 2);
   assert.equal(repaired.incremental.cacheMisses, 1);
   assert.equal(repaired.incremental.capturedFrames, 120);
+  assert.ok(repaired.incremental.physicalExposures >= 1 && repaired.incremental.physicalExposures <= 2);
+  assert.equal(repaired.incremental.expandedRepeatedFrames, 120 - repaired.incremental.physicalExposures);
   assert.equal(repaired.incremental.reusedFrames, 240);
   compareDirectories(continuous.output, repaired.output);
 
@@ -124,6 +129,8 @@ test('cold and warm incremental timeline PNG renders preserve pixels and reuse a
   assert.equal(edited.incremental.cacheHits, 2);
   assert.equal(edited.incremental.cacheMisses, 1);
   assert.equal(edited.incremental.capturedFrames, 120);
+  assert.equal(edited.incremental.physicalExposures, 2);
+  assert.equal(edited.incremental.expandedRepeatedFrames, 118);
   assert.equal(edited.incremental.reusedFrames, 240);
   compareDirectories(continuousEdited.output, edited.output);
 });

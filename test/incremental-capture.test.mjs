@@ -116,6 +116,99 @@ test('an interrupted second span resumes from the first committed span', async (
   }
 });
 
+test('static representative batches retain an earlier committed span after interruption', async (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'aive-static-resume-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const projectPath = createVideoProject(root, 'static-resume-fixture', {
+    width: 320,
+    height: 180,
+    fps: 30,
+    durationSeconds: 4 / 30,
+    backgroundColor: '#14283c',
+  });
+  const timeline = JSON.parse(readFileSync(join(projectPath, 'timeline.json'), 'utf8'));
+  const span = (start, end, key) => ({
+    start,
+    end,
+    readStart: start,
+    readEnd: end,
+    key: key.repeat(64),
+    width: 1,
+    height: 1,
+    fps: { numerator: 30, denominator: 1 },
+    staticRuns: [{ start, end, stateKey: key.repeat(64), visibleClips: [] }],
+  });
+  const plan = {
+    revision: 'static-revision',
+    jobKey: 'static-job',
+    frameCount: 4,
+    fps: { numerator: 30, denominator: 1 },
+    spans: [span(0, 2, 'c'), span(2, 4, 'd')],
+  };
+  const cacheRoot = join(projectPath, 'renders', '.aivee-cache', 'v1');
+  const outputPath = join(root, 'static-recovered');
+  let interrupted = false;
+  let commits = 0;
+  const control = {
+    assertActive() {
+      if (interrupted) throw new Error('simulated interruption after first static commit');
+    },
+  };
+  const createContext = () => ({
+    mode: 'auto',
+    projectPath,
+    timeline,
+    outputPath,
+    runtimeDigest: 'static-runtime',
+    async captureStaticGroup(spans, _plan, _snapshotProject, destination) {
+      const filesBySpan = new Map();
+      for (const current of spans)
+        filesBySpan.set(current.key, (await writeFrames(join(destination, current.key), 2)).files);
+      return {
+        filesBySpan,
+        physicalExposures: spans.length,
+        expandedRepeatedFrames: spans.reduce((sum, current) => sum + current.end - current.start - 1, 0),
+      };
+    },
+  });
+
+  const cacheStore = await openStore(cacheRoot);
+  const interruptedStore = {
+    lookup: cacheStore.lookup,
+    prune: cacheStore.prune,
+    close: cacheStore.close,
+    async commit(...args) {
+      const result = await cacheStore.commit(...args);
+      commits += 1;
+      if (commits === 1) interrupted = true;
+      return result;
+    },
+  };
+  try {
+    await assert.rejects(
+      captureIncremental(createContext(plan), plan, interruptedStore, control),
+      /simulated interruption after first static commit/,
+    );
+  } finally {
+    await cacheStore.close();
+  }
+  assert.equal(commits, 1);
+
+  const retryStore = await openStore(cacheRoot);
+  try {
+    const recovered = await captureIncremental(createContext(plan), plan, retryStore, { assertActive() {} });
+    assert.equal(recovered.summary.cacheHits, 1);
+    assert.equal(recovered.summary.cacheMisses, 1);
+    assert.equal(recovered.summary.capturedFrames, 2);
+    assert.equal(recovered.summary.physicalExposures, 1);
+    assert.equal(recovered.summary.expandedRepeatedFrames, 1);
+    assert.equal(readdirSync(recovered.stagedOutput).length, 4);
+    await rmSync(recovered.stagedOutput, { recursive: true, force: true });
+  } finally {
+    await retryStore.close();
+  }
+});
+
 async function writeFrames(destination, count) {
   await mkdir(destination, { recursive: true });
   const files = [];

@@ -9,16 +9,19 @@ export async function captureIncremental(context, plan, store, control) {
   const stagedOutput = join(staging, 'output');
   await mkdir(captureRoot, { mode: 0o700 });
   let snapshotProject;
-  const orderedFrames = [];
+  const spanFrames = Array(plan.spans.length);
   let hits = 0;
   let misses = 0;
   let capturedFrames = 0;
   let reusedFrames = 0;
+  let physicalExposures = 0;
+  let expandedRepeatedFrames = 0;
   let cacheBytes = 0;
   const stageTimes = { cacheVerifyMs: 0, captureMs: 0, commitMs: 0, assemblyMs: 0 };
   try {
     snapshotProject = await createProjectSnapshot(context.projectPath, context.timeline, staging, control);
     await store.prune();
+    const missesToCapture = [];
     for (const [spanIndex, span] of plan.spans.entries()) {
       control.assertActive();
       const lookupStarted = performance.now();
@@ -27,25 +30,22 @@ export async function captureIncremental(context, plan, store, control) {
       if (hit.hit) {
         hits += 1;
         reusedFrames += hit.frameCount;
-        orderedFrames.push(...hit.files);
+        spanFrames[spanIndex] = hit.files;
         cacheBytes += await sumFileSizes(hit.files);
         continue;
       }
       misses += 1;
-      const destination = join(captureRoot, `${String(spanIndex).padStart(4, '0')}`);
-      const captureStarted = performance.now();
-      const captured = await context.captureWindow(span, destination, snapshotProject);
-      stageTimes.captureMs += performance.now() - captureStarted;
+      missesToCapture.push({ span, spanIndex });
+    }
+
+    const commitFrames = async (span, spanIndex, files) => {
       control.assertActive();
-      if (captured.files.length !== span.end - span.start)
-        throw incrementalError(
-          'backend-mismatch',
-          `Window ${span.start}–${span.end} returned ${captured.files.length} frames.`,
-        );
+      if (files.length !== span.end - span.start)
+        throw incrementalError('backend-mismatch', `Window ${span.start}–${span.end} returned ${files.length} frames.`);
       let committed;
       const commitStarted = performance.now();
       try {
-        committed = await store.commit(span, captured.files, {
+        committed = await store.commit(span, files, {
           jobKey: plan.jobKey,
           fps: plan.fps,
           runtimeDigest: context.runtimeDigest,
@@ -59,10 +59,44 @@ export async function captureIncremental(context, plan, store, control) {
       }
       if (!committed.hit)
         throw incrementalError('backend-mismatch', `Could not verify captured window ${span.start}–${span.end}.`);
-      orderedFrames.push(...committed.files);
+      spanFrames[spanIndex] = committed.files;
       capturedFrames += committed.frameCount;
       cacheBytes += await sumFileSizes(committed.files);
+    };
+
+    if (context.captureStaticGroup && missesToCapture.length) {
+      for (let offset = 0; offset < missesToCapture.length; offset += 3) {
+        control.assertActive();
+        const group = missesToCapture.slice(offset, offset + 3);
+        const captureStarted = performance.now();
+        const capturedGroup = await context.captureStaticGroup(
+          group.map(({ span }) => span),
+          plan,
+          snapshotProject,
+          join(captureRoot, `static-${String(offset / 3).padStart(4, '0')}`),
+          control,
+        );
+        stageTimes.captureMs += performance.now() - captureStarted;
+        physicalExposures += capturedGroup.physicalExposures;
+        expandedRepeatedFrames += capturedGroup.expandedRepeatedFrames;
+        for (const { span, spanIndex } of group) {
+          const files = capturedGroup.filesBySpan.get(span.key);
+          if (!files)
+            throw incrementalError('backend-mismatch', `Static capture omitted span ${span.start}–${span.end}.`);
+          await commitFrames(span, spanIndex, files);
+        }
+      }
+    } else {
+      for (const { span, spanIndex } of missesToCapture) {
+        const destination = join(captureRoot, `${String(spanIndex).padStart(4, '0')}`);
+        const captureStarted = performance.now();
+        const captured = await context.captureWindow(span, destination, snapshotProject);
+        stageTimes.captureMs += performance.now() - captureStarted;
+        physicalExposures += captured.files.length;
+        await commitFrames(span, spanIndex, captured.files);
+      }
     }
+    const orderedFrames = spanFrames.flat();
     if (orderedFrames.length !== plan.frameCount)
       throw incrementalError(
         'backend-mismatch',
@@ -95,6 +129,9 @@ export async function captureIncremental(context, plan, store, control) {
         cacheMisses: misses,
         capturedFrames,
         reusedFrames,
+        logicalFramesRebuilt: capturedFrames,
+        physicalExposures,
+        expandedRepeatedFrames,
         bytes: cacheBytes,
         stageTimes: { ...stageTimes, totalMs: performance.now() - startedAt },
       },
