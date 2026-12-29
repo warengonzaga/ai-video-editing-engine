@@ -15,10 +15,10 @@
           "workers": 1
         },
         "elapsedMs": 38084.704759,
-        "maxRssKiB": 52840,
         "pngCount": 360,
         "pngBytes": 401540,
-        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49"
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "runnerLifetimePeakRssKiB": 52840
       },
       {
         "sample": 1,
@@ -33,7 +33,6 @@
           "workers": 1
         },
         "elapsedMs": 87999.08919599999,
-        "maxRssKiB": 74176,
         "pngCount": 360,
         "pngBytes": 401540,
         "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
@@ -55,7 +54,8 @@
             "assemblyMs": 557.7741580000002,
             "totalMs": 84733.36077900001
           }
-        }
+        },
+        "runnerLifetimePeakRssKiB": 74176
       },
       {
         "sample": 1,
@@ -70,7 +70,6 @@
           "workers": 1
         },
         "elapsedMs": 6110.67936699999,
-        "maxRssKiB": 79008,
         "pngCount": 360,
         "pngBytes": 401540,
         "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
@@ -92,7 +91,8 @@
             "assemblyMs": 555.574471999993,
             "totalMs": 3178.301927999986
           }
-        }
+        },
+        "runnerLifetimePeakRssKiB": 79008
       },
       {
         "sample": 1,
@@ -107,10 +107,10 @@
           "workers": 1
         },
         "elapsedMs": 35813.40757499999,
-        "maxRssKiB": 79008,
         "pngCount": 360,
         "pngBytes": 416080,
-        "sha256": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f"
+        "sha256": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f",
+        "runnerLifetimePeakRssKiB": 79008
       },
       {
         "sample": 1,
@@ -125,7 +125,6 @@
           "workers": 1
         },
         "elapsedMs": 32157.48543100001,
-        "maxRssKiB": 83512,
         "pngCount": 360,
         "pngBytes": 416080,
         "sha256": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f",
@@ -147,7 +146,8 @@
             "assemblyMs": 627.8368860000046,
             "totalMs": 29201.68752800001
           }
-        }
+        },
+        "runnerLifetimePeakRssKiB": 83512
       },
       {
         "sample": 1,
@@ -162,10 +162,10 @@
           "workers": 1
         },
         "elapsedMs": 39133.41344999999,
-        "maxRssKiB": 83512,
         "pngCount": 360,
         "pngBytes": 443240,
-        "sha256": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a"
+        "sha256": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a",
+        "runnerLifetimePeakRssKiB": 83512
       },
       {
         "sample": 1,
@@ -180,7 +180,6 @@
           "workers": 1
         },
         "elapsedMs": 61723.22735599999,
-        "maxRssKiB": 83512,
         "pngCount": 360,
         "pngBytes": 443240,
         "sha256": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a",
@@ -202,9 +201,224 @@
             "assemblyMs": 484.3939970000065,
             "totalMs": 58657.173377
           }
-        }
+        },
+        "runnerLifetimePeakRssKiB": 83512
       }
     ],
-    "completed": true
+    "completed": true,
+    "matrixVersion": "legacy-batched-exploratory",
+    "workflowOrder": "baseline continuous; cold cache; warm full hit; edit 1 continuous/incremental; then edits 2 and 3 applied together and rendered once continuous/incremental",
+    "memoryMeasurement": "runner process lifetime maxRSS; parent process only, not per-case process-tree peak"
+  },
+  {
+    "sample": 2,
+    "measurements": [
+      {
+        "sample": 2,
+        "condition": "baseline-continuous",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 35660.86633700001,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "runnerLifetimePeakRssKiB": 53284
+      },
+      {
+        "sample": 2,
+        "condition": "cold-cache",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 75653.507987,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "comparedToContinuous": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "outputMatchesContinuous": true,
+        "incremental": {
+          "mode": "auto",
+          "revision": "8e5b6062eabc572a22ca92a9ebb3e0628e88003dd9f89b5fa693cc63e8a44851",
+          "jobKey": "ece06bc286fe99d33a12f99e29ee12c580d42ecfc4c1f18e08996b630b0d6aaf",
+          "cacheHits": 0,
+          "cacheMisses": 3,
+          "capturedFrames": 360,
+          "reusedFrames": 0,
+          "bytes": 401540,
+          "stageTimes": {
+            "cacheVerifyMs": 2.033497999989777,
+            "captureMs": 67454.67829600001,
+            "commitMs": 4437.8464299999905,
+            "assemblyMs": 387.77395600000455,
+            "totalMs": 72392.943355
+          }
+        },
+        "runnerLifetimePeakRssKiB": 74144
+      },
+      {
+        "sample": 2,
+        "condition": "warm-full-hit",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 4933.712587000002,
+        "pngCount": 360,
+        "pngBytes": 401540,
+        "sha256": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "comparedToContinuous": "5ce8f2ffa5a9cee50487c8068bbcfd7a0278a547eb071395d9d415518751bd49",
+        "outputMatchesContinuous": true,
+        "incremental": {
+          "mode": "auto",
+          "revision": "8e5b6062eabc572a22ca92a9ebb3e0628e88003dd9f89b5fa693cc63e8a44851",
+          "jobKey": "ece06bc286fe99d33a12f99e29ee12c580d42ecfc4c1f18e08996b630b0d6aaf",
+          "cacheHits": 3,
+          "cacheMisses": 0,
+          "capturedFrames": 0,
+          "reusedFrames": 360,
+          "bytes": 401540,
+          "stageTimes": {
+            "cacheVerifyMs": 1622.8289170000062,
+            "captureMs": 0,
+            "commitMs": 0,
+            "assemblyMs": 636.5828420000034,
+            "totalMs": 2349.2291419999965
+          }
+        },
+        "runnerLifetimePeakRssKiB": 82216
+      },
+      {
+        "sample": 2,
+        "condition": "one-edit-continuous",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 33277.058569000015,
+        "pngCount": 360,
+        "pngBytes": 416080,
+        "sha256": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f",
+        "runnerLifetimePeakRssKiB": 82216
+      },
+      {
+        "sample": 2,
+        "condition": "one-local-edit",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 38429.149924,
+        "pngCount": 360,
+        "pngBytes": 416080,
+        "sha256": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f",
+        "comparedToContinuous": "714bba93678a96c597aa143e2dc321f37867ff8cb81ace7c0ebecae7c8c5c40f",
+        "outputMatchesContinuous": true,
+        "incremental": {
+          "mode": "auto",
+          "revision": "a704b5e3f0992a0d4546ad6bf7fd17e0fe5e055ee842ba8f3b6d844671b77740",
+          "jobKey": "d45314fe9013e612a2d4c7792289386fb32cade3a7026e452a50691837217579",
+          "cacheHits": 2,
+          "cacheMisses": 1,
+          "capturedFrames": 120,
+          "reusedFrames": 240,
+          "bytes": 416080,
+          "stageTimes": {
+            "cacheVerifyMs": 987.4042779999727,
+            "captureMs": 32230.857354999986,
+            "commitMs": 1497.0152529999905,
+            "assemblyMs": 350.47612199999276,
+            "totalMs": 35123.031057000015
+          }
+        },
+        "runnerLifetimePeakRssKiB": 82216
+      },
+      {
+        "sample": 2,
+        "condition": "three-edits-continuous",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 34820.76803199999,
+        "pngCount": 360,
+        "pngBytes": 443240,
+        "sha256": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a",
+        "runnerLifetimePeakRssKiB": 82216
+      },
+      {
+        "sample": 2,
+        "condition": "three-cumulative-edits",
+        "profile": {
+          "width": 320,
+          "height": 180,
+          "fps": 30,
+          "durationSeconds": 12,
+          "frames": 360,
+          "quality": "draft",
+          "workers": 1
+        },
+        "elapsedMs": 51513.316272,
+        "pngCount": 360,
+        "pngBytes": 443240,
+        "sha256": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a",
+        "comparedToContinuous": "e0ee4022606c24a15d0d94f3bb3392452c9ffa1540548f5ea3452af7601f532a",
+        "outputMatchesContinuous": true,
+        "incremental": {
+          "mode": "auto",
+          "revision": "0729175ebd9151f086821ca208062520d20ccd304146337d5d36a4affd1503cf",
+          "jobKey": "79d3602bc1faf0b61eea0dedfb3ecbc488b918472fb2f2a48b7e042b993edbad",
+          "cacheHits": 1,
+          "cacheMisses": 2,
+          "capturedFrames": 240,
+          "reusedFrames": 120,
+          "bytes": 443240,
+          "stageTimes": {
+            "cacheVerifyMs": 720.3639160000021,
+            "captureMs": 44731.736218000005,
+            "commitMs": 2698.2418350000225,
+            "assemblyMs": 549.6953869999852,
+            "totalMs": 48794.95068000001
+          }
+        },
+        "runnerLifetimePeakRssKiB": 82216
+      }
+    ],
+    "completed": true,
+    "matrixVersion": "legacy-batched-exploratory",
+    "workflowOrder": "baseline continuous; cold cache; warm full hit; edit 1 continuous/incremental; then edits 2 and 3 applied together and rendered once continuous/incremental",
+    "memoryMeasurement": "runner process lifetime maxRSS; parent process only, not per-case process-tree peak"
   }
 ]
