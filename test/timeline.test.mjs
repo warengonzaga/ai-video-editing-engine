@@ -68,6 +68,23 @@ const valid = {
   ],
 };
 
+test('track orders are independent across audio and visual track kinds', () => {
+  const studioSfxAndDraft = structuredClone(valid);
+  studioSfxAndDraft.tracks.push(
+    { id: 'studio-sfx', kind: 'audio', order: 8, clips: [] },
+    { id: 'studio-draft', kind: 'overlay', order: 8, clips: [] },
+  );
+  assert.equal(validateTimeline(studioSfxAndDraft), studioSfxAndDraft);
+
+  const duplicateAudioOrder = structuredClone(studioSfxAndDraft);
+  duplicateAudioOrder.tracks.push({ id: 'studio-music', kind: 'audio', order: 8, clips: [] });
+  assert.throws(() => validateTimeline(duplicateAudioOrder), /audio track order 8 is used more than once/);
+
+  const duplicateVisualOrder = structuredClone(studioSfxAndDraft);
+  duplicateVisualOrder.tracks.push({ id: 'studio-heading', kind: 'overlay', order: 8, clips: [] });
+  assert.throws(() => validateTimeline(duplicateVisualOrder), /visual track order 8 is used more than once/);
+});
+
 test('timeline history supports bounded undo, redo, reset, and safe snapshots', () => {
   const history = createTimelineHistory(valid, { limit: 2 });
   const original = structuredClone(valid);
