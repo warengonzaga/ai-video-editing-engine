@@ -57,6 +57,14 @@ export function inspectIncrementalRuntime(projectPath, timeline, renderSpec) {
     const hyperframes = JSON.parse(readFileSync(hyperframesPath, 'utf8'));
     const gsapPath = require.resolve('gsap/package.json');
     const gsap = JSON.parse(readFileSync(gsapPath, 'utf8'));
+    const projectRuntimeDigests = {};
+    for (const relativePath of ['meta.json', 'hyperframes.json', 'assets/gsap.min.js']) {
+      const path = join(root, ...relativePath.split('/'));
+      const info = lstatSync(path);
+      if (!info.isFile() || info.isSymbolicLink() || realpathSync(path) !== path)
+        return { available: false, reason: 'project-runtime-unverified' };
+      projectRuntimeDigests[relativePath] = hashFile(path);
+    }
     const hyperframesRuntime = join(dirname(hyperframesPath), 'dist', 'hyperframe.runtime.iife.js');
     const runtimeRecord = {
       engineVersion: JSON.parse(readFileSync(join(engineRoot, 'package.json'), 'utf8')).version,
@@ -65,6 +73,7 @@ export function inspectIncrementalRuntime(projectPath, timeline, renderSpec) {
       hyperframesRuntimeDigest: existsSync(hyperframesRuntime) ? hashFile(hyperframesRuntime) : undefined,
       gsapVersion: gsap.version,
       gsapDigest: hashFile(require.resolve('gsap/dist/gsap.min.js')),
+      projectRuntimeDigests,
       node: process.version,
       platform: process.platform,
       architecture: process.arch,

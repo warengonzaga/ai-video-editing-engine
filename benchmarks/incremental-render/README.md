@@ -1,12 +1,18 @@
 # Incremental render benchmark
 
-Run one sample at a time from the repository root. Each sample uses a fresh project/cache and serializes all browser renders. The JSON checkpoint is atomically replaced after every completed condition; rerunning an incomplete sample number replays that sample from the beginning and replaces its partial row.
+`raw-samples.json` contains the first two exploratory, fixed-order runs. In that older matrix, the first title edit was previewed once, then edits 2 and 3 were applied together and previewed once. Those rows are labeled `legacy-batched-exploratory`; do not pool them with the sequential matrix below. Their memory field is the Node runner process's lifetime high-water RSS. It excludes Chromium child processes and is not a per-case measurement.
+
+The corrected paired matrix uses the edit sequence baseline → edit 1 → edit 2 → edit 3. It pairs a continuous render with the corresponding incremental render at every stage, including cold baseline and warm full hit. Each pair alternates run order by sample number: even samples run continuous first; odd samples run incremental first. The edit lane updates one title per preview, and the next incremental preview reuses the prior cache.
+
+Run samples 2 through 5 one at a time from the repository root. Each sample uses a fresh project/cache and serializes all browser renders. The checkpoint is atomically replaced after each render. Rerunning an incomplete sample number replays that sample from the beginning and replaces its partial row.
 
 ```sh
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 1 benchmarks/incremental-render/raw-samples.json
-NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 2 benchmarks/incremental-render/raw-samples.json
+NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 2 benchmarks/incremental-render/sequential-raw-samples.json
+NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 3 benchmarks/incremental-render/sequential-raw-samples.json
+NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 4 benchmarks/incremental-render/sequential-raw-samples.json
+NPM_CONFIG_CACHE=/workspace/.npm npx --yes bun@1.4.4 scripts/incremental-benchmark.mjs 5 benchmarks/incremental-render/sequential-raw-samples.json
 ```
 
-The seven conditions are continuous baseline, cold cache, warm full hit, paired continuous and incremental one local edit, and paired continuous and incremental three cumulative local edits. The three edit sequence changes one title, then changes two more, so the final render captures the two newly changed spans and reuses the span already rendered for the first edit. Each output must contain 360 frames and match its corresponding continuous PNG bytes. The raw rows include wall time, peak process RSS, PNG count/bytes/hash, cache counters, and capture, validation, commit, assembly, and total stage times. The runner fails if cache counters do not show 360 cold captures, 360 warm reuses, 120 captured/240 reused frames for one local edit, or 240 captured/120 reused frames for the cumulative three-edit case.
+The paired matrix has ten renders per sample: continuous and incremental cold baseline, continuous and incremental warm baseline, then matched continuous/incremental renders after each of three successive local edits. Each output must contain 360 frames and match its paired continuous PNG bytes. Cache counters must show 360 cold captures, 360 warm reuses, and one 120-frame span captured per successive edit. Raw rows record wall time, output hashes/counts/bytes, cache counters, and cache validation, capture, commit, assembly, and total stage times. The RSS field is explicitly labeled as the benchmark runner's lifetime maximum; it does not claim process-tree or per-case memory.
 
-Use at least five completed samples before treating the matrix as performance qualification. Compute paired medians and break-even from all recorded wall times; keep cache population cost in the amortized cost. The first sample currently checked in is exploratory and is not enough for a speed claim.
+The end-to-end comparison sums continuous baseline plus edits 1–3 against incremental cold baseline plus edits 1–3. The separate warm-full-hit pair is reported but excluded from that first-render-and-edit-lane sum. Compare each pair and the lane totals; do not claim an incremental MP4 result from these PNG measurements.

@@ -15,9 +15,10 @@ import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createVideoProject, renderTimelineAsync } from '../src/index.mjs';
 
-const sample = Number(process.argv[2] ?? 1);
-const checkpointPath = resolve(process.argv[3] ?? 'benchmarks/incremental-render/raw-samples.json');
-if (!Number.isSafeInteger(sample) || sample < 1) throw new TypeError('Sample number must be a positive integer.');
+const sample = Number(process.argv[2] ?? 2);
+const checkpointPath = resolve(process.argv[3] ?? 'benchmarks/incremental-render/sequential-raw-samples.json');
+if (!Number.isSafeInteger(sample) || sample < 2 || sample > 5)
+  throw new TypeError('Sequential paired samples must be numbered from 2 through 5.');
 if (process.env.AIVEE_BENCHMARK_CONCURRENCY && process.env.AIVEE_BENCHMARK_CONCURRENCY !== '1')
   throw new TypeError('The benchmark only supports one sequential process at a time.');
 
@@ -39,12 +40,13 @@ const browser = [
 if (!browser) throw new Error('Chromium is required for this benchmark.');
 
 mkdirSync(join(checkpointPath, '..'), { recursive: true });
-const rows = existsSync(checkpointPath) ? JSON.parse(readFileSync(checkpointPath, 'utf8')) : [];
-if (!Array.isArray(rows)) throw new TypeError(`Invalid benchmark checkpoint: ${checkpointPath}`);
-if (rows.some((row) => row.sample === sample && row.completed))
+const savedRows = existsSync(checkpointPath) ? JSON.parse(readFileSync(checkpointPath, 'utf8')) : [];
+if (!Array.isArray(savedRows)) throw new TypeError(`Invalid benchmark checkpoint: ${checkpointPath}`);
+if (savedRows.some((row) => row.sample === sample && row.completed))
   throw new Error(`Sample ${sample} already completed in ${checkpointPath}`);
-const priorRows = rows.filter((row) => row.sample !== sample);
-const root = mkdtempSync(join(tmpdir(), `aivee-incremental-bench-${sample}-`));
+const priorRows = savedRows.filter((row) => row.sample !== sample);
+
+const root = mkdtempSync(join(tmpdir(), `aivee-incremental-paired-${sample}-`));
 const previousBrowser = process.env.HYPERFRAMES_BROWSER_PATH;
 const previousCache = process.env.HYPERFRAMES_CACHE_DIR;
 process.env.HYPERFRAMES_BROWSER_PATH = browser;
@@ -55,14 +57,14 @@ process.once('SIGINT', interrupt);
 process.once('SIGTERM', interrupt);
 
 try {
-  const project = createVideoProject(root, `incremental-bench-${sample}`, {
+  const project = createVideoProject(root, `incremental-paired-${sample}`, {
     width: 320,
     height: 180,
     fps: 30,
     durationSeconds: 12,
     backgroundColor: '#14283c',
   });
-  const base = JSON.parse(readFileSync(join(project, 'timeline.json'), 'utf8'));
+  const base = readTimeline(project);
   for (let index = 0; index < 3; index++) {
     base.tracks[2].clips.push({
       id: `title-${index + 1}`,
@@ -78,88 +80,105 @@ try {
       color: '#ffffff',
     });
   }
-  const cases = [
-    { name: 'baseline-continuous', timeline: base, incremental: false, compare: false },
-    { name: 'cold-cache', timeline: base, incremental: true, compare: 'baseline-continuous' },
-    { name: 'warm-full-hit', timeline: base, incremental: true, compare: 'baseline-continuous' },
-  ];
-  const oneEdit = structuredClone(base);
-  oneEdit.tracks[2].clips[0].text = 'One local edit';
-  cases.push(
-    { name: 'one-edit-continuous', timeline: oneEdit, incremental: false, compare: false },
-    { name: 'one-local-edit', timeline: oneEdit, incremental: true, compare: 'one-edit-continuous' },
-  );
-  const threeEdits = structuredClone(oneEdit);
-  threeEdits.tracks[2].clips[1].text = 'Second local edit';
-  threeEdits.tracks[2].clips[2].text = 'Third local edit';
-  cases.push(
-    { name: 'three-edits-continuous', timeline: threeEdits, incremental: false, compare: false },
-    {
-      name: 'three-cumulative-edits',
-      timeline: threeEdits,
-      incremental: true,
-      compare: 'three-edits-continuous',
-    },
-  );
+  const edit1 = structuredClone(base);
+  edit1.tracks[2].clips[0].text = 'First successive edit';
+  const edit2 = structuredClone(edit1);
+  edit2.tracks[2].clips[1].text = 'Second successive edit';
+  const edit3 = structuredClone(edit2);
+  edit3.tracks[2].clips[2].text = 'Third successive edit';
 
-  const measured = new Map();
+  const pairs = [
+    { stage: 'baseline-cold', timeline: base, expected: { capturedFrames: 360, reusedFrames: 0 } },
+    { stage: 'baseline-warm', timeline: base, expected: { capturedFrames: 0, reusedFrames: 360 } },
+    { stage: 'edit-1', timeline: edit1, expected: { capturedFrames: 120, reusedFrames: 240 } },
+    { stage: 'edit-2', timeline: edit2, expected: { capturedFrames: 120, reusedFrames: 240 } },
+    { stage: 'edit-3', timeline: edit3, expected: { capturedFrames: 120, reusedFrames: 240 } },
+  ];
+  const pairOrder = sample % 2 === 0 ? ['continuous', 'incremental'] : ['incremental', 'continuous'];
   const measurements = [];
-  for (const item of cases) {
-    writeFileSync(join(project, 'timeline.json'), `${JSON.stringify(item.timeline, null, 2)}\n`);
-    const outputPath = join(root, `render-${item.name}`);
-    const start = performance.now();
-    const result = await renderTimelineAsync(project, item.timeline, outputPath, 'draft', {
-      format: 'png-sequence',
-      workers: 1,
-      timeoutSeconds: 240,
-      signal: controller.signal,
-      ...(item.incremental ? { incremental: 'auto' } : {}),
-    });
-    const elapsedMs = performance.now() - start;
-    const output = pngManifest(result.output);
-    const expectedHash = typeof item.compare === 'string' ? measured.get(item.compare).sha256 : undefined;
-    const row = {
-      sample,
-      condition: item.name,
-      profile: { width: 320, height: 180, fps: 30, durationSeconds: 12, frames: 360, quality: 'draft', workers: 1 },
-      elapsedMs,
-      maxRssKiB: process.resourceUsage().maxRSS,
-      pngCount: output.count,
-      pngBytes: output.bytes,
-      sha256: output.sha256,
-      comparedToContinuous: expectedHash,
-      outputMatchesContinuous: expectedHash === undefined ? undefined : output.sha256 === expectedHash,
-      incremental: result.incremental,
+  const pairResults = {};
+  const data = {
+    sample,
+    matrixVersion: 'paired-sequential-v2',
+    profile: { width: 320, height: 180, fps: 30, durationSeconds: 12, frames: 360, quality: 'draft', workers: 1 },
+    pairOrder,
+    memoryMeasurement: 'runner process lifetime maxRSS; parent process only, not per-case process-tree peak',
+    measurements,
+    pairs: pairResults,
+    completed: false,
+  };
+
+  for (const pair of pairs) {
+    const measured = {};
+    for (const mode of pairOrder) {
+      const incremental = mode === 'incremental';
+      const condition = `${pair.stage}-${mode}`;
+      const timelinePath = join(project, 'timeline.json');
+      writeFileSync(timelinePath, `${JSON.stringify(pair.timeline, null, 2)}\n`);
+      const outputPath = join(root, `render-${condition}`);
+      const started = performance.now();
+      const rendered = await renderTimelineAsync(project, pair.timeline, outputPath, 'draft', {
+        format: 'png-sequence',
+        workers: 1,
+        timeoutSeconds: 240,
+        signal: controller.signal,
+        ...(incremental ? { incremental: 'auto' } : {}),
+      });
+      const elapsedMs = performance.now() - started;
+      const output = pngManifest(rendered.output);
+      const row = {
+        sample,
+        condition,
+        stage: pair.stage,
+        lane: mode,
+        elapsedMs,
+        runnerLifetimePeakRssKiB: process.resourceUsage().maxRSS,
+        pngCount: output.count,
+        pngBytes: output.bytes,
+        sha256: output.sha256,
+        incremental: rendered.incremental,
+      };
+      measurements.push(row);
+      measured[mode] = { sha256: output.sha256, pngCount: output.count, elapsedMs };
+      writeCheckpoint(checkpointPath, [...priorRows, data]);
+      rmSync(outputPath, { recursive: true, force: true });
+      console.log(JSON.stringify(row));
+
+      if (output.count !== 360) throw new Error(`${condition} returned ${output.count} frames; expected 360.`);
+      if (incremental) {
+        if (
+          rendered.incremental?.mode !== 'auto' ||
+          rendered.incremental.capturedFrames !== pair.expected.capturedFrames ||
+          rendered.incremental.reusedFrames !== pair.expected.reusedFrames
+        )
+          throw new Error(`${condition} has unexpected cache counters: ${JSON.stringify(rendered.incremental)}`);
+      }
+    }
+    const parity = measured.continuous.sha256 === measured.incremental.sha256;
+    pairResults[pair.stage] = {
+      runOrder: pairOrder,
+      continuous: measured.continuous,
+      incremental: measured.incremental,
+      outputMatches: parity,
+      deltaIncrementalMinusContinuousMs: measured.incremental.elapsedMs - measured.continuous.elapsedMs,
     };
-    measurements.push(row);
-    measured.set(item.name, output);
-    writeCheckpoint(checkpointPath, [
-      ...priorRows,
-      { sample, measurements: structuredClone(measurements), completed: false },
-    ]);
-    rmSync(outputPath, { recursive: true, force: true });
-    console.log(JSON.stringify(row));
-    if (output.count !== 360) throw new Error(`${item.name} returned ${output.count} frames; expected 360.`);
-    if (expectedHash !== undefined && row.outputMatchesContinuous !== true)
-      throw new Error(`${item.name} PNG bytes differ from ${item.compare}: ${output.sha256} != ${expectedHash}.`);
-    if (item.incremental && item.name === 'cold-cache' && result.incremental?.capturedFrames !== 360)
-      throw new Error(`Cold cache did not capture 360 frames: ${JSON.stringify(result.incremental)}`);
-    if (item.name === 'warm-full-hit' && result.incremental?.reusedFrames !== 360)
-      throw new Error(`Warm cache did not reuse 360 frames: ${JSON.stringify(result.incremental)}`);
-    if (item.name === 'one-local-edit' && result.incremental?.capturedFrames !== 120)
-      throw new Error(
-        `One local edit did not recapture exactly one 120-frame span: ${JSON.stringify(result.incremental)}`,
-      );
-    if (
-      item.name === 'three-cumulative-edits' &&
-      (result.incremental?.capturedFrames !== 240 || result.incremental?.reusedFrames !== 120)
-    )
-      throw new Error(
-        `Three cumulative local edits must recapture two spans and reuse the first edited span: ${JSON.stringify(result.incremental)}`,
-      );
+    writeCheckpoint(checkpointPath, [...priorRows, data]);
+    if (!parity) throw new Error(`${pair.stage} incremental PNG bytes differ from its continuous pair.`);
   }
-  writeCheckpoint(checkpointPath, [...priorRows, { sample, measurements, completed: true }]);
-  console.log(`Completed sample ${sample}; raw checkpoint: ${checkpointPath}`);
+
+  const endToEndStages = ['baseline-cold', 'edit-1', 'edit-2', 'edit-3'];
+  const continuousLaneMs = endToEndStages.reduce((sum, stage) => sum + pairResults[stage].continuous.elapsedMs, 0);
+  const incrementalLaneMs = endToEndStages.reduce((sum, stage) => sum + pairResults[stage].incremental.elapsedMs, 0);
+  data.endToEnd = {
+    stages: endToEndStages,
+    continuousLaneMs,
+    incrementalLaneMs,
+    deltaIncrementalMinusContinuousMs: incrementalLaneMs - continuousLaneMs,
+    warmFullHitPairMs: pairResults['baseline-warm'].incremental.elapsedMs,
+  };
+  data.completed = true;
+  writeCheckpoint(checkpointPath, [...priorRows, data]);
+  console.log(JSON.stringify({ sample, endToEnd: data.endToEnd, checkpointPath }));
 } finally {
   process.removeListener('SIGINT', interrupt);
   process.removeListener('SIGTERM', interrupt);
@@ -169,6 +188,10 @@ try {
   if (previousCache === undefined) delete process.env.HYPERFRAMES_CACHE_DIR;
   else process.env.HYPERFRAMES_CACHE_DIR = previousCache;
   rmSync(root, { recursive: true, force: true });
+}
+
+function readTimeline(project) {
+  return JSON.parse(readFileSync(join(project, 'timeline.json'), 'utf8'));
 }
 
 function pngManifest(directory) {
