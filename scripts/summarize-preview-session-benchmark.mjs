@@ -104,7 +104,7 @@ for (const key of lanes) {
     medianWarmFrameHitMs: medianWarmHitMs,
     medianColdRequestToWarmHitRatio,
     medianBaselineColdRequestMs,
-    medianBaselineWarmFrameHitMs,
+    medianBaselineWarmFrameHitMs: medianBaselineWarmHitMs,
     medianBaselineColdToWarmHitRatio,
     eligible,
   });
