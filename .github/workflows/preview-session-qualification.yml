@@ -48,6 +48,13 @@ jobs:
       - name: Install HyperFrames browser
         run: bun node_modules/hyperframes/bin/hyperframes.mjs browser ensure
 
+      - name: Export canonical HyperFrames browser path
+        run: |
+          browser="$(bun node_modules/hyperframes/bin/hyperframes.mjs browser path | tail -n 1)"
+          browser="$(realpath -e "$browser")"
+          test -x "$browser"
+          echo "HYPERFRAMES_BROWSER_PATH=$browser" >> "$GITHUB_ENV"
+
       - name: Run paired cold and warm benchmark
         env:
           AIVEE_PREVIEW_PROFILE: ${{ matrix.profile }}
