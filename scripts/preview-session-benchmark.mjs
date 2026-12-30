@@ -42,7 +42,7 @@ try {
       for (let state = 0; state < 3; state++)
         track.clips.push({
           id: `state-${state}`,
-          text: `Preview state ${state}`,
+          text: state === 1 ? 'Preview state B' : 'Preview state A',
           timelineStart: (state * durationSeconds) / 3,
           durationSeconds: durationSeconds / 3,
           x: 0.1,
@@ -109,6 +109,7 @@ try {
       for (const frame of selected) {
         const start = performance.now();
         const warm = await session.frame(frame);
+        assert.equal(warm.timing.rendererLaunches, 0);
         requests.push(performance.now() - start);
         assert.deepEqual(
           warm.png,
@@ -122,6 +123,7 @@ try {
       }
       let revision = session.status().revision;
       const editTimes = [];
+      const editFrameTimes = [];
       const originalText = 'Preview state 0';
       for (let edit = 0; edit < 4; edit++) {
         const start = performance.now();
@@ -136,8 +138,11 @@ try {
         );
         revision = changed.revision;
         editTimes.push(performance.now() - start);
+        const frameStart = performance.now();
         await session.frame(selected[edit]);
+        editFrameTimes.push(performance.now() - frameStart);
       }
+      const retainedBytesBeforeStress = session.status().bytes;
       const stressStart = performance.now();
       for (let request = 0; request < 100; request++) await session.frame(selected[request % selected.length]);
       const cancelStart = performance.now();
@@ -149,6 +154,8 @@ try {
       const stressMs = performance.now() - stressStart;
       const cancelMs = performance.now() - cancelStart;
       const status = session.status();
+      assert.equal(status.bytes, retainedBytesBeforeStress);
+      assert.equal(status.hits, selected.length + editTimes.length + 100);
       const closeStart = performance.now();
       await session.close();
       const closeMs = performance.now() - closeStart;
@@ -167,9 +174,15 @@ try {
         setupMs,
         firstAndRandomRequestMs: requests,
         editMs: editTimes,
+        postEditFrameMs: editFrameTimes,
         stress100RequestsMs: stressMs,
         cancel100RequestsMs: cancelMs,
-        totalMs: setupMs + requests.reduce((a, b) => a + b, 0) + editTimes.reduce((a, b) => a + b, 0) + closeMs,
+        totalMs:
+          setupMs +
+          requests.reduce((a, b) => a + b, 0) +
+          editTimes.reduce((a, b) => a + b, 0) +
+          editFrameTimes.reduce((a, b) => a + b, 0) +
+          closeMs,
         captures: status.captures,
         hits: status.hits,
         retainedBytes: status.bytes,

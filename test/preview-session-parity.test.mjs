@@ -35,12 +35,16 @@ test('warm static frame PNGs match independent continuous rendering', {
     backgroundColor: '#102030',
   });
   const timeline = JSON.parse(readFileSync(join(project, 'timeline.json'), 'utf8'));
-  timeline.tracks
-    .find((track) => track.id === 'overlay-main')
-    .clips.push({
-      id: 'title',
-      text: 'Parity check',
-      timelineStart: 10 / 30,
+  const overlayTrack = timeline.tracks.find((track) => track.id === 'overlay-main');
+  for (const [id, text, startFrame] of [
+    ['title-a1', 'State A', 0],
+    ['title-b', 'State B', 10],
+    ['title-a2', 'State A', 20],
+  ])
+    overlayTrack.clips.push({
+      id,
+      text,
+      timelineStart: startFrame / 30,
       durationSeconds: 10 / 30,
       x: 0.1,
       y: 0.3,

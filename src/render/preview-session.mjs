@@ -24,9 +24,9 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
     throw new RangeError(`idleTimeoutMs must be an integer from 1 to ${MAX_IDLE_MS}.`);
   const root = resolve(projectPath);
   let sourceTimeline = structuredClone(timeline);
+  let revision = timelineFingerprint(sourceTimeline);
   const scratch = await mkdtemp(join(tmpdir(), 'aivee-preview-session-'));
   let closed = false;
-  let revision = timelineFingerprint(sourceTimeline);
   let plan;
   let runtime;
   let stateBuffers = new Map();
