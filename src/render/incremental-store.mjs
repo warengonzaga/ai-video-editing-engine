@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 
 const SCHEMA = 1;
@@ -13,6 +13,7 @@ export async function openStore(rootPath, limits = {}, signal) {
   const config = { ...DEFAULT_LIMITS, ...limits };
   validateLimits(config);
   signal?.throwIfAborted();
+  await assertNoLinkedStoreAncestor(root);
   await mkdir(root, { recursive: true, mode: 0o700 });
   const rootInfo = await lstat(root);
   if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink())
@@ -63,6 +64,13 @@ export async function openStore(rootPath, limits = {}, signal) {
         manifest.files.length !== manifest.frameCount
       )
         return discard(directory, 'manifest-mismatch');
+      const expectedNames = new Set([
+        'manifest.json',
+        ...Array.from({ length: manifest.frameCount }, (_, index) => `${String(index).padStart(8, '0')}.png`),
+      ]);
+      const entryNames = await readdir(directory);
+      if (entryNames.length !== expectedNames.size || entryNames.some((name) => !expectedNames.has(name)))
+        return discard(directory, 'unexpected-entry');
       const files = [];
       for (let index = 0; index < manifest.files.length; index++) {
         signal?.throwIfAborted();
@@ -243,6 +251,26 @@ export async function openStore(rootPath, limits = {}, signal) {
   }
 
   return { lookup, commit, prune, close };
+}
+
+async function assertNoLinkedStoreAncestor(root) {
+  let current = dirname(root);
+  while (true) {
+    try {
+      const info = await lstat(current);
+      if (!info.isDirectory() || info.isSymbolicLink())
+        throw storeError('CACHE_UNAVAILABLE', 'Incremental cache parent must be a real directory.');
+      if ((await realpath(current)) !== current)
+        throw storeError('CACHE_UNAVAILABLE', 'Incremental cache parent resolves through a link.');
+      return;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const parent = dirname(current);
+      if (parent === current)
+        throw storeError('CACHE_UNAVAILABLE', 'Incremental cache parent could not be verified.');
+      current = parent;
+    }
+  }
 }
 
 async function acquireLease(path, owner) {

@@ -43,6 +43,10 @@ test('commits immutable frame entries, verifies hits, and discards a corrupt ent
   assert.equal(repaired.hit, true);
   assert.equal(repaired.frameCount, 2);
   assert.equal((await store.lookup(span)).hit, true);
+
+  writeFileSync(join(cacheRoot, 'entries', span.key, 'unexpected.png'), PNG_1X1);
+  assert.deepEqual(await store.lookup(span), { hit: false, reason: 'unexpected-entry' });
+  await assert.rejects(lstat(join(cacheRoot, 'entries', span.key)), { code: 'ENOENT' });
 });
 
 test('enforces a single writer lease and refuses symlinked cache roots', async (context) => {
@@ -56,6 +60,14 @@ test('enforces a single writer lease and refuses symlinked cache roots', async (
   const linkedRoot = join(root, 'linked-cache');
   await symlink(cacheRoot, linkedRoot, 'dir');
   await assert.rejects(openStore(linkedRoot), /real directory/);
+
+  const targetParent = join(root, 'external-parent');
+  const linkedParent = join(root, 'linked-parent');
+  await mkdir(targetParent);
+  await symlink(targetParent, linkedParent, 'dir');
+  const cacheThroughLinkedParent = join(linkedParent, 'new-cache');
+  await assert.rejects(openStore(cacheThroughLinkedParent), (error) => error.code === 'CACHE_UNAVAILABLE');
+  await assert.rejects(lstat(join(targetParent, 'new-cache')), { code: 'ENOENT' });
 });
 
 test('rejects malformed entries before they can be committed', async (context) => {
