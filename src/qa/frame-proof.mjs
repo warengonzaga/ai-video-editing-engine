@@ -14,8 +14,9 @@ import { runProcess } from '../render/process.mjs';
 import { readTrustedScenes, sceneCaptureRevision } from '../scene/capture.mjs';
 import { renderTimelineAsync, renderTimelineRangeAsync } from '../timeline/render.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
-import { sampleSceneContacts } from './scene-contact-sampling.mjs';
+import { evaluateSceneCamera, validateSceneCamera } from './scene-camera.mjs';
 import { evaluateSceneContacts, validateSceneContacts } from './scene-contacts.mjs';
+import { sampleSceneFrames } from './scene-sampling.mjs';
 
 const require = createRequire(import.meta.url);
 const EXCLUDED = new Set(['.git', '.aive-checkpoints', '.hyperframes', 'node_modules', 'renders']);
@@ -23,13 +24,27 @@ const PROFILE = { quality: 'draft', format: 'png-sequence', workers: 1, lowMemor
 
 /**
  * Capture local visual evidence from an isolated copy of an Engine project.
- * `options.sceneContacts`, when supplied, is a revision-bound SceneContactsRequest
- * measured only for the after timeline and attached to `after.sceneContacts`.
+ * `options.sceneContacts` and `options.sceneCamera`, when supplied, attach revision-bound
+ * native scene geometry and camera-motion diagnostics to the after revision.
  */
 export async function createFrameProof(projectPath, timeline, outputPath, options, { before, signal } = {}) {
   const settings = proofSettings(timeline, options);
+  if (settings.sceneCamera) {
+    const occurrence = timeline.tracks
+      .find(({ id }) => id === settings.sceneCamera.trackId)
+      ?.clips.find(({ id }) => id === settings.sceneCamera.clipId);
+    const trusted = readTrustedScenes(projectPath, timeline, settings.trustedSceneDigests);
+    const descriptor = trusted.scenes.get(occurrence.scene3d.source).descriptor;
+    const control = descriptor.controls?.find(({ kind }) => kind === 'camera');
+    const pathKeys =
+      control && Object.hasOwn(control.defaults, 'path')
+        ? (occurrence.scene3d.keyframes?.camera?.path ?? [])
+        : undefined;
+    validateSceneCamera(timeline, settings.sceneCamera, pathKeys);
+  }
   const beforeOptions = { ...options };
   delete beforeOptions.sceneContacts;
+  delete beforeOptions.sceneCamera;
   const baseline = before === undefined ? undefined : proofSettings(before, beforeOptions);
   if (baseline) {
     if (baseline.fps !== settings.fps || baseline.width !== settings.width || baseline.height !== settings.height)
@@ -71,63 +86,179 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
     await rm(join(snapshot, 'timeline.json'), { force: true });
     const projectSha256 = await fingerprintRenderProject(snapshot, { kind: 'frame-proof-input-v1' });
     await mkdir(artifacts);
-    const sceneRevisionBeforeCapture = settings.sceneContacts
-      ? sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests))
-      : undefined;
+    const sceneRevisionBeforeCapture =
+      settings.sceneContacts || settings.sceneCamera
+        ? sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests))
+        : undefined;
     const afterResult = await captureRevision('after', timeline, snapshot, work, settings, deadline);
-    if (settings.sceneContacts) {
+    if (settings.sceneContacts || settings.sceneCamera) {
       const beforeRevision = sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests));
       if (JSON.stringify(sceneRevisionBeforeCapture) !== JSON.stringify(beforeRevision))
         throw new Error(
           'SCENE_SOURCE_CHANGED: scene sources, models, or occurrence overrides changed during frame proof capture.',
         );
-      const { samples, geometryReplays } = await sampleSceneContacts(
-        snapshot,
-        timeline,
-        settings.sceneContacts,
-        settings.trustedSceneDigests,
-        deadline,
-        settings.replayFrames,
-      );
+      const contactRequest = settings.sceneContacts;
+      const cameraRequest = settings.sceneCamera;
+      if (
+        contactRequest &&
+        cameraRequest &&
+        (contactRequest.trackId !== cameraRequest.trackId || contactRequest.clipId !== cameraRequest.clipId)
+      )
+        throw new TypeError('sceneContacts and sceneCamera must select the same scene occurrence in v1.');
+      const selectedTrackId = contactRequest?.trackId ?? cameraRequest.trackId;
+      const selectedClipId = contactRequest?.clipId ?? cameraRequest.clipId;
+      const selectedTrack = timeline.tracks.find(({ id }) => id === selectedTrackId);
+      const selectedClip = selectedTrack.clips.find(({ id }) => id === selectedClipId);
+      const trusted = readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests);
+      const scene = trusted.scenes.get(selectedClip.scene3d.source);
+      const cameraControl = scene.descriptor.controls?.find(({ kind }) => kind === 'camera');
+      const pathKeys =
+        cameraControl && Object.hasOwn(cameraControl.defaults, 'path')
+          ? (selectedClip.scene3d.keyframes?.camera?.path ?? [])
+          : undefined;
+      const cameraValidation = cameraRequest && validateSceneCamera(timeline, cameraRequest, pathKeys);
+      const contactFrames = contactRequest
+        ? [
+            ...new Set(
+              contactRequest.contacts.flatMap(({ startFrame, endFrameExclusive }) =>
+                Array.from({ length: endFrameExclusive - startFrame }, (_, index) => startFrame + index),
+              ),
+            ),
+          ]
+        : [];
+      const cameraFrames = cameraRequest
+        ? Array.from(
+            { length: cameraRequest.endFrameExclusive - cameraRequest.startFrame },
+            (_, index) => cameraRequest.startFrame + index,
+          )
+        : [];
+      if (cameraRequest) {
+        const lastCutBefore = cameraValidation.cuts.filter((frame) => frame < cameraRequest.startFrame).at(-1);
+        const occurrenceFirst = cameraValidation.occurrenceStart;
+        const contextStart = Math.max(occurrenceFirst, lastCutBefore ?? occurrenceFirst, cameraRequest.startFrame - 3);
+        for (let frame = contextStart; frame < cameraRequest.startFrame; frame++) cameraFrames.push(frame);
+      }
+      const projectFrames = [...new Set([...contactFrames, ...cameraFrames])].sort((left, right) => left - right);
+      if (projectFrames.length > 303)
+        throw new TypeError(
+          'Combined scene proof sampling supports at most 300 requested frames plus three camera context frames.',
+        );
+      const replayFrames = settings.replayFrames.filter((frame) => projectFrames.includes(frame));
+      const { samples, geometryReplays } = await sampleSceneFrames(snapshot, timeline, {
+        trackId: selectedTrackId,
+        clipId: selectedClipId,
+        projectFrames,
+        landmarks: contactRequest?.landmarks ?? [],
+        blockers: contactRequest?.blockers ?? [],
+        trustedSceneDigests: settings.trustedSceneDigests,
+        signal: deadline,
+        replayFrames,
+      });
       const afterRevision = sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests));
       if (JSON.stringify(beforeRevision) !== JSON.stringify(afterRevision))
         throw new Error(
-          'SCENE_SOURCE_CHANGED: scene sources, models, or occurrence overrides changed during contact sampling.',
+          'SCENE_SOURCE_CHANGED: scene sources, models, or occurrence overrides changed during scene sampling.',
         );
-      const report = evaluateSceneContacts(settings.sceneContacts, samples, {
-        width: settings.width,
-        height: settings.height,
-      });
       const selected = new Map(afterResult.frames.map((frame) => [frame.projectFrame, frame]));
-      report.schemaVersion = 1;
-      report.sampler = 'aivee-object3d-contact-sampler-v1';
-      report.projectSha256 = projectSha256;
-      report.timelineSha256 = afterResult.timelineSha256;
-      report.requestSha256 = createHash('sha256')
-        .update(JSON.stringify(settings.sceneContacts, sortObjectKeys))
-        .digest('hex');
-      report.sceneRevision = beforeRevision;
-      report.canvas = { width: settings.width, height: settings.height, fps: settings.fps };
-      report.occurrence = { trackId: settings.sceneContacts.trackId, clipId: settings.sceneContacts.clipId };
-      report.cameraSamples = samples.map(
-        ({ projectFrame, sourceTimeSeconds, cameraWorld, cameraView, cameraProjection }) => ({
-          projectFrame,
-          sourceTimeSeconds,
-          cameraWorld,
-          cameraView,
-          cameraProjection,
-        }),
-      );
-      report.decodedFrameProofs = samples
-        .filter(({ projectFrame }) => selected.has(projectFrame))
-        .map(({ projectFrame }) => ({
-          projectFrame,
-          pixelSha256: selected.get(projectFrame).still.pixelSha256,
-          replay: afterResult.replay.filter((item) => item.projectFrame === projectFrame),
+      const commonReport = {
+        schemaVersion: 1,
+        projectSha256,
+        timelineSha256: afterResult.timelineSha256,
+        sceneRevision: beforeRevision,
+        canvas: { width: settings.width, height: settings.height, fps: settings.fps },
+        occurrence: { trackId: selectedTrackId, clipId: selectedClipId },
+        decodedFrameProofs: samples
+          .filter(({ projectFrame }) => selected.has(projectFrame))
+          .map(({ projectFrame }) => ({
+            projectFrame,
+            pixelSha256: selected.get(projectFrame).still.pixelSha256,
+            replay: afterResult.replay.filter((item) => item.projectFrame === projectFrame),
+          })),
+        geometryReplays,
+      };
+      if (contactRequest) {
+        const contactReplays = geometryReplays.filter(({ projectFrame }) => contactFrames.includes(projectFrame));
+        const report = evaluateSceneContacts(contactRequest, samples, {
+          width: settings.width,
+          height: settings.height,
+        });
+        report.sampler = 'aivee-object3d-contact-sampler-v1';
+        report.requestSha256 = createHash('sha256')
+          .update(JSON.stringify(contactRequest, sortObjectKeys))
+          .digest('hex');
+        report.cameraSamples = samples.map(
+          ({ projectFrame, sourceTimeSeconds, cameraWorld, cameraView, cameraProjection }) => ({
+            projectFrame,
+            sourceTimeSeconds,
+            cameraWorld,
+            cameraView,
+            cameraProjection,
+          }),
+        );
+        Object.assign(report, commonReport, { geometryReplays: contactReplays });
+        if (contactReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
+        afterResult.sceneContacts = report;
+      }
+      if (cameraRequest) {
+        const cameraReplays = geometryReplays.filter(
+          ({ projectFrame }) =>
+            projectFrame >= cameraRequest.startFrame && projectFrame < cameraRequest.endFrameExclusive,
+        );
+        const report = evaluateSceneCamera(cameraRequest, samples, timeline.project.fps, cameraValidation.cuts);
+        report.cameraSamples = samples
+          .filter(
+            ({ projectFrame }) =>
+              projectFrame >= cameraRequest.startFrame && projectFrame < cameraRequest.endFrameExclusive,
+          )
+          .map(
+            ({
+              projectFrame,
+              sourceTimeSeconds,
+              cameraWorld,
+              cameraWorldQuaternion,
+              cameraView,
+              cameraProjection,
+              cameraFov,
+              cameraFocus,
+            }) => ({
+              projectFrame,
+              sourceTimeSeconds,
+              cameraWorld,
+              cameraWorldQuaternion,
+              cameraView,
+              cameraProjection,
+              cameraFov,
+              cameraFocus,
+            }),
+          );
+        report.sampler = 'aivee-native-camera-motion-sampler-v1';
+        report.requestSha256 = createHash('sha256').update(JSON.stringify(cameraRequest, sortObjectKeys)).digest('hex');
+        const boundaries = [
+          ...new Set(
+            [cameraRequest.startFrame, ...cameraValidation.cuts, cameraRequest.endFrameExclusive].filter(
+              (frame) => frame >= cameraRequest.startFrame && frame <= cameraRequest.endFrameExclusive,
+            ),
+          ),
+        ].sort((left, right) => left - right);
+        report.shotIntervals = boundaries.slice(0, -1).map((startFrame, index) => ({
+          startFrame,
+          endFrameExclusive: boundaries[index + 1],
         }));
-      report.geometryReplays = geometryReplays;
-      if (geometryReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
-      afterResult.sceneContacts = report;
+        report.suggestedProofFrames = Object.values(report.maxima)
+          .filter(Boolean)
+          .map(({ projectFrame }) => projectFrame)
+          .filter((projectFrame) => !selected.has(projectFrame));
+        report.decodedFrameProofs = commonReport.decodedFrameProofs.filter(
+          ({ projectFrame }) =>
+            projectFrame >= cameraRequest.startFrame && projectFrame < cameraRequest.endFrameExclusive,
+        );
+        Object.assign(report, commonReport, {
+          decodedFrameProofs: report.decodedFrameProofs,
+          geometryReplays: cameraReplays,
+        });
+        if (cameraReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
+        afterResult.sceneCamera = report;
+      }
     }
     const beforeResult = baseline && (await captureRevision('before', before, snapshot, work, baseline, deadline));
     const comparison =
@@ -144,8 +275,10 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
       passed: [afterResult, beforeResult]
         .filter(Boolean)
         .every(
-          ({ replay, sceneContacts }) =>
-            replay.every(({ matches }) => matches) && (sceneContacts === undefined || sceneContacts.passed === true),
+          ({ replay, sceneContacts, sceneCamera }) =>
+            replay.every(({ matches }) => matches) &&
+            (sceneContacts === undefined || sceneContacts.passed === true) &&
+            (sceneCamera === undefined || sceneCamera.passed === true),
         ),
       canvas: { width: settings.width, height: settings.height, fps: settings.fps },
       crop: settings.crop ?? null,
@@ -179,10 +312,28 @@ function proofSettings(timeline, options) {
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw new TypeError('Frame proof requires an options object.');
   for (const key of Object.keys(options)) {
-    if (!['frames', 'crop', 'contactSheet', 'replayFrames', 'trustedSceneDigests', 'sceneContacts'].includes(key))
+    if (
+      ![
+        'frames',
+        'crop',
+        'contactSheet',
+        'replayFrames',
+        'trustedSceneDigests',
+        'sceneContacts',
+        'sceneCamera',
+      ].includes(key)
+    )
       throw new TypeError(`Unknown frame proof option: ${key}`);
   }
-  const { frames, crop, contactSheet = false, replayFrames = [], trustedSceneDigests, sceneContacts } = options;
+  const {
+    frames,
+    crop,
+    contactSheet = false,
+    replayFrames = [],
+    trustedSceneDigests,
+    sceneContacts,
+    sceneCamera,
+  } = options;
   if (
     !Array.isArray(frames) ||
     frames.length < 1 ||
@@ -199,6 +350,30 @@ function proofSettings(timeline, options) {
     throw new TypeError('replayFrames must contain up to 24 selected frame indexes in request order.');
   if (typeof contactSheet !== 'boolean') throw new TypeError('contactSheet must be a boolean.');
   if (sceneContacts !== undefined) validateSceneContacts(timeline, sceneContacts);
+  if (sceneCamera !== undefined) validateSceneCamera(timeline, sceneCamera);
+  if (
+    sceneContacts &&
+    sceneCamera &&
+    (sceneContacts.trackId !== sceneCamera.trackId || sceneContacts.clipId !== sceneCamera.clipId)
+  )
+    throw new TypeError('sceneContacts and sceneCamera must select the same scene occurrence in v1.');
+  if (sceneContacts && sceneCamera) {
+    const contactFrames = new Set(
+      sceneContacts.contacts.flatMap(({ startFrame, endFrameExclusive }) =>
+        Array.from({ length: endFrameExclusive - startFrame }, (_, index) => startFrame + index),
+      ),
+    );
+    const union = new Set(contactFrames);
+    for (let frame = sceneCamera.startFrame; frame < sceneCamera.endFrameExclusive; frame++) union.add(frame);
+    const previous = Math.min(sceneCamera.startFrame - 3, ...contactFrames);
+    const occurrence = validateSceneContacts(timeline, sceneContacts);
+    for (let frame = Math.max(occurrence.occurrenceStart, previous); frame < sceneCamera.startFrame; frame++)
+      union.add(frame);
+    if (union.size > 303)
+      throw new TypeError(
+        'Combined scene proof sampling supports at most 300 requested frames plus three camera context frames.',
+      );
+  }
   if (
     crop !== undefined &&
     (!crop ||
@@ -225,6 +400,7 @@ function proofSettings(timeline, options) {
     replayFrames,
     trustedSceneDigests,
     sceneContacts,
+    sceneCamera,
   };
 }
 

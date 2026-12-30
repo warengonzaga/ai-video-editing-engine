@@ -113,7 +113,12 @@ test('CLI capabilities and guide publish proof requirements and capture limits',
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   };
-  const { frameProof, outputs } = JSON.parse(run('capabilities')).render;
+  const capability = JSON.parse(run('capabilities'));
+  const { frameProof, outputs } = capability.render;
+  assert.equal(capability.media.sceneCameraPath.maxKeys, 256);
+  assert.equal(capability.media.sceneCameraPath.channel, 'scene3d.keyframes.camera.path');
+  assert.equal(frameProof.sceneCamera.schemaVersion, 1);
+  assert.equal(frameProof.sceneCamera.maxFrames, 300);
   assert.equal(frameProof.available, false);
   assert.equal(frameProof.browser.configured, false);
   assert.deepEqual(frameProof.browser.environmentVariables, [

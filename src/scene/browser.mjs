@@ -1,5 +1,12 @@
 // Serialized into the capture document so it runs synchronously before HyperFrames initializes.
-export function registerScenes(config, probeWebgl, createBrowserModels, createSceneControls, sampleSceneChannel) {
+export function registerScenes(
+  config,
+  probeWebgl,
+  createBrowserModels,
+  createSceneControls,
+  sampleSceneChannel,
+  sampleCameraPath,
+) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
   const THREE = window.AIVEE_THREE;
@@ -53,7 +60,14 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
         }
         const module = await importScene(instance.module);
         if (disposed) return;
-        controls = createSceneControls(THREE, camera, instance.controls, instance.keyframes, sampleSceneChannel);
+        controls = createSceneControls(
+          THREE,
+          camera,
+          instance.controls,
+          instance.keyframes,
+          sampleSceneChannel,
+          sampleCameraPath,
+        );
         authored = await module.createScene({
           THREE,
           scene,
@@ -95,20 +109,21 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
           controls.apply(sourceTime);
           renderer.render(scene, camera);
           checkContext();
-          const observation = config.sceneContacts?.[instance.id];
+          const observation = config.sceneObservations?.[instance.id];
           if (observation) {
             scene.updateMatrixWorld(true);
             camera.updateMatrixWorld(true);
             const namedObjects = new Map();
-            scene.traverse((object) => {
-              if (!object.name) return;
-              const matches = namedObjects.get(object.name) ?? [];
-              matches.push(object);
-              namedObjects.set(object.name, matches);
-            });
+            if (observation.landmarks?.length)
+              scene.traverse((object) => {
+                if (!object.name) return;
+                const matches = namedObjects.get(object.name) ?? [];
+                matches.push(object);
+                namedObjects.set(object.name, matches);
+              });
             const blockerRoots = [];
             let blockerUnsupported = false;
-            for (const blockerName of observation.blockers ?? []) {
+            for (const blockerName of observation.landmarks?.length ? (observation.blockers ?? []) : []) {
               const matches = namedObjects.get(blockerName) ?? [];
               if (matches.length !== 1) {
                 blockerUnsupported = true;
@@ -152,7 +167,7 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
               else blockerTransformState.set(blockerName, signature);
               blockerRoots.push(matches[0]);
             }
-            const points = observation.landmarks.map(({ id, object: objectName, point }) => {
+            const points = (observation.landmarks ?? []).map(({ id, object: objectName, point }) => {
               const matches = namedObjects.get(objectName) ?? [];
               if (matches.length !== 1) return { id, reason: matches.length ? 'ambiguous-object' : 'missing-object' };
               const object = matches[0];
@@ -201,13 +216,22 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
                 ...(occlusion ? { occlusion } : {}),
               };
             });
-            window.__aiveeSceneContacts ??= [];
-            window.__aiveeSceneContacts.push({
+            const cameraWorldQuaternion = camera.getWorldQuaternion(new THREE.Quaternion());
+            window.__aiveeSceneObservations ??= [];
+            window.__aiveeSceneObservations.push({
               occurrence: label,
               sourceTimeSeconds: sourceTime,
               cameraWorld: camera.matrixWorld.toArray(),
+              cameraWorldQuaternion: [
+                cameraWorldQuaternion.x,
+                cameraWorldQuaternion.y,
+                cameraWorldQuaternion.z,
+                cameraWorldQuaternion.w,
+              ],
               cameraView: camera.matrixWorldInverse.toArray(),
               cameraProjection: camera.projectionMatrix.toArray(),
+              cameraFov: camera.fov,
+              cameraFocus: camera.focus,
               points,
             });
           }

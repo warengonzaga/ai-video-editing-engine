@@ -477,3 +477,12 @@ and waypoint boundaries, emits the existing scene-keyframe edit operations,
 and asks the existing preview planner for a revision-bound review plan. It
 cannot inspect or prove the authored Object3D hierarchy, and it is not a
 physics or general inverse-kinematics engine.
+
+An optional native camera `path` channel is sampled from absolute scene source
+time by the same browser control adapter used for legacy scene channels. Its
+pure shot-local interpolator is serialized into the capture document and
+included in the adapter revision hash. Explicit path cuts hold the preceding
+shot and reset camera-motion derivatives. `sceneCamera` proof reuses the scene
+browser sampler and records measured camera world pose, lens state, and
+frame-based motion metrics alongside the existing decoded frame proof. It
+does not alter the renderer or add a second capture pipeline.

@@ -1,5 +1,5 @@
 // Serialized into capture. Each occurrence owns its bindings and writes only its declared properties.
-export function createSceneControls(THREE, camera, declarations = [], keyframes = {}, sample) {
+export function createSceneControls(THREE, camera, declarations = [], keyframes = {}, sample, samplePath) {
   const targets = new Map(declarations.map((control) => [control.id, { ...control }]));
   const cameraControl = targets.get('camera');
   if (cameraControl) cameraControl.object = camera;
@@ -49,6 +49,23 @@ export function createSceneControls(THREE, camera, declarations = [], keyframes 
         }
       }
       if (!cameraControl) return;
+      if (Object.hasOwn(cameraControl.defaults, 'path')) {
+        const fallback = cameraControl.defaults.path;
+        const keys = keyframes.camera?.path ?? [];
+        const point = new THREE.Vector3();
+        writers.push((time) => {
+          const value = samplePath(fallback, keys, time);
+          point.fromArray(value.position);
+          camera.position.copy(camera.parent ? camera.parent.worldToLocal(point) : point);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(...value.lookAt);
+          camera.rotateZ((value.rollDegrees * Math.PI) / 180);
+          camera.fov = value.fov;
+          camera.focus = value.focusDistance;
+          camera.updateProjectionMatrix();
+        });
+        return;
+      }
       const { position, lookAt, fov } = cameraControl.defaults;
       if (position) {
         const point = new THREE.Vector3();

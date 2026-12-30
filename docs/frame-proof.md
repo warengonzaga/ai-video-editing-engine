@@ -108,6 +108,64 @@ required coverage, or decoded replay mismatch. This geometry pass samples only
 the selected occurrence. It assumes authored object names and does not infer
 hand shapes, bones, or contact intent from rendered pixels.
 
+## Camera paths and motion checks
+
+`sceneCamera` checks actual rendered camera poses over one half-open interval
+of up to 300 project frames. It records world position, quaternion, field of
+view and focus distance, then measures world speed, acceleration, jerk and
+angular speed. Set all four finite nonnegative limits. Intentional move ranges
+may replace individual limits and require a reason; original and applied
+limits remain in the report. High speed is never inferred to be a cut.
+
+```json
+{
+  "frames": [2, 8, 16, 17, 18],
+  "replayFrames": [8, 17],
+  "contactSheet": true,
+  "trustedSceneDigests": ["<current digest from scene inspect>"],
+  "sceneCamera": {
+    "schemaVersion": 1,
+    "trackId": "overlay-main",
+    "clipId": "tracking-shot",
+    "startFrame": 2,
+    "endFrameExclusive": 20,
+    "limits": {
+      "maxSpeed": 8,
+      "maxAcceleration": 40,
+      "maxJerk": 300,
+      "maxAngularSpeedDegrees": 120
+    },
+    "intentionalMoves": [
+      { "startFrame": 12, "endFrameExclusive": 16,
+        "reason": "Deliberate whip pan", "maxAngularSpeedDegrees": 360 }
+    ]
+  }
+}
+```
+
+For a legacy camera, `cutFrames` may annotate known cuts in the request. With
+an authored camera path, cuts come from its keyframes and supplied annotations
+must agree. Derivatives reset at cuts. The report gives per-frame measurements,
+units, thresholds, earliest worst frames, cuts, intentional ranges, coverage
+and selected PNG links. Up to three preceding frames provide derivative
+context for an interval that starts mid-shot. Suggested proof frames are not
+silently added to the selected stills. Geometry-seek repeats are separate from
+decoded PNG range replay checks. If only one is requested, the manifest does
+not claim parity for the other.
+
+A passing example is the request above when all measured values stay under
+their limits and required frames are observable. For a failing example, use
+the same request with `maxSpeed: 0.1` on a camera that moves at 1 world unit
+per second. The report marks the speed violation and its project frame; fix
+the camera path or choose an explicitly justified move interval. Raising a
+limit solely to suppress a reported issue hides the evidence.
+
+Camera path authoring is documented in [native scene usage](usage.md#scene-controls-and-keyframes).
+`focusDistance` is captured as camera state for future use; it does not enable
+depth-of-field rendering. Motion diagnostics do not establish subject
+visibility, composition quality or decoded-pixel framing, and do not include
+an automatic smoothing or collision solver.
+
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project
 snapshot, captures a silent continuous PNG sequence with the draft profile,

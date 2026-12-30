@@ -33,6 +33,7 @@ import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '..
 import { renderControlledSceneSmoke } from '../test/fixtures/controlled-scene.mjs';
 import { renderMixedSceneSmoke } from '../test/fixtures/mixed-scene.mjs';
 import { renderModelSmoke } from '../test/fixtures/model-render.mjs';
+import { renderSceneCameraSmoke } from '../test/fixtures/scene-camera.mjs';
 import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 
@@ -90,6 +91,7 @@ try {
   await renderModelSmoke(root);
   await renderControlledSceneSmoke(root);
   await renderSceneContactsSmoke(root);
+  await renderSceneCameraSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

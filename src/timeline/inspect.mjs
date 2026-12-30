@@ -1,4 +1,5 @@
 import { frameRateNumber } from '../media/frame-rate.mjs';
+import { sampleCameraPath } from '../scene/camera-path.mjs';
 import { readSceneReviewState } from '../scene/capture.mjs';
 import { assertSceneChannel, sampleSceneChannel } from '../scene/controls.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
@@ -261,14 +262,29 @@ function inspectSceneControls(timeline, track, clip, query, fingerprint, project
                 .filter(([name]) => property === undefined || name === property)
                 .map(([name, value]) => {
                   const keys = Object.hasOwn(keyframes, id) ? (keyframes[id][name] ?? []) : [];
+                  const cameraPath = id === 'camera' && name === 'path';
+                  const pathIndex = cameraPath ? keys.findLastIndex((key) => key.time <= sourceTimeSeconds) : -1;
+                  const shotStartKeyTime = cameraPath
+                    ? (keys.slice(0, pathIndex + 1).findLast((key) => key.cut)?.time ?? keys[0]?.time ?? 0)
+                    : undefined;
+                  const nextCutKeyTime = cameraPath
+                    ? (keys.slice(Math.max(0, pathIndex + 1)).find((key) => key.cut)?.time ?? null)
+                    : undefined;
                   return [
                     name,
                     {
                       defaultValue: structuredClone(value),
-                      effectiveValue: structuredClone(sampleSceneChannel(name, value, keys, sourceTimeSeconds)),
+                      effectiveValue: structuredClone(
+                        cameraPath
+                          ? sampleCameraPath(value, keys, sourceTimeSeconds)
+                          : sampleSceneChannel(name, value, keys, sourceTimeSeconds),
+                      ),
                       keyCount: keys.length,
                       firstKeyTime: keys[0]?.time ?? null,
                       lastKeyTime: keys.at(-1)?.time ?? null,
+                      ...(cameraPath
+                        ? { sampledAtSourceTime: sourceTimeSeconds, shotStartKeyTime, nextCutKeyTime }
+                        : {}),
                       ...(property === undefined ? {} : { keyframes: structuredClone(keys) }),
                     },
                   ];
