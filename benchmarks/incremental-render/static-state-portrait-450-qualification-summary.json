@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scope": "Local, exact unchanged portrait-450 benchmark runner, five independent complete paired trials; no remote side effects",
+  "repositoryHead": "e8ea39db162afd6a457addb59f6276e34e46b87c",
+  "profile": {
+    "name": "static-portrait-450",
+    "width": 1080,
+    "height": 1920,
+    "frames": 450,
+    "fps": "30",
+    "quality": "draft",
+    "workers": 1,
+    "perRenderTimeoutSeconds": 240,
+    "pairedStages": [
+      "baseline-cold",
+      "baseline-warm",
+      "edit-1",
+      "edit-2",
+      "edit-3"
+    ],
+    "fourStageLaneExcludesWarm": true
+  },
+  "rawFiles": [
+    "benchmarks/incremental-render/static-state-portrait-450-replay-formal-raw.json",
+    "benchmarks/incremental-render/static-state-portrait-450-sample2-retry-raw.json",
+    "benchmarks/incremental-render/static-state-portrait-450-sample3-retry-raw.json",
+    "benchmarks/incremental-render/static-state-portrait-450-sample4-retry-raw.json",
+    "benchmarks/incremental-render/static-state-portrait-450-sample5-retry-raw.json"
+  ],
+  "results": {
+    "completeSamples": 5,
+    "allPairedPngOutputsExact": true,
+    "stages": [
+      {
+        "stage": "baseline-cold",
+        "exactPngParityAll5": true,
+        "winsOf5": 4,
+        "pairedDeltaIncrementalMinusContinuousMs": [
+          -51528.17983499999,
+          -26662.055959000005,
+          17477.824886999966,
+          -388.9665699999605,
+          -2816.299125000005
+        ],
+        "medianDeltaMs": -2816.299125000005
+      },
+      {
+        "stage": "baseline-warm",
+        "exactPngParityAll5": true,
+        "winsOf5": 5,
+        "pairedDeltaIncrementalMinusContinuousMs": [
+          -102657.67033400002,
+          -100578.40286400006,
+          -88986.72392800008,
+          -69053.116942,
+          -89742.70724900003
+        ],
+        "medianDeltaMs": -89742.70724900003
+      },
+      {
+        "stage": "edit-1",
+        "exactPngParityAll5": true,
+        "winsOf5": 5,
+        "pairedDeltaIncrementalMinusContinuousMs": [
+          -66501.36497200001,
+          -60458.60588200006,
+          -65183.54633299995,
+          -68127.15157499991,
+          -91174.13077800005
+        ],
+        "medianDeltaMs": -66501.36497200001
+      },
+      {
+        "stage": "edit-2",
+        "exactPngParityAll5": true,
+        "winsOf5": 5,
+        "pairedDeltaIncrementalMinusContinuousMs": [
+          -52996.809894000064,
+          -61051.354618999874,
+          -31463.00368199998,
+          -66436.57534500002,
+          -90520.00912299985
+        ],
+        "medianDeltaMs": -61051.354618999874
+      },
+      {
+        "stage": "edit-3",
+        "exactPngParityAll5": true,
+        "winsOf5": 5,
+        "pairedDeltaIncrementalMinusContinuousMs": [
+          -66664.52915100008,
+          -47524.79507799994,
+          -44204.68532399996,
+          -70455.778162,
+          -3691.3449470001506
+        ],
+        "medianDeltaMs": -47524.79507799994
+      }
+    ],
+    "fourStageEndToEndDeltaIncrementalMinusContinuousMs": [
+      -237690.88385200012,
+      -195696.8115379999,
+      -123373.41045199998,
+      -205408.47165199986,
+      -188201.78397300007
+    ],
+    "medianFourStageDeltaMs": -195696.8115379999,
+    "fourStageWinsOf5": 5,
+    "passCriteria": {
+      "positiveMedianFourStageSavings": true,
+      "warmAndEveryEditAtLeast4Of5Wins": true,
+      "exactParity": true
+    },
+    "pass": true
+  },
+  "notes": [
+    "Raw process-tree RSS is recorded per case by the benchmark runner.",
+    "The browser reports software-GPU/screenshot capture and a non-fatal sandbox fallback on this host.",
+    "No timeout, acceptance setting, or benchmark order was changed."
+  ]
+}

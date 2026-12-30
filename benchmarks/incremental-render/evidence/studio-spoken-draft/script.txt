@@ -1,0 +1,5 @@
+Every rendered frame costs time, even when a title stays unchanged.
+
+A static state cache stores one verified image for each stable visual state and expands it across the timeline.
+
+We compare every output frame with continuous rendering, then fall back whenever a scene depends on time.

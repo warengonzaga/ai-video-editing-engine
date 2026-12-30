@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "pack": "default-tones",
+  "events": {
+    "scene-change": "whoosh",
+    "transition": "whoosh",
+    "element": "pop",
+    "badge": "pop",
+    "step": "pop",
+    "click": "click",
+    "typing": "click"
+  },
+  "cues": [
+    {
+      "role": "whoosh",
+      "file": "whoosh.wav",
+      "at": 4.93,
+      "gainDb": -12,
+      "fadeInMs": 12,
+      "fadeOutMs": 60,
+      "event": "scene-change",
+      "label": "scene-2"
+    },
+    {
+      "role": "whoosh",
+      "file": "whoosh.wav",
+      "at": 12.09,
+      "gainDb": -12,
+      "fadeInMs": 12,
+      "fadeOutMs": 60,
+      "event": "scene-change",
+      "label": "scene-3"
+    }
+  ]
+}

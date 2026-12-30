@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "approved": false,
+  "scenes": [
+    {
+      "start": 0.0,
+      "end": 4.93,
+      "headline": "Every rendered frame costs time, even when",
+      "body": "Every rendered frame costs time, even when a title stays unchanged.",
+      "pose": "idle",
+      "emphasis": [
+        "rendered"
+      ],
+      "emphasis_at": 0.0,
+      "asset": null
+    },
+    {
+      "start": 4.93,
+      "end": 12.09,
+      "headline": "A static state cache stores one verified",
+      "body": "A static state cache stores one verified image for each stable visual state and expands it across the timeline.",
+      "pose": "present",
+      "emphasis": [
+        "verified"
+      ],
+      "emphasis_at": 5.26,
+      "asset": null
+    },
+    {
+      "start": 12.09,
+      "end": 19.075918,
+      "headline": "We compare every output frame with continuous",
+      "body": "We compare every output frame with continuous rendering, then fall back whenever a scene depends on time.",
+      "pose": "point_up",
+      "emphasis": [
+        "continuous"
+      ],
+      "emphasis_at": 12.34,
+      "asset": null
+    }
+  ],
+  "source": {
+    "script_sha256": "2b199cd39c73e01edb0cd3573a04e875cabef7fcc95dfd6bf4d02fb475fa3b8f",
+    "voice_sha256": "ad963bab4564e104e5afe16212213864ea89319b0e4d760eb4520c1395021f05",
+    "words_sha256": "78ac2e5ab61e253bbb59c534096d6a9b656c09a5efea221853b56b75af433403"
+  }
+}

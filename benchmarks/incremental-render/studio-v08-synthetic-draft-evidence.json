@@ -5,7 +5,7 @@
   "fixture_audio_note": "locally generated 440 Hz tone, not spoken narration; supplied test words are synthetic captions and are not claimed to match speech",
   "approval_command": "not run; no creator authorization supplied",
   "unapproved_final_gate": "render returned storyboard is not approved; requested MP4 absent",
-  "draft_command": "explainer render <project> --preview --sfx --duck-under-speech --output /tmp/aivee-studio-phase3/draft-preview.mp4 --json",
+  "draft_command": "explainer render <project> --preview --sfx --duck-under-speech --output <local-draft-preview.mp4> --json",
   "draft_output_sha256": "2260409402471ef472c945319e732184e6a111e54e89ab6874dadb2f007463e2",
   "source_hashes": {
     "synthetic_tone": "6b34507570027d102e80c61a3059e5f4643cd8047adcf36cf1708fa26adbe7b7",
@@ -44,14 +44,11 @@
     }
   },
   "review_artifacts": {
-    "contact_sheet": "/tmp/aivee-studio-phase3/aivee-home/Studios/Explainer/Projects/phase3-static-sfx-fixture/renders/contact-sheet.jpg",
-    "draft_preview": "/tmp/aivee-studio-phase3/draft-preview.mp4",
-    "project_root": "/tmp/aivee-studio-phase3/aivee-home/Studios/Explainer/Projects/phase3-static-sfx-fixture"
+    "note": "Legacy tone-only scratch paths omitted; superseded for narration by studio-spoken-draft-evidence.json."
   },
   "draft_audio_qa": {
     "schemaVersion": 1,
     "kind": "audio-quality",
-    "source": "/tmp/aivee-studio-phase3/draft-preview.mp4",
     "status": "measured",
     "state": "measured",
     "passed": null,

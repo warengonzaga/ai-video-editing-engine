@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "scope": "One local long-profile continuous warmup attempt; no paired qualification claimed.",
+  "repositoryHead": "e8ea39db162afd6a457addb59f6276e34e46b87c",
+  "profile": {
+    "width": 1080,
+    "height": 1920,
+    "frames": 1800,
+    "fps": 30,
+    "durationSeconds": 60,
+    "quality": "draft",
+    "workers": 1,
+    "timeoutSeconds": 240
+  },
+  "outcome": {
+    "completed": true,
+    "elapsedMs": 229512.87216199999,
+    "pngCount": 1800,
+    "sha256": "f6861793454234fe951ab5d2f8e61769427e8051cf5d46ad1a2fbc6e27a730a0"
+  }
+}
