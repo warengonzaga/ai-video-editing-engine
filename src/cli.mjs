@@ -54,6 +54,7 @@ import {
 } from './render/hyperframes.mjs';
 import { probeSceneWebgl } from './scene/doctor.mjs';
 import { readTimelineModels } from './scene/model-bindings.mjs';
+import { planSceneReach } from './scene/reach.mjs';
 import { createScene3d, inspectScene3d, readTimelineScenes, validateScene3d } from './scene/sources.mjs';
 import { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 import { renderEditedProjectAsync } from './timeline/assemble.mjs';
@@ -404,6 +405,19 @@ async function main(args) {
       writeNewFile(resolve(outputPath), plan);
       console.log(`Wrote ${resolve(outputPath)} (review required)`);
     } else console.log(JSON.stringify(plan, null, 2));
+    return;
+  }
+  if (command === 'timeline' && commandArgs[0] === 'plan-reach' && [3, 4].includes(commandArgs.length)) {
+    const [, timelinePath, requestPath, project = dirname(resolve(timelinePath))] = commandArgs;
+    console.log(
+      JSON.stringify(
+        planSceneReach(readJson(resolve(timelinePath)), readJson(resolve(requestPath)), {
+          projectPath: resolve(project),
+        }),
+        null,
+        2,
+      ),
+    );
     return;
   }
   if (command === 'timeline' && commandArgs[0] === 'apply-plan' && commandArgs.length === 3) {
@@ -1016,7 +1030,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json [project]] | timeline preview-edit <timeline.json> <operation.json> [--plan] [project] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json> [project]
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json [project]] | timeline preview-edit <timeline.json> <operation.json> [--plan] [project] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline plan-reach <timeline.json> <request.json> [project] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json> [project]
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>

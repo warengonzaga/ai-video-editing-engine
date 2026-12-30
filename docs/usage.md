@@ -2038,6 +2038,65 @@ They use the default before the first key and hold after the last. Numeric and
 vector curves are linear, colors interpolate in linear RGB, quaternions follow
 the shortest arc, and visibility steps at each key.
 
+### Deterministic two-link reach planning
+
+`timeline plan-reach` plans wrist positions for a constrained, authored
+two-link arm. It writes no project or timeline files. Its JSON request names one
+scene occurrence, two distinct declared `object` controls with quaternion
+channels, a root, two link lengths, a pole direction, and strictly increasing
+waypoints in scene source seconds. Set `rigAgreement` to
+`authored-two-link-plus-x-fixed-unit-parent-v1` only after confirming that the
+upper pivot is at `root`, the lower pivot is its child at `[upperLength, 0, 0]`,
+both links extend along local `+X`, and the parent frame has unit scale. Scene
+descriptor inspection cannot prove that authored hierarchy or transform setup.
+
+```json
+{
+  "schemaVersion": 1,
+  "trackId": "visuals",
+  "clipId": "tabletop-arm",
+  "upperTarget": "upper",
+  "lowerTarget": "lower",
+  "root": [0, 1.4, 0],
+  "lengths": [0.36, 0.32],
+  "pole": [0, 1, -1],
+  "rigAgreement": "authored-two-link-plus-x-fixed-unit-parent-v1",
+  "waypoints": [
+    { "time": 0, "position": [0.25, 1.05, 0] },
+    { "time": 1.2, "position": [0.55, 1.2, 0] },
+    { "time": 1.6, "position": [0.55, 1.2, 0] },
+    { "time": 2.8, "position": [0.25, 1.05, 0] }
+  ]
+}
+```
+
+```sh
+aivee timeline plan-reach timeline.json reach-request.json ./project
+```
+
+Waypoints must cover the occurrence's source interval, including its
+`compositionTimeOffsetSeconds`. Between distinct points the planner uses the
+minimum-jerk curve; equal adjacent points hold. The planner evaluates project
+frame times at the timeline's rational frame rate and each waypoint boundary,
+then checks reachability, quaternion continuity, fixed link lengths, wrist
+error, and rejected samples. It rejects singular or unreachable targets,
+invalid pole projections, ambiguous declarations, and existing upper/lower
+quaternion curves unless the request explicitly sets `replaceExisting: true`.
+The 1000-sample bound keeps generated channels within the existing keyframe
+limits.
+
+The result contains exactly two existing `set-scene-keyframes` operations and
+an opt-in `previewTimelineEdit(..., { projectPath, includePlan: true })` review
+plan. Inspect the diagnostics and authored rig, then apply the returned
+`preview.reviewPlan` with `timeline apply-plan` to retain revision checks,
+history, undo, and redo. The planner does not edit the timeline and does not
+provide general physics or collision detection; any contact check belongs to a
+separately declared authored fixture or scene-specific test.
+
+The JavaScript API is `planSceneReach(timeline, request, { projectPath })`.
+It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
+the runtime Object3D hierarchy, parent transforms, or unit scale.
+
 Save a query like this and run
 `aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent
 is `inspectTimeline(timeline, query, { projectPath })`. For a CLI timeline stored

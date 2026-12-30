@@ -324,6 +324,14 @@ to sample one scene occurrence. Keyframes use scene source time. See the
 [native scene usage guide](../../docs/usage.md#native-threejs-scenes)
 for schemas, formats, and capture limits.
 
+For an explicitly agreed two-link arm, call `timeline plan-reach` with a
+schemaVersion 1 JSON request and inspect its diagnostics and review plan. First
+verify that the authored upper pivot is at the requested root, the lower pivot
+is its child at the upper link length, both links extend along local `+X`, and
+the parent frame has unit scale. The descriptor cannot prove this hierarchy.
+Apply only through the returned revision-bound plan. This planner does not
+provide general physics or collision checks.
+
 ## Source-first animation and voiceover QA
 
 When a rendered frame shows an element missing, misplaced, or in the wrong
