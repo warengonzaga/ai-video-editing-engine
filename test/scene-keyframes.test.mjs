@@ -249,7 +249,7 @@ test('invalid scene declarations, paths and keyframe values fail at the data bou
 });
 
 test('camera path edits remain occurrence-local and inspection samples the rendered pose', async (context) => {
-  const { project, options, timeline, descriptor, descriptorPath } = fixture(context);
+  const { root, project, options, timeline, descriptor, descriptorPath } = fixture(context);
   const pathCamera = {
     id: 'camera',
     kind: 'camera',
