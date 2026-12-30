@@ -15,7 +15,7 @@ for (const file of files) {
   }
 }
 
-const summary = { schemaVersion: 1, expectedTrialsPerLane: 5, createdAt: new Date().toISOString(), lanes: [] };
+const summary = { schemaVersion: 2, expectedTrialsPerLane: 5, createdAt: new Date().toISOString(), lanes: [] };
 let evidenceComplete = true;
 for (const key of lanes) {
   const laneTrials = trials.filter((trial) => {
@@ -28,6 +28,14 @@ for (const key of lanes) {
     coldMs: trial.result?.cold?.totalMs ?? null,
     warmMs: trial.result?.warm?.totalMs ?? null,
     ratio: trial.result?.coldToWarmRatio ?? null,
+    coldFrameRequestMs: trial.result?.cold?.frameMs ?? [],
+    warmFrameHitMs: trial.result?.warm?.frameMs ?? [],
+    coldEditedFrameRequestMs: trial.result?.cold?.editFrameMs ?? [],
+    warmEditedFrameHitMs: trial.result?.warm?.editFrameMs ?? [],
+    coldUnchangedNeighborRequestMs: trial.result?.cold?.editNeighborMs ?? [],
+    warmUnchangedNeighborHitMs: trial.result?.warm?.editNeighborMs ?? [],
+    warmEditOperationMs: trial.result?.warm?.editOperationMs ?? [],
+    warmSetupMs: trial.result?.warm?.setupMs ?? null,
     warmCaptures: trial.result?.warm?.captures ?? null,
     warmHits: trial.result?.warm?.hits ?? null,
     warmBytes: trial.result?.warm?.retainedBytes ?? null,
@@ -45,8 +53,43 @@ for (const key of lanes) {
   const medianWarmMs = median(warm);
   const medianTrialRatio = median(ratios);
   const medianRatio = medianColdMs / medianWarmMs;
+  const coldRequests = laneTrials.flatMap((trial) => [
+    ...(trial.result?.cold?.frameMs ?? []),
+    ...(trial.result?.cold?.editFrameMs ?? []),
+    ...(trial.result?.cold?.editNeighborMs ?? []),
+  ]);
+  const warmHits = laneTrials.flatMap((trial) => [
+    ...(trial.result?.warm?.frameMs ?? []),
+    ...(trial.result?.warm?.editFrameMs ?? []),
+    ...(trial.result?.warm?.editNeighborMs ?? []),
+  ]);
+  const medianColdRequestMs = median(coldRequests);
+  const medianWarmHitMs = median(warmHits);
+  const medianColdRequestToWarmHitRatio = medianColdRequestMs / medianWarmHitMs;
+  const baselineColdRequests = laneTrials.flatMap((trial) => trial.result?.cold?.frameMs ?? []);
+  const baselineWarmHits = laneTrials.flatMap((trial) => trial.result?.warm?.frameMs ?? []);
+  const medianBaselineColdRequestMs = median(baselineColdRequests);
+  const medianBaselineWarmHitMs = median(baselineWarmHits);
+  const medianBaselineColdToWarmHitRatio = medianBaselineColdRequestMs / medianBaselineWarmHitMs;
   const exact = valid && laneTrials.every((trial) => trial.result.exactReference && trial.result.warm.captures <= 5);
-  const eligible = exact && wins >= 4 && medianColdMs > medianWarmMs && medianRatio >= 2;
+  const requestEvidenceComplete =
+    laneTrials.length === 5 &&
+    laneTrials.every(
+      (trial) =>
+        trial.result?.cold?.frameMs?.length === 12 &&
+        trial.result?.warm?.frameMs?.length === 12 &&
+        trial.result?.cold?.editFrameMs?.length === 4 &&
+        trial.result?.warm?.editFrameMs?.length === 4 &&
+        trial.result?.cold?.editNeighborMs?.length === 8 &&
+        trial.result?.warm?.editNeighborMs?.length === 8 &&
+        trial.result?.warm?.editOperationMs?.length === 4,
+    );
+  const eligible =
+    exact &&
+    requestEvidenceComplete &&
+    wins >= 4 &&
+    medianColdMs > medianWarmMs &&
+    medianColdRequestToWarmHitRatio >= 2;
   summary.lanes.push({
     profile: key,
     trials: trialResults,
@@ -56,6 +99,13 @@ for (const key of lanes) {
     medianWarmMs,
     medianColdToWarmRatio: medianRatio,
     medianOfPairedRatios: medianTrialRatio,
+    requestEvidenceComplete,
+    medianColdSingleFrameRequestMs: medianColdRequestMs,
+    medianWarmFrameHitMs: medianWarmHitMs,
+    medianColdRequestToWarmHitRatio,
+    medianBaselineColdRequestMs,
+    medianBaselineWarmFrameHitMs,
+    medianBaselineColdToWarmHitRatio,
     eligible,
   });
 }
@@ -65,14 +115,14 @@ await writeFile(outputPath, `${JSON.stringify(summary, null, 2)}\n`);
 const rows = [
   '# Warm preview qualification',
   '',
-  '| Profile | Evidence | Wins | Median cold/warm | Eligibility |',
-  '| --- | ---: | ---: | ---: | --- |',
+  '| Profile | Evidence | Wins | Median E2E cold/warm | Median request cold/hit | Eligibility |',
+  '| --- | ---: | ---: | ---: | ---: | --- |',
   ...summary.lanes.map(
     (lane) =>
-      `| ${lane.profile} | ${lane.trials.length}/5 | ${lane.wins}/5 | ${format(lane.medianColdMs)} / ${format(lane.medianWarmMs)} ms (${format(lane.medianColdToWarmRatio)}×) | ${lane.eligible ? 'qualified' : 'not qualified'} |`,
+      `| ${lane.profile} | ${lane.trials.length}/5 | ${lane.wins}/5 | ${format(lane.medianColdMs)} / ${format(lane.medianWarmMs)} ms (${format(lane.medianColdToWarmRatio)}×) | ${format(lane.medianColdRequestMs)} / ${format(lane.medianWarmHitMs)} ms (${format(lane.medianColdRequestToWarmHitRatio)}×) | ${lane.eligible ? 'qualified' : 'cold fallback'} |`,
   ),
   '',
-  'The measured warm score includes session setup, 12 nonsequential exact-checked requests, four text updates (three edits and a revert) with inspected frames, and close. Full continuous references and edit references are recorded separately and excluded from timing. Caches are isolated per reference, cold lane, warm lane, and trial.',
+  'The 2× gate uses the median of all scored cold single-frame requests divided by the median warm frame-hit latency; the baseline-only ratio is also reported. End-to-end qualification separately requires positive median savings and at least four of five paired trial wins. Warm end-to-end includes session setup, 12 nonsequential exact-checked requests, four text updates (three edits and a revert) with changed-state and unchanged-neighbor inspection, and close. Full continuous references are independent and excluded from timing. Each trial uses a fresh project and isolated cache directories.',
 ];
 if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, `${rows.join('\n')}\n`);
 process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);

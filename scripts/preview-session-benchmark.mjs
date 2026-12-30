@@ -43,8 +43,8 @@ try {
   const frameSeconds = denominator / numerator;
   const durationSeconds = profile.frames * frameSeconds;
   const project = createVideoProject(root, 'isolated-trial-project', {
-    width: 180,
-    height: 320,
+    width: 1080,
+    height: 1920,
     fps: profile.fps,
     durationSeconds,
     backgroundColor: '#102030',
@@ -67,20 +67,24 @@ try {
       color: '#ffffff',
     });
   await writeFile(timelinePath, `${JSON.stringify(baseTimeline, null, 2)}\n`);
+  const state1 = profile.frames / 3;
+  const state2 = (profile.frames * 2) / 3;
   const selected = [
     profile.frames - 1,
-    Math.floor(profile.frames * 0.67),
+    state2,
     0,
-    Math.floor(profile.frames * 0.33),
-    Math.floor(profile.frames * 0.9),
-    Math.floor(profile.frames * 0.1),
-    Math.floor(profile.frames * 0.5),
+    state1 - 1,
+    state1,
     1,
+    state2 - 1,
+    state2,
     2,
-    3,
-    4,
-    5,
+    profile.frames - 2,
+    0,
+    profile.frames - 1,
   ];
+  const editFrame = state1 - 1;
+  const unchangedFrames = [state1, state2];
 
   setCache('reference');
   const referenceRss = samplePeakRss();
@@ -106,18 +110,17 @@ try {
     const timeline = structuredClone(baseTimeline);
     timeline.tracks.find((item) => item.id === track.id).clips.find((clip) => clip.id === 'state-0').text =
       edit === 3 ? 'Preview state A' : `Warm edit ${edit}`;
-    const frame = [profile.frames - 1, Math.floor(profile.frames * 0.67), 0, Math.floor(profile.frames * 0.33)][edit];
-    const result = await previewTimelineAsync(
-      project,
-      timeline,
-      frame * frameSeconds,
-      (frame + 1) * frameSeconds,
-      join(root, `edit-reference-${edit}`),
-      { format: 'png-sequence', workers: 1 },
-    );
-    const files = (await readdir(result.output)).filter((name) => name.endsWith('.png'));
-    assert.equal(files.length, 1);
-    editReferencePngs.push({ frame, png: await readFile(join(result.output, files[0])) });
+    const result = await renderTimelineAsync(project, timeline, join(root, `edit-reference-${edit}`), 'draft', {
+      format: 'png-sequence',
+      workers: 1,
+    });
+    const files = (await readdir(result.output)).filter((name) => name.endsWith('.png')).sort();
+    assert.equal(files.length, profile.frames, 'each edited reference must be an independent continuous sequence');
+    editReferencePngs.push({
+      frame: editFrame,
+      png: await readFile(join(result.output, files[editFrame])),
+      unchanged: await Promise.all(unchangedFrames.map(async (frame) => readFile(join(result.output, files[frame])))),
+    });
   }
 
   const warmupStart = performance.now();
@@ -154,26 +157,48 @@ try {
         frameMs.push(performance.now() - at);
       }
       const editMs = [];
+      const editFrameMs = [];
+      const editNeighborMs = [];
       for (let edit = 0; edit < 4; edit++) {
         const at = performance.now();
         const text = edit === 3 ? 'Preview state A' : `Warm edit ${edit}`;
         const timeline = structuredClone(baseTimeline);
         timeline.tracks.find((item) => item.id === track.id).clips.find((clip) => clip.id === 'state-0').text = text;
-        const frame = selected[edit];
-        const result = await previewTimelineAsync(
-          project,
-          timeline,
-          frame * frameSeconds,
-          (frame + 1) * frameSeconds,
-          join(root, `cold-edit-${edit}`),
-          { format: 'png-sequence', workers: 1 },
-        );
-        const files = (await readdir(result.output)).filter((name) => name.endsWith('.png'));
-        assert.equal(files.length, 1);
-        assert.deepEqual(await readFile(join(result.output, files[0])), editReferencePngs[edit].png);
+        const frame = editFrame;
+        const renderOne = async (requestFrame, destination) => {
+          const requestAt = performance.now();
+          const result = await previewTimelineAsync(
+            project,
+            timeline,
+            requestFrame * frameSeconds,
+            (requestFrame + 1) * frameSeconds,
+            join(root, destination),
+            { format: 'png-sequence', workers: 1 },
+          );
+          const files = (await readdir(result.output)).filter((name) => name.endsWith('.png'));
+          assert.equal(files.length, 1);
+          return { png: await readFile(join(result.output, files[0])), ms: performance.now() - requestAt };
+        };
+        const changed = await renderOne(frame, `cold-edit-${edit}-changed`);
+        assert.deepEqual(changed.png, editReferencePngs[edit].png);
+        const neighbors = [];
+        for (let index = 0; index < unchangedFrames.length; index++) {
+          const neighbor = await renderOne(unchangedFrames[index], `cold-edit-${edit}-neighbor-${index}`);
+          assert.deepEqual(neighbor.png, await referencePng(unchangedFrames[index]));
+          neighbors.push(neighbor.ms);
+        }
+        editFrameMs.push(changed.ms);
+        editNeighborMs.push(...neighbors);
         editMs.push(performance.now() - at);
       }
-      return { totalMs: performance.now() - started, frameMs, editMs, peakRssMiB: rss.stop() };
+      return {
+        totalMs: performance.now() - started,
+        frameMs,
+        editMs,
+        editFrameMs,
+        editNeighborMs,
+        peakRssMiB: rss.stop(),
+      };
     } finally {
       rss.stop();
     }
@@ -197,6 +222,9 @@ try {
       }
       let revision = session.status().revision;
       const editMs = [];
+      const editOperationMs = [];
+      const editFrameMs = [];
+      const editNeighborMs = [];
       for (let edit = 0; edit < 4; edit++) {
         const updateStart = performance.now();
         const changed = await session.update(
@@ -209,16 +237,30 @@ try {
           { expectedRevision: revision },
         );
         revision = changed.revision;
-        const frame = selected[edit];
+        editOperationMs.push(performance.now() - updateStart);
+        const frame = editFrame;
+        const changedFrameStart = performance.now();
         const result = await session.frame(frame, { expectedRevision: revision });
         assert.equal(result.timing.rendererLaunches, 0);
         assert.deepEqual(result.png, editReferencePngs[edit].png);
+        editFrameMs.push(performance.now() - changedFrameStart);
+        for (let index = 0; index < unchangedFrames.length; index++) {
+          const neighborAt = performance.now();
+          const neighbor = await session.frame(unchangedFrames[index], { expectedRevision: revision });
+          assert.deepEqual(neighbor.png, await referencePng(unchangedFrames[index]));
+          editNeighborMs.push(performance.now() - neighborAt);
+        }
         editMs.push(performance.now() - updateStart);
       }
       const retainedBytes = session.status().bytes;
+      const capturesBeforeStress = session.status().captures;
       const stressStart = performance.now();
       for (let request = 0; request < 100; request++) await session.frame(selected[request % selected.length]);
       const stress100Ms = performance.now() - stressStart;
+      const afterStress = session.status();
+      assert.equal(afterStress.hits, selected.length + 12 + 100);
+      assert.equal(afterStress.bytes, retainedBytes, '100 repeated seeks must not grow retained buffers');
+      assert.equal(afterStress.captures, capturesBeforeStress, '100 repeated seeks must not capture new states');
       const cancelStart = performance.now();
       for (let request = 0; request < 100; request++) {
         const controller = new AbortController();
@@ -229,8 +271,8 @@ try {
       const state = session.status();
       assert.equal(state.closed, false);
       assert.equal(state.bytes, retainedBytes, 'repeated reads must not grow retained buffers');
-      assert.equal(state.captures <= 5, true);
-      assert.equal(state.hits, selected.length + 4 + 100);
+      assert.equal(state.captures, capturesBeforeStress, 'canceled requests must not capture new states');
+      assert.equal(state.hits, selected.length + 12 + 100);
       const closeStart = performance.now();
       await session.close();
       const closeMs = performance.now() - closeStart;
@@ -238,6 +280,9 @@ try {
         setupMs,
         frameMs,
         editMs,
+        editOperationMs,
+        editFrameMs,
+        editNeighborMs,
         stress100Ms,
         cancel100Ms,
         closeMs,
@@ -269,10 +314,11 @@ try {
     coldToWarmRatio: measurements.cold.totalMs / measurements.warm.totalMs,
     exactReference:
       'cold and warm baseline frames match an independent continuous PNG sequence; edited warm frames match independent cold edit references byte-for-byte',
-    portraitCanvas: [180, 320],
+    portraitCanvas: [1080, 1920],
     frames: profile.frames,
     frameRate: profile.fps,
     nonsequentialRequests: selected,
+    editInspections: { changedStateFrame: editFrame, unchangedNeighborFrames: unchangedFrames },
     editSequence: ['Warm edit 0', 'Warm edit 1', 'Warm edit 2', 'Preview state A'],
     caches: 'separate cold, warm, and reference directories under this trial root',
   };
