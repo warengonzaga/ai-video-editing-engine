@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "name": "portrait-1800",
+    "width": 1080,
+    "height": 1920,
+    "frames": 1800,
+    "fps": "30",
+    "quality": "draft",
+    "workers": 1,
+    "perRenderTimeoutSeconds": 240
+  },
+  "qualified": false,
+  "completePairedTrials": 0,
+  "formalAttempt": {
+    "sample": 1,
+    "completed": false,
+    "failure": "Render exceeded the configured timeout of 240 seconds during the runner warmup.",
+    "lastCaptureFrame": 1343,
+    "raw": "static-state-portrait-1800-sample1-raw.json",
+    "log": "static-state-portrait-1800-sample1.log"
+  },
+  "separateWarmup": {
+    "completed": true,
+    "elapsedMs": 229512.872162,
+    "pngCount": 1800,
+    "raw": "static-state-portrait-1800-warmup-retry.json",
+    "meaning": "Feasibility only; not a paired qualification."
+  },
+  "samplingDiagnostics": [
+    {
+      "raw": "static-state-portrait-1800-sample1-samplerfix-raw.json",
+      "log": "static-state-portrait-1800-sample1-samplerfix.log",
+      "lastCaptureFrame": 1750,
+      "status": "excluded",
+      "reason": "The alternative procfs child traversal was invalid on this environment; per-process children files returned ENOENT. A browser render test also ran concurrently during this attempt."
+    },
+    {
+      "raw": "static-state-portrait-1800-sample1-clean-raw.json",
+      "log": "static-state-portrait-1800-sample1-clean.log",
+      "lastCaptureFrame": 1779,
+      "status": "excluded",
+      "reason": "The alternative procfs child traversal was invalid on this environment, so process-tree RSS could not be verified."
+    }
+  ],
+  "notes": [
+    "No timeout or acceptance threshold was changed.",
+    "No partial lane was pooled or scored.",
+    "The original 100 ms whole-proc sampler remains in the benchmark runner.",
+    "Long-profile performance and parity are not qualified."
+  ]
+}

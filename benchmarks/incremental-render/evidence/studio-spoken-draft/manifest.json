@@ -31,7 +31,15 @@
     "finalRenderPerformed": false,
     "approvalCommandPerformed": false,
     "statusCommandReportsPreviewStage": false,
-    "statusReviewGate": "storyboard"
+    "statusReviewGate": "storyboard",
+    "studioCheckExitCode": 0,
+    "studioCheckCodecAndDurationPassed": true,
+    "flickerFramesScanned": 573,
+    "flickerFindings": 0,
+    "safeZonePassed": true,
+    "regionQaPassed": true,
+    "speechSyncCheckPerformed": false,
+    "speechSyncCheckReason": "The system Python runtime used for QA does not have faster-whisper; no ASR timing claim is made."
   },
   "sfx": {
     "pack": "default-tones",
@@ -86,6 +94,20 @@
     "timeline.json": "2271036185cc0798f4b49fcccf1a2642d18429c98cd256a365070b9797013815",
     "ffprobe.json": "4a0f80ee5f2c89e774c71a98a9e108326531dd94969c46f598926a6ce9479769",
     "render-result.json": "355e356cd39f88a2cfcf5275f081db7829d22055c17ca9a9f753729d5fdc6779",
-    "status-result.json": "c7909d7bb356ed118b2a03b7732aed2735164aa5131254b9a6bd6d391776ede8"
+    "status-result.json": "c7909d7bb356ed118b2a03b7732aed2735164aa5131254b9a6bd6d391776ede8",
+    "check-result.json": "80e78ba75867805dbb52d622a1d083e08bb1377ecf9ba468cc25ee36b42d69e8",
+    "audio-qa.log": "b14523212f12a2d07bac8f4780061e4e4517215ddbc8e99041d6b20807e4720f"
+  },
+  "visualReview": "Contact sheet reviewed: all three scenes, presenter, captions, and DRAFT watermark are visible at sheet scale; no obvious cropping. Studio reported Arial and Bebas Neue are missing, so text uses fallback fonts.",
+  "audioSignalQa": {
+    "tool": "ffmpeg astats",
+    "exitCode": 0,
+    "durationSeconds": 19.1,
+    "channels": 2,
+    "sampleRate": 48000,
+    "numberOfSamples": 917504,
+    "peakLevelDb": -1.786418,
+    "rmsLevelDb": -19.749426,
+    "clippingObserved": false
   }
 }
