@@ -263,9 +263,9 @@ accept an options JSON path after quality. Render output paths must be new.
 
 `timeline render` and `renderTimelineAsync` support opt-in incremental PNG
 capture with `{"format":"png-sequence","workers":1,"incremental":"auto"}`.
-This is limited to draft, whole-frame, opaque SDR projects containing static
-still images and Engine text with an explicit installed font. It falls back to
-continuous rendering for unsupported content. `"incremental":"refresh"`
+This is limited to draft, whole-frame, opaque SDR projects containing certified
+static Engine text with an explicit installed font. Image assets and other
+unsupported content use continuous rendering. `"incremental":"refresh"`
 recaptures eligible intervals; omitted or `"off"` keeps the continuous path.
 The current profile does not certify audio or MP4 output. Check
 `render.incremental` from `aivee capabilities` for the exact runtime limits.
