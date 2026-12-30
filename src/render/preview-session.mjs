@@ -8,7 +8,7 @@ import { captureTimelineStaticStates } from '../timeline/render.mjs';
 import { planCapture } from './incremental-plan.mjs';
 import { inspectIncrementalRuntime } from './incremental-runtime.mjs';
 import { decodePngRgba } from './incremental-store.mjs';
-import { createProjectSnapshot } from './project-snapshot.mjs';
+import { createProjectSnapshot, projectSnapshotManifest } from './project-snapshot.mjs';
 
 const MAX_STATES = 4;
 const MAX_FRAMES = 1800;
@@ -19,6 +19,9 @@ const MAX_IDLE_MS = 60_000;
 export async function createPreviewSession(projectPath, timeline, options = {}) {
   if (typeof projectPath !== 'string' || !projectPath) throw new TypeError('projectPath must be a non-empty path.');
   if (!timeline || typeof timeline !== 'object') throw new TypeError('timeline must be an object.');
+  const idleTimeoutMs = options.idleTimeoutMs ?? MAX_IDLE_MS;
+  if (!Number.isSafeInteger(idleTimeoutMs) || idleTimeoutMs < 1 || idleTimeoutMs > MAX_IDLE_MS)
+    throw new RangeError(`idleTimeoutMs must be an integer from 1 to ${MAX_IDLE_MS}.`);
   const root = resolve(projectPath);
   let sourceTimeline = structuredClone(timeline);
   const scratch = await mkdtemp(join(tmpdir(), 'aivee-preview-session-'));
@@ -26,7 +29,6 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
   let revision = timelineFingerprint(sourceTimeline);
   let plan;
   let runtime;
-  let snapshotPath = join(scratch, 'snapshot');
   let stateBuffers = new Map();
   let bytes = 0;
   let captures = 0;
@@ -43,11 +45,21 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
     tail = next.catch(() => undefined);
     return next;
   };
+  const enqueue = (fn) => {
+    clearTimeout(idleTimer);
+    return serialize(async () => {
+      try {
+        return await fn();
+      } finally {
+        if (!closed) touch();
+      }
+    });
+  };
   const touch = () => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       void close();
-    }, MAX_IDLE_MS);
+    }, idleTimeoutMs);
     idleTimer.unref?.();
   };
   const close = () => {
@@ -83,7 +95,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       if (run.visibleClips.length > 1) throw fallbackError('multiple-visible-text-occurrences');
     return candidate;
   };
-  const projectTimelineDigest = await readProjectTimelineDigest(root);
+  let projectTimelineDigest;
   const fingerprint = async (value, expectedRuntime = runtime) => {
     const currentTimelineDigest = await readProjectTimelineDigest(root);
     if (projectTimelineDigest !== currentTimelineDigest) {
@@ -117,7 +129,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
     return current;
   };
   try {
-    await createProjectSnapshot(root, sourceTimeline, snapshotPath);
+    projectTimelineDigest = await readProjectTimelineDigest(root);
     runtime = inspectIncrementalRuntime(
       root,
       sourceTimeline,
@@ -132,17 +144,22 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       { scratchRoot: tmpdir() },
     );
     if (!runtime.available) throw fallbackError(runtime.reason ?? 'runtime-unavailable');
+    const sourceManifest = await projectSnapshotManifest(root, sourceTimeline);
+    const initialSnapshot = join(scratch, 'snapshot');
+    await createProjectSnapshot(root, sourceTimeline, initialSnapshot);
+    await verifySnapshot(root, sourceTimeline, initialSnapshot, sourceManifest, projectTimelineDigest);
     plan = buildPlan(sourceTimeline);
     const stateKeys = new Set(plan.staticRuns.map((run) => run.stateKey));
     const captured = await captureTimelineStaticStates({
       timeline: sourceTimeline,
       spans: plan.spans,
       plan,
-      snapshotProject: snapshotPath,
+      snapshotProject: initialSnapshot,
       destination: join(scratch, 'initial'),
       signal: requestSignal(options),
     });
     await fingerprint(sourceTimeline, runtime);
+    await verifySnapshot(root, sourceTimeline, initialSnapshot, sourceManifest, projectTimelineDigest);
     if (captured.physicalExposures !== stateKeys.size) throw fallbackError('incomplete-static-capture');
     for (const key of stateKeys) {
       const run = plan.staticRuns.find((item) => item.stateKey === key);
@@ -158,6 +175,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       captures++;
     }
     await rm(join(scratch, 'initial'), { recursive: true, force: true });
+    await rm(initialSnapshot, { recursive: true, force: true });
   } catch (error) {
     await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
     throw error;
@@ -166,7 +184,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
 
   return Object.freeze({
     async frame(frameIndex, request = {}) {
-      return serialize(async () => {
+      return enqueue(async () => {
         assertOpen();
         const controller = new AbortController();
         activeController = controller;
@@ -182,7 +200,6 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           await fingerprint(sourceTimeline);
           signal?.throwIfAborted();
           hits++;
-          touch();
           return {
             frameIndex,
             revision,
@@ -199,7 +216,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       });
     },
     async update(operation, request = {}) {
-      return serialize(async () => {
+      return enqueue(async () => {
         assertOpen();
         const controller = new AbortController();
         activeController = controller;
@@ -207,7 +224,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
         try {
           if (request.expectedRevision !== revision) throw staleRevision();
           signal?.throwIfAborted();
-          await fingerprint(sourceTimeline);
+          const currentRuntime = await fingerprint(sourceTimeline);
           if (
             operation?.type !== 'set-overlay' ||
             !operation.properties ||
@@ -216,76 +233,84 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           )
             throw new TypeError('Preview sessions only accept set-overlay operations with properties.text.');
           const nextTimeline = editTimeline(sourceTimeline, operation, { projectPath: root });
-          const updateToken = `${timelineFingerprint(nextTimeline)}-${randomUUID()}`;
-          const nextSnapshot = join(scratch, `snapshot-${updateToken}`);
-          await createProjectSnapshot(root, nextTimeline, nextSnapshot);
-          const nextRuntime = inspectIncrementalRuntime(
-            root,
-            nextTimeline,
-            {
-              format: 'png-sequence',
-              quality: 'draft',
-              workers: 1,
-              width: nextTimeline.project.width,
-              height: nextTimeline.project.height,
-              fps: nextTimeline.project.fps,
-            },
-            { scratchRoot: tmpdir() },
-          );
-          if (!nextRuntime.available) throw fallbackError(nextRuntime.reason ?? 'runtime-unavailable');
-          const nextPlan = buildPlan(nextTimeline, nextRuntime);
-          signal?.throwIfAborted();
-          const oldBuffers = stateBuffers;
-          const nextBuffers = new Map();
-          for (const run of nextPlan.staticRuns)
-            if (oldBuffers.has(run.stateKey)) nextBuffers.set(run.stateKey, oldBuffers.get(run.stateKey));
-          const missing = new Set(
-            nextPlan.staticRuns.map((run) => run.stateKey).filter((key) => !nextBuffers.has(key)),
-          );
-          if (missing.size) {
-            const reuseFiles = new Map();
-            const reuseDir = join(scratch, `reuse-${updateToken}`);
-            await mkdir(reuseDir, { recursive: true, mode: 0o700 });
-            for (const [key, buffer] of nextBuffers) {
-              const path = join(reuseDir, `${key}.png`);
-              await writeFile(path, buffer, { flag: 'wx', mode: 0o600 });
-              reuseFiles.set(key, path);
-            }
-            const spans = nextPlan.spans;
-            const captured = await captureTimelineStaticStates({
-              timeline: nextTimeline,
-              spans,
-              plan: nextPlan,
-              snapshotProject: nextSnapshot,
-              destination: join(scratch, `update-${updateToken}`),
-              signal,
-              reuseFiles,
-            });
+          const updateToken = randomUUID();
+          const transaction = join(scratch, `update-${updateToken}`);
+          const nextSnapshot = join(transaction, 'snapshot');
+          try {
+            const sourceManifest = await projectSnapshotManifest(root, nextTimeline);
+            await createProjectSnapshot(root, nextTimeline, nextSnapshot);
+            await verifySnapshot(root, nextTimeline, nextSnapshot, sourceManifest, projectTimelineDigest);
+            const nextRuntime = inspectIncrementalRuntime(
+              root,
+              nextTimeline,
+              {
+                format: 'png-sequence',
+                quality: 'draft',
+                workers: 1,
+                width: nextTimeline.project.width,
+                height: nextTimeline.project.height,
+                fps: nextTimeline.project.fps,
+              },
+              { scratchRoot: tmpdir() },
+            );
+            if (!nextRuntime.available) throw fallbackError(nextRuntime.reason ?? 'runtime-unavailable');
+            const nextPlan = buildPlan(nextTimeline, nextRuntime);
+            await fingerprint(nextTimeline, currentRuntime);
+            await fingerprint(nextTimeline, nextRuntime);
             signal?.throwIfAborted();
-            for (const key of missing) {
-              const run = nextPlan.staticRuns.find((item) => item.stateKey === key);
-              const span = spans.find((item) => item.start <= run.start && item.end >= run.end);
-              const path = captured.filesBySpan.get(span.key)?.[run.start - span.start];
-              if (!path) throw fallbackError('incomplete-static-capture');
-              const buffer = await readFile(path);
-              verifyCapturedPng(buffer, nextTimeline.project.width, nextTimeline.project.height);
-              nextBuffers.set(key, buffer);
+            const oldBuffers = stateBuffers;
+            const nextBuffers = new Map();
+            for (const run of nextPlan.staticRuns)
+              if (oldBuffers.has(run.stateKey)) nextBuffers.set(run.stateKey, oldBuffers.get(run.stateKey));
+            const missing = new Set(
+              nextPlan.staticRuns.map((run) => run.stateKey).filter((key) => !nextBuffers.has(key)),
+            );
+            if (missing.size) {
+              const reuseFiles = new Map();
+              const reuseDir = join(transaction, 'reuse');
+              await mkdir(reuseDir, { recursive: true, mode: 0o700 });
+              for (const [key, buffer] of nextBuffers) {
+                const path = join(reuseDir, `${key}.png`);
+                await writeFile(path, buffer, { flag: 'wx', mode: 0o600 });
+                reuseFiles.set(key, path);
+              }
+              const spans = nextPlan.spans;
+              const captured = await captureTimelineStaticStates({
+                timeline: nextTimeline,
+                spans,
+                plan: nextPlan,
+                snapshotProject: nextSnapshot,
+                destination: join(transaction, 'capture'),
+                signal,
+                reuseFiles,
+              });
+              signal?.throwIfAborted();
+              for (const key of missing) {
+                const run = nextPlan.staticRuns.find((item) => item.stateKey === key);
+                const span = spans.find((item) => item.start <= run.start && item.end >= run.end);
+                const path = captured.filesBySpan.get(span.key)?.[run.start - span.start];
+                if (!path) throw fallbackError('incomplete-static-capture');
+                const buffer = await readFile(path);
+                verifyCapturedPng(buffer, nextTimeline.project.width, nextTimeline.project.height);
+                nextBuffers.set(key, buffer);
+              }
             }
+            const nextBytes = [...nextBuffers.values()].reduce((sum, buffer) => sum + buffer.length, 0);
+            if (nextBuffers.size > MAX_STATES || nextBytes > MAX_BYTES) throw fallbackError('memory-limit');
+            await fingerprint(nextTimeline, nextRuntime);
+            await verifySnapshot(root, nextTimeline, nextSnapshot, sourceManifest, projectTimelineDigest);
+            signal?.throwIfAborted();
+            stateBuffers = nextBuffers;
+            bytes = nextBytes;
+            sourceTimeline = nextTimeline;
+            plan = nextPlan;
+            runtime = nextRuntime;
+            revision = timelineFingerprint(nextTimeline);
+            captures += missing.size;
+            return { revision, reusedStates: nextBuffers.size - missing.size, capturedStates: missing.size };
+          } finally {
+            await rm(transaction, { recursive: true, force: true });
           }
-          const nextBytes = [...nextBuffers.values()].reduce((sum, buffer) => sum + buffer.length, 0);
-          if (nextBuffers.size > MAX_STATES || nextBytes > MAX_BYTES) throw fallbackError('memory-limit');
-          await fingerprint(nextTimeline, nextRuntime);
-          signal?.throwIfAborted();
-          stateBuffers = nextBuffers;
-          bytes = nextBytes;
-          sourceTimeline = nextTimeline;
-          plan = nextPlan;
-          runtime = nextRuntime;
-          snapshotPath = nextSnapshot;
-          revision = timelineFingerprint(nextTimeline);
-          captures += missing.size;
-          touch();
-          return { revision, reusedStates: nextBuffers.size - missing.size, capturedStates: missing.size };
         } finally {
           if (activeController === controller) activeController = undefined;
         }
@@ -324,6 +349,28 @@ function requestSignal(options = {}) {
 }
 function combineSignal(left, right) {
   return right ? AbortSignal.any([left, right]) : left;
+}
+async function verifySnapshot(projectPath, timeline, snapshotPath, expectedManifest, expectedTimelineDigest) {
+  const currentTimelineDigest = await readProjectTimelineDigest(projectPath);
+  if (currentTimelineDigest !== expectedTimelineDigest) throw fallbackError('project-timeline-changed');
+  const [sourceManifest, snapshotManifest, snapshotTimelineText] = await Promise.all([
+    projectSnapshotManifest(projectPath, timeline),
+    projectSnapshotManifest(snapshotPath, timeline),
+    readFile(join(snapshotPath, 'timeline.json'), 'utf8'),
+  ]);
+  if (
+    JSON.stringify(sourceManifest) !== JSON.stringify(expectedManifest) ||
+    JSON.stringify(snapshotManifest) !== JSON.stringify(expectedManifest)
+  )
+    throw fallbackError('project-changed-during-snapshot');
+  let snapshotTimeline;
+  try {
+    snapshotTimeline = JSON.parse(snapshotTimelineText);
+  } catch {
+    throw fallbackError('snapshot-timeline-invalid');
+  }
+  if (timelineFingerprint(snapshotTimeline) !== timelineFingerprint(timeline))
+    throw fallbackError('snapshot-timeline-mismatch');
 }
 async function readProjectTimelineDigest(projectPath) {
   const path = join(projectPath, 'timeline.json');

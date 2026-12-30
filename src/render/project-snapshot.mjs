@@ -1,4 +1,5 @@
-import { copyFile, lstat, mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** Copy the minimum self-contained project inputs used by AIVEE's static renderer. */
@@ -38,4 +39,29 @@ export async function createProjectSnapshot(sourcePath, timeline, destinationRoo
     mode: 0o600,
   });
   return destination;
+}
+
+/** Hash the exact regular files copied into a static-render project snapshot. */
+export async function projectSnapshotManifest(projectPath, timeline) {
+  const root = resolve(projectPath);
+  const files = new Set(['meta.json', 'hyperframes.json', 'assets/gsap.min.js']);
+  for (const asset of timeline.assets ?? []) {
+    if (!(timeline.tracks ?? []).some((track) => track.clips.some((clip) => clip.assetId === asset.id))) continue;
+    if (!asset.path || asset.path.startsWith('/') || asset.path.includes('\\'))
+      throw new Error('Project asset path is unsafe.');
+    const source = resolve(root, ...asset.path.split('/'));
+    const rel = relative(root, source);
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Project asset path escapes the project root.');
+    files.add(asset.path);
+  }
+  const manifest = {};
+  for (const filename of [...files].sort()) {
+    const path = join(root, ...filename.split('/'));
+    const info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Project input ${filename} is not a regular file.`);
+    manifest[filename] = createHash('sha256')
+      .update(await readFile(path))
+      .digest('hex');
+  }
+  return manifest;
 }

@@ -302,7 +302,7 @@ path until their parity gates pass.
 
 ### Process-local warm frame preview sessions
 
-`createPreviewSession(projectPath, timeline)` opts into an in-memory session for
+`createPreviewSession(projectPath, timeline, options)` opts into an in-memory session for
 certified static draft PNG compositions. A session captures each unique visual
 state once, then returns defensive PNG copies for random and repeated frame
 requests without starting a renderer. It requires verified fonts, opaque SDR,
@@ -335,7 +335,8 @@ after changed states have been captured successfully. Pass `expectedRevision`
 to reject stale work, an `AbortSignal` to cancel it, or `timeoutSeconds` to bound
 an operation. `close()` is idempotent and releases buffers and private scratch
 files. Sessions expire after 60 seconds idle. They never persist a render cache
-or edit project files.
+or edit project files. `idleTimeoutMs` can shorten the default 60-second idle
+expiry to any integer duration from 1 to 60000 milliseconds.
 
 If you use a nonstandard project rate with audio, check the delivered stream
 durations as well as the frame count. A 2D fixture at `8000/1001` fps rendered
