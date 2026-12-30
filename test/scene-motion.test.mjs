@@ -24,6 +24,9 @@ function fixture(context, fps = 30, durationSeconds = 2) {
     joints: [
       { id: 'root', parent: null, offset: [0, 0, 0], restQuaternion: [0, 0, 0, 1] },
       { id: 'torso', parent: 'root', offset: [0, 0.4, 0], restQuaternion: [0, 0, 0, 1] },
+      { id: 'rightUpper', parent: 'root', offset: [0, 1.2, 0.3], restQuaternion: q(60) },
+      { id: 'rightLower', parent: 'rightUpper', offset: [0.3, 0, 0], restQuaternion: q(-120) },
+      { id: 'rightHand', parent: 'rightLower', offset: [0.3, 0, 0], restQuaternion: [0, 0, 0, 1] },
       { id: 'leftThigh', parent: 'root', offset: [0, 0.8, 0.1], restQuaternion: q(60) },
       { id: 'leftShin', parent: 'leftThigh', offset: [0.3, 0, 0], restQuaternion: q(-120) },
       { id: 'leftFoot', parent: 'leftShin', offset: [0.3, 0, 0], restQuaternion: [0, 0, 0, 1] },
@@ -32,6 +35,7 @@ function fixture(context, fps = 30, durationSeconds = 2) {
       { id: 'rightFoot', parent: 'rightShin', offset: [0.3, 0, 0], restQuaternion: [0, 0, 0, 1] },
     ],
     landmarks: [
+      { id: 'palm', joint: 'rightHand', point: [0.05, 0, 0] },
       { id: 'leftHeel', joint: 'leftFoot', point: [-0.08, -0.05, 0] },
       { id: 'leftToe', joint: 'leftFoot', point: [0.12, -0.05, 0] },
       { id: 'rightHeel', joint: 'rightFoot', point: [-0.08, -0.05, 0] },
@@ -138,6 +142,16 @@ test('motion planner rejects unreachable stride, key conflicts and oversized cli
       ),
     /cannot reach|unreachable/i,
   );
+  assert.throws(() => planSceneMotion(timeline, { ...request(), floorY: 2 }, { projectPath: project }), /floorY/);
+  assert.throws(
+    () =>
+      planSceneMotion(
+        timeline,
+        { ...request(), jointLimits: { leftThigh: { maxFromRestDegrees: 0 } } },
+        { projectPath: project },
+      ),
+    /maxFromRestDegrees/,
+  );
   const conflict = structuredClone(timeline);
   conflict.tracks.find(({ id }) => id === 'overlay-main').clips[0].scene3d.keyframes = {
     leftFoot: { quaternion: [{ time: 0, value: [0, 0, 0, 1] }] },
@@ -171,4 +185,64 @@ test('plan-motion CLI returns the same deterministic operations as the API', (co
   const api = planSceneMotion(timeline, motion, { projectPath: project });
   assert.deepEqual(result.operations, api.operations);
   assert.equal(result.baseTimelineSha256, api.baseTimelineSha256);
+});
+
+test('reach and hold solve an authored arm chain and emit a target-relative contact request', (context) => {
+  const { project, timeline } = fixture(context, 30);
+  const armAction = (type, startFrame, endFrameExclusive) => ({
+    type,
+    startFrame,
+    endFrameExclusive,
+    upper: 'rightUpper',
+    lower: 'rightLower',
+    end: 'rightHand',
+    pole: [0, 0, 1],
+    target: [0.45, 1.4, 0.3],
+    palmOffset: [0.05, 0, 0],
+    palm: 'palm',
+    targetObject: 'mugGrip',
+    targetPoint: [0, 0, 0],
+    targetQuaternion: [0, 0, 0, 1],
+    expectedRelativeQuaternion: [0, 0, 0, 1],
+    ...(type === 'hold' ? { releaseFrames: 4 } : {}),
+  });
+  const plan = planSceneMotion(
+    timeline,
+    request([
+      { type: 'idle', startFrame: 0, endFrameExclusive: 24 },
+      armAction('reach', 4, 8),
+      armAction('hold', 8, 14),
+    ]),
+    { projectPath: project },
+  );
+  assert.ok(plan.operations.some((operation) => operation.target === 'rightHand'));
+  assert.ok(plan.sceneContacts.contacts.some((contact) => contact.id === 'palm-hold-8'));
+  assert(Number.isFinite(plan.diagnostics.minimumSoleY));
+  assert.equal(plan.sceneContacts.landmarks.find((landmark) => landmark.id === 'grip-mugGrip').object, 'mugGrip');
+  assert.equal(validateSceneContacts(timeline, plan.sceneContacts).clip.id, 'take');
+});
+
+test('motion planner rejects a hold release that extends beyond its scene occurrence', (context) => {
+  const { project, timeline } = fixture(context);
+  const hold = {
+    type: 'hold',
+    startFrame: 24,
+    endFrameExclusive: 28,
+    upper: 'rightUpper',
+    lower: 'rightLower',
+    end: 'rightHand',
+    pole: [0, 0, 1],
+    target: [0.45, 1.4, 0.3],
+    palmOffset: [0.05, 0, 0],
+    palm: 'palm',
+    targetObject: 'mugGrip',
+    targetPoint: [0, 0, 0],
+    targetQuaternion: [0, 0, 0, 1],
+    expectedRelativeQuaternion: [0, 0, 0, 1],
+    releaseFrames: 4,
+  };
+  assert.throws(
+    () => planSceneMotion(timeline, request([hold]), { projectPath: project }),
+    /hold release extends beyond the scene occurrence/,
+  );
 });

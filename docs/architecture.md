@@ -490,14 +490,16 @@ frame-based motion metrics alongside the existing decoded frame proof. It
 does not alter the renderer or add a second capture pipeline.
 
 `src/scene/motion.mjs` compiles bounded absolute-frame idle, alternating walk
-and run, root-turn, pose, and gesture requests into ordinary scene keyframe
+and run, root-turn, two-link reach/hold, pose, and gesture requests into ordinary scene keyframe
 operations. It uses shared analytic two-link math, derives lengths from rig
 offsets, rejects unreachable samples, and binds a preview review plan to the
 base timeline fingerprint. The generated `sceneContacts` request can check
 planted landmarks after native rendering; analytic forward-kinematics
 diagnostics remain separate from rendered proof. The current contract is
-limited to a positive-X two-leg rig with fixed non-root pivots. It does not
-provide terrain adaptation, balance physics, hand reach planning, or finger
+limited to positive-X two-link chains under a fixed non-root hierarchy. Reach
+and hold require an explicit fixed world-space target pose and a named target
+object for Frame Proof; animated target transforms are not sampled by the
+planner. It does not provide terrain adaptation, balance physics, or finger
 solving.
 
 An optional project-local rig definition is validated with its scene source

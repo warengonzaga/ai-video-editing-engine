@@ -34,6 +34,13 @@ const fail = (message, code = 'SCENE_MOTION_INVALID') => {
   error.code = code;
   throw error;
 };
+const interpolateVector = (from, to, amount) => from.map((value, axis) => value + (to[axis] - value) * amount);
+const interpolateQuaternion = (from, to, amount) => {
+  const target = dot(from, to) < 0 ? to.map((value) => -value) : to;
+  const value = from.map((component, index) => component + (target[index] - component) * amount);
+  const magnitude = Math.hypot(...value);
+  return value.map((component) => component / magnitude);
+};
 
 function validateRequest(request) {
   const allowed = [
@@ -77,10 +84,10 @@ function validateRequest(request) {
   }
   const actionEnds = { lower: -Infinity, upper: -Infinity };
   for (const [index, action] of request.actions.entries()) {
-    const group = ['pose', 'gesture'].includes(action?.type) ? 'upper' : 'lower';
+    const group = ['pose', 'gesture', 'reach', 'hold'].includes(action?.type) ? 'upper' : 'lower';
     if (
       !record(action) ||
-      !['idle', 'walk', 'run', 'turn', 'pose', 'gesture'].includes(action.type) ||
+      !['idle', 'walk', 'run', 'turn', 'pose', 'gesture', 'reach', 'hold'].includes(action.type) ||
       !Number.isInteger(action.startFrame) ||
       !Number.isInteger(action.endFrameExclusive) ||
       action.startFrame < 0 ||
@@ -93,7 +100,25 @@ function validateRequest(request) {
         ? ['type', 'startFrame', 'endFrameExclusive', 'steps', 'stride', 'lift', 'firstFoot']
         : action.type === 'turn'
           ? ['type', 'startFrame', 'endFrameExclusive', 'yawDegrees', 'firstFoot']
-          : ['type', 'startFrame', 'endFrameExclusive', ...(group === 'upper' ? ['joints'] : [])];
+          : action.type === 'reach' || action.type === 'hold'
+            ? [
+                'type',
+                'startFrame',
+                'endFrameExclusive',
+                'upper',
+                'lower',
+                'end',
+                'pole',
+                'target',
+                'palmOffset',
+                'palm',
+                'targetObject',
+                'targetPoint',
+                'targetQuaternion',
+                'expectedRelativeQuaternion',
+                ...(action.type === 'hold' ? ['releaseFrames'] : []),
+              ]
+            : ['type', 'startFrame', 'endFrameExclusive', ...(group === 'upper' ? ['joints'] : [])];
     if (Object.keys(action).some((key) => !fields.includes(key))) fail(`action ${index} contains unsupported fields.`);
     if (
       ['walk', 'run'].includes(action.type) &&
@@ -112,6 +137,25 @@ function validateRequest(request) {
       (!Number.isFinite(action.yawDegrees) || !['left', 'right'].includes(action.firstFoot))
     )
       fail(`action ${index} needs finite yawDegrees and firstFoot left or right.`);
+    if (
+      ['reach', 'hold'].includes(action.type) &&
+      (['upper', 'lower', 'end', 'palm', 'targetObject'].some(
+        (key) => typeof action[key] !== 'string' || !ID.test(action[key]),
+      ) ||
+        !vec3(action.pole) ||
+        Math.hypot(...action.pole) < EPS ||
+        !vec3(action.target) ||
+        !vec3(action.palmOffset) ||
+        !vec3(action.targetPoint) ||
+        !unitQ(action.targetQuaternion) ||
+        !unitQ(action.expectedRelativeQuaternion) ||
+        (action.type === 'hold' &&
+          action.releaseFrames !== undefined &&
+          (!Number.isInteger(action.releaseFrames) || action.releaseFrames < 0 || action.releaseFrames > 120)))
+    )
+      fail(
+        `action ${index} needs a valid fixed two-link target, palm marker, target object, unit orientations, and bounded release.`,
+      );
     if (
       ['pose', 'gesture'].includes(action.type) &&
       (!record(action.joints) || Object.entries(action.joints).some(([id, q]) => !ID.test(id) || !unitQ(q)))
@@ -198,6 +242,47 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       lowerLength: length(end.offset),
     };
   });
+  const armActions = request.actions.filter((action) => action.type === 'reach' || action.type === 'hold');
+  const armChains = new Map();
+  for (const action of armActions) {
+    const upper = joints.get(action.upper),
+      lower = joints.get(action.lower),
+      end = joints.get(action.end);
+    const palm = landmarks.get(action.palm);
+    const control = (id) => descriptor.controls.find((item) => item.id === id);
+    if (
+      !upper ||
+      !lower ||
+      !end ||
+      upper.parent !== request.root ||
+      lower.parent !== upper.id ||
+      end.parent !== lower.id ||
+      lower.offset[0] <= EPS ||
+      Math.abs(lower.offset[1]) > EPS ||
+      Math.abs(lower.offset[2]) > EPS ||
+      end.offset[0] <= EPS ||
+      Math.abs(end.offset[1]) > EPS ||
+      Math.abs(end.offset[2]) > EPS ||
+      palm?.joint !== end.id ||
+      [upper, lower, end].some(({ id }) => !control(id)?.defaults.quaternion)
+    )
+      fail(
+        `arm action ${action.type} must use a fixed positive-X root/upper/lower/end chain with its palm landmark on the end joint.`,
+      );
+    const key = `${upper.id}/${lower.id}/${end.id}`;
+    const existing = armChains.get(key);
+    if (existing && (existing.upper.id !== upper.id || existing.lower.id !== lower.id || existing.end.id !== end.id))
+      fail('arm action chain ownership is ambiguous.');
+    armChains.set(key, {
+      key,
+      upper,
+      lower,
+      end,
+      upperLength: length(lower.offset),
+      lowerLength: length(end.offset),
+      palm: action.palm,
+    });
+  }
   if (
     request.actions.some(
       (a) =>
@@ -209,6 +294,15 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
   const firstFrame = Math.ceil(clip.timelineStart * frameRateNumber(timeline.project.fps) - 1e-8);
   if (request.actions.some((a) => a.startFrame < firstFrame))
     fail('action frame interval begins before the scene occurrence.');
+  if (
+    armActions.some(
+      (action) =>
+        action.type === 'hold' &&
+        action.endFrameExclusive + (action.releaseFrames ?? 0) >
+          Math.ceil((clip.timelineStart + clip.durationSeconds) * frameRateNumber(timeline.project.fps) - 1e-8),
+    )
+  )
+    fail('hold release extends beyond the scene occurrence.');
   const lastFrame = Math.floor(
     (clip.timelineStart + clip.durationSeconds) * frameRateNumber(timeline.project.fps) + 1e-8,
   );
@@ -225,12 +319,16 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
     if (!controls.get(id)?.defaults.quaternion) fail(`joint limit references undeclared quaternion control ${id}.`);
   const owned = new Map([[request.root, new Set(['position', 'quaternion'])]]);
   for (const leg of legs) for (const id of [leg.upper, leg.lower, leg.end]) owned.set(id, new Set(['quaternion']));
+  for (const chain of armChains.values())
+    for (const id of [chain.upper.id, chain.lower.id, chain.end.id]) {
+      if (owned.has(id)) fail(`motion joint ${id} is claimed by more than one chain.`);
+      owned.set(id, new Set(['quaternion']));
+    }
   for (const action of request.actions)
     for (const id of Object.keys(action.joints ?? {})) {
       if (!controls.get(id)?.defaults.quaternion) fail(`pose joint ${id} has no declared quaternion channel.`);
       if (id === request.root) fail('pose and gesture actions cannot write the root owned by lower-body motion.');
-      if (legs.some((leg) => [leg.upper, leg.lower, leg.end].includes(id)))
-        fail(`pose joint ${id} conflicts with a locomotion chain.`);
+      if (owned.has(id)) fail(`pose joint ${id} conflicts with a locomotion chain.`);
       if (!owned.has(id)) owned.set(id, new Set(['quaternion']));
     }
   const oldKeys = clip.scene3d.keyframes ?? {};
@@ -267,6 +365,24 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       heel: landmarks.get(leg.heel).point,
       toe: landmarks.get(leg.toe).point,
     });
+  }
+  const armBaseline = new Map();
+  for (const chain of armChains.values()) {
+    const upperQ = controls.get(chain.upper.id).defaults.quaternion;
+    const lowerQ = controls.get(chain.lower.id).defaults.quaternion;
+    const endQ = controls.get(chain.end.id).defaults.quaternion;
+    const rootQ = rootControl.defaults.quaternion;
+    const upperWorld = multiplyQuaternion(rootQ, upperQ);
+    const lowerWorld = multiplyQuaternion(upperWorld, lowerQ);
+    const endWorld = multiplyQuaternion(lowerWorld, endQ);
+    const wrist = add(
+      rootControl.defaults.position,
+      add(
+        rotateVector(rootQ, chain.upper.offset),
+        add(rotateVector(upperWorld, chain.lower.offset), rotateVector(lowerWorld, chain.end.offset)),
+      ),
+    );
+    armBaseline.set(chain.key, { wrist, orientation: endWorld });
   }
   const samples = [];
   const frameNumbers = Array.from({ length: count }, (_, i) => firstFrame + i);
@@ -326,6 +442,81 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
     const rootRotation = multiplyQuaternion(rootControl.defaults.quaternion, yawQ(yaw));
     rootPosKeys.push({ time: sourceSeconds, value: rootPosition });
     rootQKeys.push({ time: sourceSeconds, value: hemisphere(rootRotation, rootQKeys.at(-1)?.value) });
+    for (const chain of armChains.values()) {
+      const base = armBaseline.get(chain.key);
+      const palmOffset = armActions.find(
+        (item) => item.upper === chain.upper.id && item.lower === chain.lower.id && item.end === chain.end.id,
+      ).palmOffset;
+      const homeContact = add(base.wrist, rotateVector(base.orientation, palmOffset));
+      const chainActions = armActions.filter(
+        (item) => item.upper === chain.upper.id && item.lower === chain.lower.id && item.end === chain.end.id,
+      );
+      const action = chainActions.filter((item) => item.startFrame <= frame).at(-1);
+      let contact = homeContact,
+        handOrientation = base.orientation;
+      if (action) {
+        const targetOrientation = multiplyQuaternion(action.targetQuaternion, action.expectedRelativeQuaternion);
+        if (action.type === 'reach') {
+          const u = Math.max(
+            0,
+            Math.min(1, (frame - action.startFrame) / (action.endFrameExclusive - action.startFrame)),
+          );
+          const amount = easeQuintic(u);
+          contact = interpolateVector(homeContact, action.target, amount);
+          handOrientation = interpolateQuaternion(base.orientation, targetOrientation, amount);
+        } else if (frame < action.endFrameExclusive) {
+          contact = action.target;
+          handOrientation = targetOrientation;
+        } else {
+          const release = action.releaseFrames ?? 0;
+          const amount =
+            release > 0 && frame < action.endFrameExclusive + release
+              ? 1 - easeQuintic((frame - action.endFrameExclusive) / release)
+              : 0;
+          contact = interpolateVector(homeContact, action.target, amount);
+          handOrientation = interpolateQuaternion(base.orientation, targetOrientation, amount);
+        }
+      }
+      const wristTarget = subtract(contact, rotateVector(handOrientation, palmOffset));
+      const localTarget = rotateVector(inverseQuaternion(rootRotation), subtract(wristTarget, rootPosition));
+      const solved = solveTwoLink(
+        chain.upper.offset,
+        [chain.upperLength, chain.lowerLength],
+        action?.pole ?? chainActions[0].pole,
+        localTarget,
+        sourceSeconds,
+      );
+      if (solved.rejected)
+        fail(`arm ${chain.upper.id} cannot reach frame ${frame}: ${solved.rejected}.`, 'SCENE_MOTION_UNREACHABLE');
+      const upperLocal = hemisphere(solved.upperWorld, qKeys.get(chain.upper.id).at(-1)?.value);
+      const lowerLocal = hemisphere(solved.lowerLocal, qKeys.get(chain.lower.id).at(-1)?.value);
+      const lowerWorld = multiplyQuaternion(multiplyQuaternion(rootRotation, upperLocal), lowerLocal);
+      const endLocal = multiplyQuaternion(inverseQuaternion(lowerWorld), handOrientation);
+      qKeys.get(chain.upper.id).push({ time: sourceSeconds, value: upperLocal });
+      qKeys.get(chain.lower.id).push({ time: sourceSeconds, value: lowerLocal });
+      qKeys
+        .get(chain.end.id)
+        .push({ time: sourceSeconds, value: hemisphere(endLocal, qKeys.get(chain.end.id).at(-1)?.value) });
+      const elbow = add(
+        rootPosition,
+        rotateVector(rootRotation, add(chain.upper.offset, rotateVector(upperLocal, chain.lower.offset))),
+      );
+      const wrist = add(elbow, rotateVector(lowerWorld, chain.end.offset));
+      const actualContact = add(wrist, rotateVector(handOrientation, palmOffset));
+      const error = length(subtract(actualContact, contact));
+      if (error > 1e-5)
+        fail(`arm ${chain.upper.id} palm target error at project frame ${frame}.`, 'SCENE_MOTION_FORWARD_CHECK');
+      samples.push({
+        frame,
+        sourceTimeSeconds: sourceSeconds,
+        kind: action?.type ?? 'arm-home',
+        leg: chain.upper.id,
+        target: contact,
+        end: actualContact,
+        error,
+        planted: false,
+      });
+    }
     for (const leg of legs) {
       const base = baseline.get(leg.id);
       const targetWorld = add(base.pivot, [footAdvance.get(leg.id), footLift.get(leg.id) + rootLift, 0]);
@@ -409,7 +600,11 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       });
     }
     for (const [id, keys] of qKeys) {
-      if (legs.some((leg) => [leg.upper, leg.lower, leg.end].includes(id))) continue;
+      if (
+        legs.some((leg) => [leg.upper, leg.lower, leg.end].includes(id)) ||
+        [...armChains.values()].some((chain) => [chain.upper.id, chain.lower.id, chain.end.id].includes(id))
+      )
+        continue;
       const pose = request.actions.find(
         (a) =>
           ['pose', 'gesture'].includes(a.type) &&
@@ -554,13 +749,35 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       previous = frame;
     }
   }
+  const contactLandmarks = new Map();
+  for (const action of armActions) {
+    const targetId = `grip-${action.targetObject}`;
+    contactLandmarks.set(action.palm, { id: action.palm, object: action.palm, point: [0, 0, 0] });
+    contactLandmarks.set(targetId, { id: targetId, object: action.targetObject, point: action.targetPoint });
+    if (action.type === 'hold')
+      contacts.push({
+        id: `${action.palm}-hold-${action.startFrame}`,
+        startFrame: action.startFrame,
+        endFrameExclusive: action.endFrameExclusive,
+        points: [action.palm],
+        target: targetId,
+        expectedRelativeQuaternion: action.expectedRelativeQuaternion,
+        maxAngleDegrees: 0.1,
+        maxWorldError: 1e-5,
+        maxDriftPx: 0.1,
+        requireInFrame: true,
+      });
+  }
   if (contacts.length > 32)
     fail('generated planted-contact coverage exceeds 32 contact intervals.', 'SCENE_MOTION_CONTACT_LIMIT');
   const sceneContacts = {
     schemaVersion: 1,
     trackId: request.trackId,
     clipId: request.clipId,
-    landmarks: legs.flatMap((leg) => [leg.heel, leg.toe]).map((id) => ({ id, object: id, point: [0, 0, 0] })),
+    landmarks: [
+      ...legs.flatMap((leg) => [leg.heel, leg.toe]).map((id) => ({ id, object: id, point: [0, 0, 0] })),
+      ...contactLandmarks.values(),
+    ],
     contacts,
   };
   const movementMetrics = request.actions
@@ -594,7 +811,9 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       maxForwardError: Math.max(0, ...samples.map(({ error }) => error)),
       maxUpperLengthError: Math.max(0, ...samples.map(({ upperLengthError = 0 }) => upperLengthError)),
       maxLowerLengthError: Math.max(0, ...samples.map(({ lowerLengthError = 0 }) => lowerLengthError)),
-      minimumSoleY: Math.min(...samples.map(({ soleMinimumY }) => soleMinimumY)),
+      minimumSoleY: Math.min(
+        ...samples.flatMap(({ soleMinimumY }) => (Number.isFinite(soleMinimumY) ? [soleMinimumY] : [])),
+      ),
       movementMetrics,
       suppliedJointLimits: Object.keys(request.jointLimits ?? {}),
       samples,

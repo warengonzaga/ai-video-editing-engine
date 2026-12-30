@@ -372,12 +372,12 @@ the parent frame has unit scale. The descriptor cannot prove this hierarchy.
 Apply only through the returned revision-bound plan. This planner does not
 provide general physics or collision checks.
 
-For a declared positive-X two-leg rig, `timeline plan-motion` compiles
-bounded idle, walk, run, turn, pose, and gesture requests into editable scene
-keyframes. Inspect the revision-bound review plan before applying it. Its
-`sceneContacts` request is a separate way to measure planted intervals in the
-actual native render. The motion planner does not solve arm reaches or holds,
-adapt to terrain, or simulate balance.
+For a declared positive-X rig, `timeline plan-motion` compiles bounded idle,
+walk, run, turn, two-link reach/hold, pose, and gesture requests into editable
+scene keyframes. Inspect the revision-bound review plan before applying it. Its
+`sceneContacts` request separately measures planted feet and held palms in the
+actual native render. Reach and hold use a static authored target pose. The
+planner does not adapt to terrain or simulate balance.
 
 ## Source-first animation and voiceover QA
 

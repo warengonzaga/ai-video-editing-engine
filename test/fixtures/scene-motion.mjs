@@ -27,14 +27,17 @@ export async function renderSceneMotionSmoke(root, fps = 30) {
   writeFileSync(
     join(project, created.entry),
     `
-export function createScene({ THREE, camera, rig }) {
+export function createScene({ THREE, scene, camera, rig }) {
   camera.position.set(0, 1.2, 4); camera.lookAt(0, 0.8, 0);
   const material = new THREE.MeshBasicMaterial({ color: 0xd85b38 });
-  for (const [joint, size] of [['leftThigh', [0.3,0.08,0.08]], ['leftShin', [0.3,0.07,0.07]], ['leftFoot', [0.2,0.06,0.12]], ['rightThigh', [0.3,0.08,0.08]], ['rightShin', [0.3,0.07,0.07]], ['rightFoot', [0.2,0.06,0.12]]]) {
+  for (const [joint, size] of [['leftThigh', [0.3,0.08,0.08]], ['leftShin', [0.3,0.07,0.07]], ['leftFoot', [0.2,0.06,0.12]], ['rightThigh', [0.3,0.08,0.08]], ['rightShin', [0.3,0.07,0.07]], ['rightFoot', [0.2,0.06,0.12]], ['rightUpper', [0.3,0.08,0.08]], ['rightLower', [0.3,0.07,0.07]], ['rightHand', [0.12,0.08,0.1]]]) {
     const geometry = new THREE.BoxGeometry(...size); const mesh = new THREE.Mesh(geometry, material);
     mesh.position.x = size[0] / 2; rig.attach(joint, mesh);
   }
-  return { renderAt() {}, dispose() { material.dispose(); } };
+  const grip = new THREE.Group(); grip.name = 'mugGrip'; grip.position.set(0.45, 1.4, 0.3); scene.add(grip);
+  const gripGeometry = new THREE.TorusGeometry(0.08, 0.018, 8, 20);
+  grip.add(new THREE.Mesh(gripGeometry, new THREE.MeshBasicMaterial({ color: 0xffc857 })));
+  return { renderAt() {}, dispose() { material.dispose(); gripGeometry.dispose(); } };
 }
 `,
   );
@@ -43,16 +46,22 @@ export function createScene({ THREE, camera, rig }) {
     id: 'courier',
     joints: [
       { id: 'root', parent: null, offset: [0, 0, 0], restQuaternion: [0, 0, 0, 1] },
+      { id: 'rightUpper', parent: 'root', offset: [0, 1.2, 0.3], restQuaternion: q(60) },
+      { id: 'rightLower', parent: 'rightUpper', offset: [0.3, 0, 0], restQuaternion: q(-120) },
+      { id: 'rightHand', parent: 'rightLower', offset: [0.3, 0, 0], restQuaternion: [0, 0, 0, 1] },
       ...['left', 'right'].flatMap((side) => [
         { id: `${side}Thigh`, parent: 'root', offset: [0, 0.8, side === 'left' ? 0.1 : -0.1], restQuaternion: q(60) },
         { id: `${side}Shin`, parent: `${side}Thigh`, offset: [0.3, 0, 0], restQuaternion: q(-120) },
         { id: `${side}Foot`, parent: `${side}Shin`, offset: [0.3, 0, 0], restQuaternion: [0, 0, 0, 1] },
       ]),
     ],
-    landmarks: ['left', 'right'].flatMap((side) => [
-      { id: `${side}Heel`, joint: `${side}Foot`, point: [-0.08, -0.05, 0] },
-      { id: `${side}Toe`, joint: `${side}Foot`, point: [0.12, -0.05, 0] },
-    ]),
+    landmarks: [
+      { id: 'palm', joint: 'rightHand', point: [0.05, 0, 0] },
+      ...['left', 'right'].flatMap((side) => [
+        { id: `${side}Heel`, joint: `${side}Foot`, point: [-0.08, -0.05, 0] },
+        { id: `${side}Toe`, joint: `${side}Foot`, point: [0.12, -0.05, 0] },
+      ]),
+    ],
     materialSlots: [],
     appearances: [{ id: 'plain', materials: {} }],
     expressions: [],
@@ -106,6 +115,39 @@ export function createScene({ THREE, camera, rig }) {
     actions: [
       { type: 'idle', startFrame: 0, endFrameExclusive: 4 },
       { type: 'walk', startFrame: 4, endFrameExclusive: 20, steps: 2, stride: 0.04, lift: 0.01, firstFoot: 'left' },
+      {
+        type: 'reach',
+        startFrame: 4,
+        endFrameExclusive: 8,
+        upper: 'rightUpper',
+        lower: 'rightLower',
+        end: 'rightHand',
+        pole: [0, 0, 1],
+        target: [0.45, 1.4, 0.3],
+        palmOffset: [0.05, 0, 0],
+        palm: 'palm',
+        targetObject: 'mugGrip',
+        targetPoint: [0, 0, 0],
+        targetQuaternion: [0, 0, 0, 1],
+        expectedRelativeQuaternion: [0, 0, 0, 1],
+      },
+      {
+        type: 'hold',
+        startFrame: 8,
+        endFrameExclusive: 14,
+        upper: 'rightUpper',
+        lower: 'rightLower',
+        end: 'rightHand',
+        pole: [0, 0, 1],
+        target: [0.45, 1.4, 0.3],
+        palmOffset: [0.05, 0, 0],
+        palm: 'palm',
+        targetObject: 'mugGrip',
+        targetPoint: [0, 0, 0],
+        targetQuaternion: [0, 0, 0, 1],
+        expectedRelativeQuaternion: [0, 0, 0, 1],
+        releaseFrames: 4,
+      },
       { type: 'idle', startFrame: 20, endFrameExclusive: 24 },
     ],
   };
@@ -121,6 +163,7 @@ export function createScene({ THREE, camera, rig }) {
   });
   assert.equal(proof.passed, true, JSON.stringify(proof.after.sceneContacts));
   assert(proof.after.sceneContacts.contacts.length > 0);
+  assert(proof.after.sceneContacts.contacts.some((contact) => contact.id === 'palm-hold-8' && contact.passed === true));
   assert(proof.after.sceneContacts.contacts.every(({ passed }) => passed === true));
   assert(proof.after.replay.every(({ matches }) => matches));
 
