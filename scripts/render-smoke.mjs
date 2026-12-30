@@ -36,6 +36,7 @@ import { renderModelSmoke } from '../test/fixtures/model-render.mjs';
 import { renderSceneCameraSmoke } from '../test/fixtures/scene-camera.mjs';
 import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
+import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
@@ -90,6 +91,7 @@ try {
   await renderMixedSceneSmoke(root);
   await renderSceneLifecycleSmoke(root);
   for (const fps of [30, '30000/1001']) await renderSceneRigSmoke(root, fps);
+  for (const fps of [30, '30000/1001']) await renderSceneMotionSmoke(root, fps);
   await renderModelSmoke(root);
   await renderControlledSceneSmoke(root);
   await renderSceneContactsSmoke(root);
