@@ -271,14 +271,18 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
     const rootJoint = sceneSource.rig.joints.find(({ parent }) => parent === null);
     const upperJoint = sceneSource.rig.joints.find(({ id }) => id === request.upperTarget);
     const lowerJoint = sceneSource.rig.joints.find(({ id }) => id === request.lowerTarget);
+    const wristJoints = sceneSource.rig.joints.filter(
+      ({ parent, offset }) => parent === request.lowerTarget && matchesVector(offset, [request.lengths[1], 0, 0]),
+    );
     if (
       !rootJoint ||
       upperJoint?.parent !== rootJoint.id ||
       lowerJoint?.parent !== upperJoint.id ||
       !matchesVector(upperJoint.offset, request.root) ||
-      !matchesVector(lowerJoint.offset, [request.lengths[0], 0, 0])
+      !matchesVector(lowerJoint.offset, [request.lengths[0], 0, 0]) ||
+      wristJoints.length !== 1
     )
-      fail('rig joint parents and offsets do not match the agreed root and two-link lengths.');
+      fail('rig joint parents and offsets do not match the agreed root, two-link lengths, and wrist pivot.');
   }
   const existing = clip.scene3d.keyframes ?? {};
   const movingRigChannels = [request.upperTarget, request.lowerTarget].flatMap((target) =>

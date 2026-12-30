@@ -220,7 +220,7 @@ test('scene reach checks declared rig parentage and exact two-link offsets when 
   const scenePath = join(project, 'scenes/arm/scene.json');
   const descriptor = JSON.parse(readFileSync(scenePath, 'utf8'));
   descriptor.rig = 'arm.rig.json';
-  descriptor.controls = ['base', 'upper', 'lower'].map((id) => ({
+  descriptor.controls = ['base', 'upper', 'lower', 'hand'].map((id) => ({
     id,
     kind: 'object',
     defaults: { quaternion: [0, 0, 0, 1] },
@@ -234,6 +234,7 @@ test('scene reach checks declared rig parentage and exact two-link offsets when 
       { id: 'base', parent: null, offset: [0, 0, 0], restQuaternion: [0, 0, 0, 1] },
       { id: 'upper', parent: 'base', offset: [0, 1.4, 0], restQuaternion: [0, 0, 0, 1] },
       { id: 'lower', parent: 'upper', offset: [0.36, 0, 0], restQuaternion: [0, 0, 0, 1] },
+      { id: 'hand', parent: 'lower', offset: [0.32, 0, 0], restQuaternion: [0, 0, 0, 1] },
     ],
     landmarks: [],
     materialSlots: ['body'],
@@ -243,7 +244,7 @@ test('scene reach checks declared rig parentage and exact two-link offsets when 
   writeFileSync(rigPath, JSON.stringify(rig));
   const plan = planSceneReach(timeline, request(), { projectPath: project });
   assert.equal(plan.diagnostics.rigDeclarationVerified, true);
-  rig.joints[2].offset = [0.35, 0, 0];
+  rig.joints[3].offset = [0.31, 0, 0];
   writeFileSync(rigPath, JSON.stringify(rig));
-  assert.throws(() => planSceneReach(timeline, request(), { projectPath: project }), /parents and offsets/);
+  assert.throws(() => planSceneReach(timeline, request(), { projectPath: project }), /two-link lengths, and wrist/);
 });
