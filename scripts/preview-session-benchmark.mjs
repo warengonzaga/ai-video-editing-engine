@@ -146,14 +146,15 @@ try {
     const started = performance.now();
     const frameMs = [];
     try {
-      for (const frame of selected) {
+      for (let requestIndex = 0; requestIndex < selected.length; requestIndex++) {
+        const frame = selected[requestIndex];
         const at = performance.now();
         const result = await previewTimelineAsync(
           project,
           baseTimeline,
           frame * frameSeconds,
           (frame + 1) * frameSeconds,
-          join(root, `cold-frame-${frame}`),
+          join(root, `cold-frame-${requestIndex}-${frame}`),
           { format: 'png-sequence', workers: 1 },
         );
         const files = (await readdir(result.output)).filter((name) => name.endsWith('.png'));
