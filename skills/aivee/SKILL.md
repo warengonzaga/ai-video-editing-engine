@@ -270,6 +270,14 @@ recaptures eligible intervals; omitted or `"off"` keeps the continuous path.
 The current profile does not certify audio or MP4 output. Check
 `render.incremental` from `aivee capabilities` for the exact runtime limits.
 
+For repeated random frame reads while editing a certified static composition,
+use the opt-in `createPreviewSession(projectPath, timeline)` API. It keeps
+representative PNGs in process memory, supports 1800 frames and four visual
+states, and allows only `set-overlay` edits of `properties.text`. Pass the
+returned revision as `expectedRevision` to reject stale operations. Always
+`await session.close()` in a `finally` block. Unsupported compositions need a
+cold `previewTimelineAsync` call.
+
 For timed captions, the range uses the full caption layout and the selected
 portion of its word highlights. Read `rangeDiagnostics` for skipped audio
 rules, range-local sidechain context, or mastering reanalysis. Use

@@ -370,27 +370,43 @@ async function attemptIncrementalTimelineRender({
 }
 
 /** Capture one PNG exposure for each unique certified static visual state, without touching the cache. */
-export async function captureTimelineStaticStates({ timeline, spans, plan, snapshotProject, destination, signal }) {
+export async function captureTimelineStaticStates({
+  timeline,
+  spans,
+  plan,
+  snapshotProject,
+  destination,
+  signal,
+  reuseFiles = new Map(),
+}) {
   const captureProject = join(destination, 'project');
   mkdirSync(destination, { recursive: true, mode: 0o700 });
   cpSync(snapshotProject, captureProject, { recursive: true, errorOnExist: true, force: false });
 
   const representatives = new Map();
+  const retained = join(destination, 'retained');
+  for (const [stateKey, sourcePath] of reuseFiles) {
+    const target = join(retained, `${stateKey}.png`);
+    mkdirSync(retained, { recursive: true, mode: 0o700 });
+    cpSync(sourcePath, target, { errorOnExist: true, force: false });
+    representatives.set(stateKey, { path: target });
+  }
   for (const span of spans) {
     for (const run of span.staticRuns ?? []) {
-      if (!representatives.has(run.stateKey)) representatives.set(run.stateKey, run);
+      if (!representatives.has(run.stateKey)) representatives.set(run.stateKey, { run });
     }
   }
   if (!representatives.size)
     throw incrementalError('backend-mismatch', 'Static-state group contains no representative frames.');
 
   const frameSeconds = plan.fps.denominator / plan.fps.numerator;
-  const states = [...representatives.entries()];
+  const states = [...representatives.entries()].filter(([, value]) => value.run);
   const captureTimeline = structuredClone(timeline);
   captureTimeline.project.durationSeconds = states.length * frameSeconds;
   captureTimeline.assets = [];
   captureTimeline.tracks = captureTimeline.tracks.map((track) => ({ ...track, clips: [] }));
-  for (const [representativeIndex, [, run]] of states.entries()) {
+  for (const [representativeIndex, [, entry]] of states.entries()) {
+    const run = entry.run;
     signal?.throwIfAborted();
     for (const occurrence of run.visibleClips) {
       const sourceTrack = timeline.tracks[occurrence.trackIndex];
@@ -426,17 +442,17 @@ export async function captureTimelineStaticStates({ timeline, spans, plan, snaps
       `Static capture returned ${representativeFiles.length} representatives; expected ${states.length}.`,
     );
 
-  const stateIndex = new Map(states.map(([key], index) => [key, index]));
+  const stateIndex = new Map(states.map(([key], index) => [key, representativeFiles[index]]));
+  for (const [key, entry] of representatives) if (entry.path) stateIndex.set(key, entry.path);
   const filesBySpan = new Map();
   let logicalFrames = 0;
   for (const span of spans) {
     const files = Array(span.end - span.start);
     for (const run of span.staticRuns ?? []) {
-      const representativeIndex = stateIndex.get(run.stateKey);
-      if (representativeIndex === undefined)
+      const representativeFile = stateIndex.get(run.stateKey);
+      if (representativeFile === undefined)
         throw incrementalError('backend-mismatch', `Missing representative for static state ${run.stateKey}.`);
-      for (let frame = run.start; frame < run.end; frame++)
-        files[frame - span.start] = representativeFiles[representativeIndex];
+      for (let frame = run.start; frame < run.end; frame++) files[frame - span.start] = representativeFile;
     }
     if (files.some((file) => !file))
       throw incrementalError(
@@ -449,7 +465,7 @@ export async function captureTimelineStaticStates({ timeline, spans, plan, snaps
   return {
     filesBySpan,
     physicalExposures: representativeFiles.length,
-    expandedRepeatedFrames: logicalFrames - representativeFiles.length,
+    expandedRepeatedFrames: logicalFrames - representatives.size,
   };
 }
 

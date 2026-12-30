@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const engineRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-export function inspectIncrementalRuntime(projectPath, timeline, renderSpec) {
+export function inspectIncrementalRuntime(projectPath, timeline, renderSpec, options = {}) {
   try {
     const root = realpathSync(projectPath);
     const browser = resolveBrowser();
@@ -29,7 +29,8 @@ export function inspectIncrementalRuntime(projectPath, timeline, renderSpec) {
         }
       }
     }
-    const fontCache = mkdtempSync(join(root, 'renders', '.aivee-font-cache-'));
+    const fontCacheRoot = options.scratchRoot ? resolve(options.scratchRoot) : join(root, 'renders');
+    const fontCache = mkdtempSync(join(fontCacheRoot, '.aivee-font-cache-'));
     let fonts;
     try {
       fonts = [...textFonts].sort().map((family) => ({ family, ...resolveFont(family, fontCache) }));

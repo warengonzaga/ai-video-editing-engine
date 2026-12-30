@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { createProjectSnapshot } from './project-snapshot.mjs';
 
 const STATIC_GROUP_SPAN_BATCH_SIZE = 3;
 
@@ -21,7 +22,12 @@ export async function captureIncremental(context, plan, store, control) {
   let cacheBytes = 0;
   const stageTimes = { cacheVerifyMs: 0, captureMs: 0, commitMs: 0, assemblyMs: 0 };
   try {
-    snapshotProject = await createProjectSnapshot(context.projectPath, context.timeline, staging, control);
+    snapshotProject = await createProjectSnapshot(
+      context.projectPath,
+      context.timeline,
+      join(staging, 'project'),
+      control,
+    );
     await store.prune();
     const missesToCapture = [];
     for (const [spanIndex, span] of plan.spans.entries()) {
@@ -220,48 +226,6 @@ function validateConsolidatedColdStaticCapture(capturedGroup, group, expected) {
         `Consolidated static cold fill omitted span ${span.start}–${span.end}.`,
       );
   }
-}
-
-async function createProjectSnapshot(sourcePath, timeline, staging, control) {
-  const sourceRoot = resolve(sourcePath);
-  const destinationRoot = join(staging, 'project');
-  await mkdir(destinationRoot, { mode: 0o700 });
-  for (const filename of ['meta.json', 'hyperframes.json']) {
-    control.assertActive();
-    const source = join(sourceRoot, filename);
-    const info = await lstat(source);
-    if (!info.isFile() || info.isSymbolicLink())
-      throw incrementalError('unsupported-profile', `Project ${filename} is not a regular file.`);
-    await copyFile(source, join(destinationRoot, filename));
-  }
-  const gsapSource = join(sourceRoot, 'assets', 'gsap.min.js');
-  const gsapInfo = await lstat(gsapSource);
-  if (!gsapInfo.isFile() || gsapInfo.isSymbolicLink())
-    throw incrementalError('unsupported-profile', 'Project GSAP runtime is unavailable or unsafe.');
-  await mkdir(join(destinationRoot, 'assets'), { mode: 0o700 });
-  await copyFile(gsapSource, join(destinationRoot, 'assets', 'gsap.min.js'));
-  for (const asset of timeline.assets) {
-    control.assertActive();
-    if (!timeline.tracks.some((track) => track.clips.some((clip) => clip.assetId === asset.id))) continue;
-    if (!asset.path || asset.path.startsWith('/') || asset.path.includes('\\'))
-      throw incrementalError('unsupported-profile', 'Project asset path is unsafe.');
-    const segments = asset.path.split('/');
-    const source = resolve(sourceRoot, ...segments);
-    const relativeAssetPath = relative(sourceRoot, source);
-    if (relativeAssetPath.startsWith('..') || isAbsolute(relativeAssetPath))
-      throw incrementalError('unsupported-profile', 'Project asset path escapes the project root.');
-    const sourceInfo = await lstat(source);
-    if (!sourceInfo.isFile() || sourceInfo.isSymbolicLink())
-      throw incrementalError('unsupported-profile', `Project asset ${asset.id} is not a regular file.`);
-    const destination = join(destinationRoot, ...segments);
-    await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
-    await copyFile(source, destination);
-  }
-  await writeFile(join(destinationRoot, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`, {
-    flag: 'wx',
-    mode: 0o600,
-  });
-  return destinationRoot;
 }
 
 export async function discardIncrementalOutput(stagedOutput) {
