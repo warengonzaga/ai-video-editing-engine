@@ -266,8 +266,7 @@ async function assertNoLinkedStoreAncestor(root) {
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       const parent = dirname(current);
-      if (parent === current)
-        throw storeError('CACHE_UNAVAILABLE', 'Incremental cache parent could not be verified.');
+      if (parent === current) throw storeError('CACHE_UNAVAILABLE', 'Incremental cache parent could not be verified.');
       current = parent;
     }
   }
