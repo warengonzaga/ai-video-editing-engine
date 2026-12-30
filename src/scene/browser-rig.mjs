@@ -1,5 +1,5 @@
 // Serialized with the native scene capture adapter. Each occurrence receives new pivots.
-export function createBrowserRig(THREE, scene, definition, bindControl) {
+export function createBrowserRig(THREE, scene, definition, bindControl, rootPosition = [0, 0, 0]) {
   const joints = new Map();
   const expected = new Map();
   const pending = [...definition.joints];
@@ -18,7 +18,10 @@ export function createBrowserRig(THREE, scene, definition, bindControl) {
       pivot.scale.set(1, 1, 1);
       parent.add(pivot);
       joints.set(joint.id, pivot);
-      expected.set(joint.id, { parent, position: [...joint.offset] });
+      expected.set(joint.id, {
+        parent,
+        position: joint.parent === null ? [...rootPosition] : [...joint.offset],
+      });
       bindControl(joint.id, pivot);
     }
     if (remaining.length === pending.length)
@@ -32,7 +35,7 @@ export function createBrowserRig(THREE, scene, definition, bindControl) {
     marker.position.fromArray(landmark.point);
     joints.get(landmark.joint).add(marker);
   }
-  function assertIntegrity() {
+  function assertIntegrity(checkRootPosition = false) {
     const rootId = definition.joints.find(({ parent }) => parent === null)?.id;
     if (scene.scale.x !== 1 || scene.scale.y !== 1 || scene.scale.z !== 1)
       throw new TypeError('Rig parent scene must keep unit scale.');
@@ -40,7 +43,7 @@ export function createBrowserRig(THREE, scene, definition, bindControl) {
       const { parent, position } = expected.get(id);
       if (
         pivot.parent !== parent ||
-        (id !== rootId &&
+        ((id !== rootId || checkRootPosition) &&
           (pivot.position.x !== position[0] || pivot.position.y !== position[1] || pivot.position.z !== position[2])) ||
         pivot.scale.x !== 1 ||
         pivot.scale.y !== 1 ||

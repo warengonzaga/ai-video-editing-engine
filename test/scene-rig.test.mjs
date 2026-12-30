@@ -149,6 +149,9 @@ test('browser rig creates fresh fixed pivots, binds existing controls, and prote
   controls.apply(0);
   rig.assertIntegrity();
   assert(Math.abs(attached.parent.quaternion.z - Math.SQRT1_2) < 1e-12);
+  scene.children[0].position.x = 0.1;
+  assert.throws(() => rig.assertIntegrity(true), /changed its authored parent, offset, or unit scale/);
+  scene.children[0].position.x = 0;
   attached.parent.position.x += 0.1;
   assert.throws(() => rig.assertIntegrity(), /changed its authored parent, offset, or unit scale/);
   attached.parent.position.x -= 0.1;

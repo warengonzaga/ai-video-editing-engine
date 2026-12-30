@@ -70,7 +70,11 @@ export function registerScenes(
           sampleSceneChannel,
           sampleCameraPath,
         );
-        if (instance.rig) browserRig = createBrowserRig(THREE, scene, instance.rig, controls.bindControl);
+        if (instance.rig) {
+          const rootId = instance.rig.joints.find(({ parent }) => parent === null)?.id;
+          const rootPosition = instance.controls.find(({ id }) => id === rootId)?.defaults.position ?? [0, 0, 0];
+          browserRig = createBrowserRig(THREE, scene, instance.rig, controls.bindControl, rootPosition);
+        }
         authored = await module.createScene({
           THREE,
           scene,
@@ -109,7 +113,7 @@ export function registerScenes(
           controls.restore();
           sceneModels?.seek(sourceTime);
           await authored.renderAt(sourceTime, signal);
-          browserRig?.assertIntegrity();
+          browserRig?.assertIntegrity(true);
           if (signal.aborted) return;
           checkContext();
           controls.apply(sourceTime);
