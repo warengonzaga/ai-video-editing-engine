@@ -220,6 +220,13 @@ test('reach and hold solve an authored arm chain and emit a target-relative cont
   assert(Number.isFinite(plan.diagnostics.minimumSoleY));
   assert.equal(plan.sceneContacts.landmarks.find((landmark) => landmark.id === 'grip-mugGrip').object, 'mugGrip');
   assert.equal(validateSceneContacts(timeline, plan.sceneContacts).clip.id, 'take');
+  assert.throws(
+    () =>
+      planSceneMotion(timeline, request([{ type: 'hold', ...armAction('hold', 8, 14), palmOffset: [0, 0, 0] }]), {
+        projectPath: project,
+      }),
+    /palm offset.*authored landmark/i,
+  );
 });
 
 test('motion planner rejects a hold release that extends beyond its scene occurrence', (context) => {

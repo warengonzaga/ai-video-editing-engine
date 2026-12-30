@@ -264,10 +264,11 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       Math.abs(end.offset[1]) > EPS ||
       Math.abs(end.offset[2]) > EPS ||
       palm?.joint !== end.id ||
+      palm.point.some((value, index) => Math.abs(value - action.palmOffset[index]) > EPS) ||
       [upper, lower, end].some(({ id }) => !control(id)?.defaults.quaternion)
     )
       fail(
-        `arm action ${action.type} must use a fixed positive-X root/upper/lower/end chain with its palm landmark on the end joint.`,
+        `arm action ${action.type} must use a fixed positive-X chain and its palm offset must match the authored landmark on the end joint.`,
       );
     const key = `${upper.id}/${lower.id}/${end.id}`;
     const existing = armChains.get(key);
