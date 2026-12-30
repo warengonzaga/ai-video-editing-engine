@@ -43,6 +43,12 @@ transform and the camera matrices from that same draw. It checks every frame in
 each declared half-open interval, even when the selected still list is shorter.
 It does not change the timeline or scene descriptor.
 
+An optional scene rig can declare named local landmarks on its joints. Those
+landmarks are created as ordinary Three.js objects in each occurrence and can
+be referenced by `sceneContacts` by their exact object names. The rig contract
+does not imply decoded-pixel visibility or general collision detection; use the
+contact report's stated coverage and limits.
+
 ```json
 {
   "frames": [4, 8, 10, 11, 12],

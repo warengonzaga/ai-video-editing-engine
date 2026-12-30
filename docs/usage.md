@@ -1928,6 +1928,19 @@ Use `aivee scene init <project> <id>` to create `scenes/<id>/scene.json` and an 
 
 The v1 descriptor names Three.js revision `"180"` and an entry module relative to the descriptor directory. Declare parameters in `parameters` by name. Use `{ "type": "number", "default": 0.8, "min": -10, "max": 10 }`, a boolean declaration with a boolean `default`, or a string declaration with a string `default` and integer `maxLength`. The descriptor and entry are local regular files. Write or prebundle the entry as a single ESM file with no imports. AIVEE ships the Three.js runtime in its package and passes it to your module.
 
+An optional descriptor `rig` points to a local `.rig.json` file in the same
+project. V1 rigs define a bounded joint hierarchy, local landmarks, material
+slots, named material-only appearances, and expression names tied to numeric
+scene parameters. Declare one object quaternion control per joint; its default
+must equal the joint rest quaternion. Non-root pivots cannot animate position
+or scale. Each occurrence receives a fresh hierarchy. In `createScene`, use
+`rig.attach(jointId, object)` to parent a distinct authored object and use
+`rig.materials` and `rig.expressions` for the selected appearance and numeric
+values. The rig file is included in the reviewed source digest. Appearance
+edits use the existing `set-scene-parameters` operation and reject unknown
+preset IDs before creating a review plan. This contract does not retarget
+skinned GLB skeletons or replace authored animation.
+
 Export `createScene({ THREE, scene, camera, parameters })`. Return `{ renderAt(sourceTimeSeconds, signal), dispose() }`. Setup and drawing may be asynchronous. Derive every pose directly from source time, so a backward seek or a repeated frame produces the same result. Use seeded randomness whose seed depends on stable inputs and avoid time-of-day, frame accumulation and a separate animation loop. For an `AnimationMixer`, set its absolute time for each draw. Stop asynchronous drawing on abort, and release authored geometry, material, texture and other resources in `dispose()`. AIVEE draws the final transparent canvas and owns the renderer lifecycle.
 
 Preview and apply parameter changes with an operation such as:

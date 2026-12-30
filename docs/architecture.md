@@ -475,8 +475,10 @@ quaternion channels, a root pivot, a child lower pivot, local `+X` links, and a
 fixed unit-scale parent frame. It samples the project's rational frame rate
 and waypoint boundaries, emits the existing scene-keyframe edit operations,
 and asks the existing preview planner for a revision-bound review plan. It
-cannot inspect or prove the authored Object3D hierarchy, and it is not a
-physics or general inverse-kinematics engine.
+cross-checks declared rig parentage and offsets when a `.rig.json` definition
+is present, and guards the generated hierarchy during browser capture. Without
+a rig definition, authored hierarchy agreement remains an explicit user
+assumption. It is not a physics or general inverse-kinematics engine.
 
 An optional native camera `path` channel is sampled from absolute scene source
 time by the same browser control adapter used for legacy scene channels. Its
@@ -486,3 +488,12 @@ shot and reset camera-motion derivatives. `sceneCamera` proof reuses the scene
 browser sampler and records measured camera world pose, lens state, and
 frame-based motion metrics alongside the existing decoded frame proof. It
 does not alter the renderer or add a second capture pipeline.
+
+An optional project-local rig definition is validated with its scene source
+and contributes its bytes to the trusted source digest. Capture builds a fresh
+Three.js pivot hierarchy for each occurrence, binds joint quaternion controls
+through the existing scene-control adapter, and exposes attachment,
+appearance, and expression helpers to authored scene code. The browser checks
+that non-root parentage, offsets, and unit scale remain fixed. Appearance
+selection remains an occurrence parameter; presets contain material values
+only and do not replace authored geometry or animation.

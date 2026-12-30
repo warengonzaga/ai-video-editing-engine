@@ -355,6 +355,15 @@ to sample one scene occurrence. Keyframes use scene source time. See the
 [native scene usage guide](../../docs/usage.md#native-threejs-scenes)
 for schemas, formats, and capture limits.
 
+Scenes may declare a project-local `.rig.json` file for a reusable joint
+hierarchy, landmarks, material slots, and material-only appearance presets.
+Provide an object quaternion control for each joint with a matching rest
+quaternion; non-root pivots cannot animate position or scale. Each occurrence
+gets fresh pivots. Authored modules can attach distinct Three.js objects with
+`rig.attach(jointId, object)` and read the selected `rig.materials` and
+`rig.expressions`. The rig bytes are part of the source digest. This does not
+retarget skinned GLB hierarchies.
+
 For an explicitly agreed two-link arm, call `timeline plan-reach` with a
 schemaVersion 1 JSON request and inspect its diagnostics and review plan. First
 verify that the authored upper pivot is at the requested root, the lower pivot
