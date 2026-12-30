@@ -619,7 +619,9 @@ function renderTimelineWith(
   let deferTemporaryCleanup = false;
   let restoreProjectHtml = () => {};
   const restoreRenderHtml =
-    isRangeRender || renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined));
+    isRangeRender ||
+    renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined)) ||
+    (renderTimeline.audioMix?.sidechain?.length ?? 0) > 0;
   const sceneCapture = trustedScenes.scenes.size
     ? createSceneCapture(root, trustedScenes.scenes, trustedScenes.models)
     : undefined;

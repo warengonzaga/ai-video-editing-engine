@@ -108,7 +108,13 @@ test('range audio previews preserve inactive sidechain windows across APIs and C
     };
     writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
     const originalTimelineFile = readFileSync(timelinePath);
+    const originalProjectHtml = readFileSync(join(projectPath, 'index.html'));
     const full = await renderTimelineAsync(projectPath, timeline, join(root, 'full.mp4'), 'draft', { format: 'mp4' });
+    assert.deepEqual(
+      readFileSync(join(projectPath, 'index.html')),
+      originalProjectHtml,
+      'A full render with temporary sidechain assets must restore the project HTML before cleaning those assets.',
+    );
     const fullRms = decodeRms(full.output, 0.2, 0.8);
     const originalHtml = '<!doctype html><html><body>range-render-project-state</body></html>\n';
     const indexPath = join(projectPath, 'index.html');
