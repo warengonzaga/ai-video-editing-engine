@@ -94,6 +94,10 @@ test('preview session isolates PNG buffers, checks revisions and closes idempote
     ),
     /properties\.text/,
   );
+  const metaPath = join(project, 'meta.json');
+  writeFileSync(metaPath, `${readFileSync(metaPath, 'utf8')}\n`);
+  await assert.rejects(session.frame(0), (error) => error.reason === 'project-dependencies-changed');
+  assert.equal(session.status().cachedStates, 0);
   assert.deepEqual(readFileSync(timelinePath), original);
   await session.close();
   await session.close();

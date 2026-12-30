@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { editTimeline } from '../timeline/edit.mjs';
@@ -83,7 +83,14 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       if (run.visibleClips.length > 1) throw fallbackError('multiple-visible-text-occurrences');
     return candidate;
   };
-  const fingerprint = (value, expectedRuntime = runtime) => {
+  const projectTimelineDigest = await readProjectTimelineDigest(root);
+  const fingerprint = async (value, expectedRuntime = runtime) => {
+    const currentTimelineDigest = await readProjectTimelineDigest(root);
+    if (projectTimelineDigest !== currentTimelineDigest) {
+      stateBuffers.clear();
+      bytes = 0;
+      throw fallbackError('project-timeline-changed');
+    }
     const current = inspectIncrementalRuntime(
       root,
       value,
@@ -135,7 +142,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       destination: join(scratch, 'initial'),
       signal: requestSignal(options),
     });
-    fingerprint(sourceTimeline, runtime);
+    await fingerprint(sourceTimeline, runtime);
     if (captured.physicalExposures !== stateKeys.size) throw fallbackError('incomplete-static-capture');
     for (const key of stateKeys) {
       const run = plan.staticRuns.find((item) => item.stateKey === key);
@@ -144,9 +151,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       const path = files?.[run.start - span.start];
       if (!path) throw fallbackError('incomplete-static-capture');
       const buffer = await readFile(path);
-      const rgba = decodePngRgba(buffer);
-      if (rgba.length !== sourceTimeline.project.width * sourceTimeline.project.height * 4)
-        throw fallbackError('invalid-captured-png');
+      verifyCapturedPng(buffer, sourceTimeline.project.width, sourceTimeline.project.height);
       if (bytes + buffer.length > MAX_BYTES) throw fallbackError('memory-limit');
       stateBuffers.set(key, Buffer.from(buffer));
       bytes += buffer.length;
@@ -174,7 +179,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           const run = plan.staticRuns.find((item) => frameIndex >= item.start && frameIndex < item.end);
           const data = stateBuffers.get(run?.stateKey);
           if (!data) throw fallbackError('state-not-retained');
-          fingerprint(sourceTimeline);
+          await fingerprint(sourceTimeline);
           signal?.throwIfAborted();
           hits++;
           touch();
@@ -202,6 +207,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
         try {
           if (request.expectedRevision !== revision) throw staleRevision();
           signal?.throwIfAborted();
+          await fingerprint(sourceTimeline);
           if (
             operation?.type !== 'set-overlay' ||
             !operation.properties ||
@@ -210,7 +216,8 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           )
             throw new TypeError('Preview sessions only accept set-overlay operations with properties.text.');
           const nextTimeline = editTimeline(sourceTimeline, operation, { projectPath: root });
-          const nextSnapshot = join(scratch, `snapshot-${timelineFingerprint(nextTimeline)}`);
+          const updateToken = `${timelineFingerprint(nextTimeline)}-${randomUUID()}`;
+          const nextSnapshot = join(scratch, `snapshot-${updateToken}`);
           await createProjectSnapshot(root, nextTimeline, nextSnapshot);
           const nextRuntime = inspectIncrementalRuntime(
             root,
@@ -237,7 +244,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           );
           if (missing.size) {
             const reuseFiles = new Map();
-            const reuseDir = join(scratch, `reuse-${timelineFingerprint(nextTimeline)}`);
+            const reuseDir = join(scratch, `reuse-${updateToken}`);
             await mkdir(reuseDir, { recursive: true, mode: 0o700 });
             for (const [key, buffer] of nextBuffers) {
               const path = join(reuseDir, `${key}.png`);
@@ -250,7 +257,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
               spans,
               plan: nextPlan,
               snapshotProject: nextSnapshot,
-              destination: join(scratch, `update-${timelineFingerprint(nextTimeline)}`),
+              destination: join(scratch, `update-${updateToken}`),
               signal,
               reuseFiles,
             });
@@ -261,13 +268,13 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
               const path = captured.filesBySpan.get(span.key)?.[run.start - span.start];
               if (!path) throw fallbackError('incomplete-static-capture');
               const buffer = await readFile(path);
-              decodePngRgba(buffer);
+              verifyCapturedPng(buffer, nextTimeline.project.width, nextTimeline.project.height);
               nextBuffers.set(key, buffer);
             }
           }
           const nextBytes = [...nextBuffers.values()].reduce((sum, buffer) => sum + buffer.length, 0);
           if (nextBuffers.size > MAX_STATES || nextBytes > MAX_BYTES) throw fallbackError('memory-limit');
-          fingerprint(nextTimeline, nextRuntime);
+          await fingerprint(nextTimeline, nextRuntime);
           signal?.throwIfAborted();
           stateBuffers = nextBuffers;
           bytes = nextBytes;
@@ -317,4 +324,29 @@ function requestSignal(options = {}) {
 }
 function combineSignal(left, right) {
   return right ? AbortSignal.any([left, right]) : left;
+}
+async function readProjectTimelineDigest(projectPath) {
+  const path = join(projectPath, 'timeline.json');
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink()) return 'unsafe';
+    return createHash('sha256')
+      .update(await readFile(path))
+      .digest('hex');
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'missing';
+    throw error;
+  }
+}
+function verifyCapturedPng(buffer, width, height) {
+  if (
+    buffer.length < 24 ||
+    !buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
+    buffer.toString('ascii', 12, 16) !== 'IHDR' ||
+    buffer.readUInt32BE(16) !== width ||
+    buffer.readUInt32BE(20) !== height
+  )
+    throw fallbackError('invalid-captured-png-dimensions');
+  const rgba = decodePngRgba(buffer);
+  if (rgba.length !== width * height * 4) throw fallbackError('invalid-captured-png');
 }
