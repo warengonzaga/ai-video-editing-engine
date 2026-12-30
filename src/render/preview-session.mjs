@@ -19,6 +19,7 @@ const MAX_IDLE_MS = 60_000;
 export async function createPreviewSession(projectPath, timeline, options = {}) {
   if (typeof projectPath !== 'string' || !projectPath) throw new TypeError('projectPath must be a non-empty path.');
   if (!timeline || typeof timeline !== 'object') throw new TypeError('timeline must be an object.');
+  const initializationSignal = requestSignal(options);
   const idleTimeoutMs = options.idleTimeoutMs ?? MAX_IDLE_MS;
   if (!Number.isSafeInteger(idleTimeoutMs) || idleTimeoutMs < 1 || idleTimeoutMs > MAX_IDLE_MS)
     throw new RangeError(`idleTimeoutMs must be an integer from 1 to ${MAX_IDLE_MS}.`);
@@ -129,6 +130,7 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
     return current;
   };
   try {
+    initializationSignal?.throwIfAborted();
     projectTimelineDigest = await readProjectTimelineDigest(root);
     runtime = inspectIncrementalRuntime(
       root,
@@ -146,8 +148,11 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
     if (!runtime.available) throw fallbackError(runtime.reason ?? 'runtime-unavailable');
     const sourceManifest = await projectSnapshotManifest(root, sourceTimeline);
     const initialSnapshot = join(scratch, 'snapshot');
-    await createProjectSnapshot(root, sourceTimeline, initialSnapshot);
+    await createProjectSnapshot(root, sourceTimeline, initialSnapshot, {
+      assertActive: () => initializationSignal?.throwIfAborted(),
+    });
     await verifySnapshot(root, sourceTimeline, initialSnapshot, sourceManifest, projectTimelineDigest);
+    initializationSignal?.throwIfAborted();
     plan = buildPlan(sourceTimeline);
     const stateKeys = new Set(plan.staticRuns.map((run) => run.stateKey));
     const captured = await captureTimelineStaticStates({
@@ -156,9 +161,10 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       plan,
       snapshotProject: initialSnapshot,
       destination: join(scratch, 'initial'),
-      signal: requestSignal(options),
+      signal: initializationSignal,
     });
     await fingerprint(sourceTimeline, runtime);
+    initializationSignal?.throwIfAborted();
     await verifySnapshot(root, sourceTimeline, initialSnapshot, sourceManifest, projectTimelineDigest);
     if (captured.physicalExposures !== stateKeys.size) throw fallbackError('incomplete-static-capture');
     for (const key of stateKeys) {
@@ -184,11 +190,12 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
 
   return Object.freeze({
     async frame(frameIndex, request = {}) {
+      const requestAbort = requestSignal(request);
       return enqueue(async () => {
         assertOpen();
         const controller = new AbortController();
         activeController = controller;
-        const signal = combineSignal(controller.signal, requestSignal(request));
+        const signal = combineSignal(controller.signal, requestAbort);
         try {
           if (!Number.isSafeInteger(frameIndex) || frameIndex < 0 || frameIndex >= plan.frameCount)
             throw new RangeError('frameIndex must be an in-range non-negative integer.');
@@ -216,11 +223,12 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
       });
     },
     async update(operation, request = {}) {
+      const requestAbort = requestSignal(request);
       return enqueue(async () => {
         assertOpen();
         const controller = new AbortController();
         activeController = controller;
-        const signal = combineSignal(controller.signal, requestSignal(request));
+        const signal = combineSignal(controller.signal, requestAbort);
         try {
           if (request.expectedRevision !== revision) throw staleRevision();
           signal?.throwIfAborted();
@@ -238,7 +246,9 @@ export async function createPreviewSession(projectPath, timeline, options = {}) 
           const nextSnapshot = join(transaction, 'snapshot');
           try {
             const sourceManifest = await projectSnapshotManifest(root, nextTimeline);
-            await createProjectSnapshot(root, nextTimeline, nextSnapshot);
+            await createProjectSnapshot(root, nextTimeline, nextSnapshot, {
+              assertActive: () => signal?.throwIfAborted(),
+            });
             await verifySnapshot(root, nextTimeline, nextSnapshot, sourceManifest, projectTimelineDigest);
             const nextRuntime = inspectIncrementalRuntime(
               root,

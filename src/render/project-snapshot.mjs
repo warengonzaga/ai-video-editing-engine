@@ -14,12 +14,14 @@ export async function createProjectSnapshot(sourcePath, timeline, destinationRoo
     if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Project ${filename} is not a regular file.`);
     await copyFile(source, join(destination, filename));
   }
+  control.assertActive?.();
   const gsapSource = join(sourceRoot, 'assets', 'gsap.min.js');
   const gsapInfo = await lstat(gsapSource);
   if (!gsapInfo.isFile() || gsapInfo.isSymbolicLink())
     throw new Error('Project GSAP runtime is unavailable or unsafe.');
   await mkdir(join(destination, 'assets'), { recursive: true, mode: 0o700 });
   await copyFile(gsapSource, join(destination, 'assets', 'gsap.min.js'));
+  control.assertActive?.();
   for (const asset of timeline.assets ?? []) {
     control.assertActive?.();
     if (!(timeline.tracks ?? []).some((track) => track.clips.some((clip) => clip.assetId === asset.id))) continue;
