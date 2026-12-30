@@ -85,6 +85,7 @@ export {
 export { createPreviewSession } from './render/preview-session.mjs';
 export { probeSceneWebgl } from './scene/doctor.mjs';
 export { planSceneReach } from './scene/reach.mjs';
+export { resolveSceneRig, validateSceneRig } from './scene/rig.mjs';
 export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';
 export { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 export { assembleEditedTimeline, renderEditedProject, renderEditedProjectAsync } from './timeline/assemble.mjs';

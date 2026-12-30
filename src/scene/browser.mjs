@@ -6,6 +6,7 @@ export function registerScenes(
   createSceneControls,
   sampleSceneChannel,
   sampleCameraPath,
+  createBrowserRig,
 ) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
@@ -35,6 +36,7 @@ export function registerScenes(
     let authored;
     let sceneModels;
     let controls;
+    let browserRig;
     let disposed = false;
     const blockerTransformState = new Map();
 
@@ -68,11 +70,13 @@ export function registerScenes(
           sampleSceneChannel,
           sampleCameraPath,
         );
+        if (instance.rig) browserRig = createBrowserRig(THREE, scene, instance.rig, controls.bindControl);
         authored = await module.createScene({
           THREE,
           scene,
           camera,
           parameters: Object.freeze(instance.parameters),
+          rig: browserRig,
           bindControl: controls.bindControl,
           loadModel(name) {
             if (sceneModels) return sceneModels.loadModel(name);
@@ -84,6 +88,7 @@ export function registerScenes(
           return;
         }
         controls.finishSetup(sceneModels);
+        browserRig?.assertIntegrity();
         checkContext();
         if (typeof authored?.renderAt !== 'function' || typeof authored.dispose !== 'function')
           throw new TypeError('createScene must return renderAt and dispose functions.');
@@ -104,9 +109,11 @@ export function registerScenes(
           controls.restore();
           sceneModels?.seek(sourceTime);
           await authored.renderAt(sourceTime, signal);
+          browserRig?.assertIntegrity();
           if (signal.aborted) return;
           checkContext();
           controls.apply(sourceTime);
+          browserRig?.assertIntegrity();
           renderer.render(scene, camera);
           checkContext();
           const observation = config.sceneObservations?.[instance.id];

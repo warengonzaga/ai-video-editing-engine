@@ -125,6 +125,20 @@ export function getEngineCapabilities(options = {}) {
       browserRuntime: { available: null, checked: false, checkCommand: 'aivee doctor' },
     },
     media: {
+      sceneRig: {
+        available: true,
+        schemaVersion: 1,
+        maximumBytes: 65536,
+        maximumJoints: 64,
+        maximumLandmarks: 32,
+        maximumMaterialSlots: 16,
+        maximumAppearances: 16,
+        maximumExpressions: 16,
+        appearance: 'material values only; selected per scene occurrence',
+        attachments: 'distinct authored Three.js Object3D instances on fixed pivots',
+        controls: 'existing object quaternion controls; non-root offsets and unit scales are fixed',
+        limitations: ['no skinned GLB retargeting', 'no general inverse kinematics'],
+      },
       sceneCameraPath: {
         available: true,
         channel: 'scene3d.keyframes.camera.path',

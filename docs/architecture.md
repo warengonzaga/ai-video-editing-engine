@@ -486,3 +486,12 @@ shot and reset camera-motion derivatives. `sceneCamera` proof reuses the scene
 browser sampler and records measured camera world pose, lens state, and
 frame-based motion metrics alongside the existing decoded frame proof. It
 does not alter the renderer or add a second capture pipeline.
+
+An optional project-local rig definition is validated with its scene source
+and contributes its bytes to the trusted source digest. Capture builds a fresh
+Three.js pivot hierarchy for each occurrence, binds joint quaternion controls
+through the existing scene-control adapter, and exposes attachment,
+appearance, and expression helpers to authored scene code. The browser checks
+that non-root parentage, offsets, and unit scale remain fixed. Appearance
+selection remains an occurrence parameter; presets contain material values
+only and do not replace authored geometry or animation.

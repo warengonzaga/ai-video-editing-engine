@@ -3,6 +3,7 @@ import { frameRateNumber } from '../media/frame-rate.mjs';
 import { fingerprintSceneRevision } from '../scene/capture.mjs';
 import { assertSceneChannel, validateSceneChannels } from '../scene/controls.mjs';
 import { readTimelineModels } from '../scene/model-bindings.mjs';
+import { resolveSceneRig } from '../scene/rig.mjs';
 import { readScene3d, resolveSceneParameters, validateParameterOverrides } from '../scene/sources.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
@@ -1063,9 +1064,10 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
     if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
     validateParameterOverrides(operation.parameters, `Clip ${clipId}`);
     if (!Object.keys(operation.parameters).length) throw new TypeError('Supply at least one scene parameter.');
-    const { descriptor } = readScene3d(projectPath, clip.scene3d.source);
+    const { descriptor, rig } = readScene3d(projectPath, clip.scene3d.source);
     const overrides = { ...clip.scene3d.parameters, ...operation.parameters };
-    resolveSceneParameters(descriptor.parameters, overrides);
+    const parameters = resolveSceneParameters(descriptor.parameters, overrides);
+    if (rig) resolveSceneRig(rig, descriptor, parameters);
     clip.scene3d.parameters = overrides;
     return validateTimeline(next);
   }
