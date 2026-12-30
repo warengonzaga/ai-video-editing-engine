@@ -252,6 +252,7 @@ try {
         for (let index = 0; index < unchangedFrames.length; index++) {
           const neighborAt = performance.now();
           const neighbor = await session.frame(unchangedFrames[index], { expectedRevision: revision });
+          assert.equal(neighbor.timing.rendererLaunches, 0);
           assert.deepEqual(neighbor.png, await referencePng(unchangedFrames[index]));
           editNeighborMs.push(performance.now() - neighborAt);
         }
@@ -260,7 +261,10 @@ try {
       const retainedBytes = session.status().bytes;
       const capturesBeforeStress = session.status().captures;
       const stressStart = performance.now();
-      for (let request = 0; request < 100; request++) await session.frame(selected[request % selected.length]);
+      for (let request = 0; request < 100; request++) {
+        const repeated = await session.frame(selected[request % selected.length]);
+        assert.equal(repeated.timing.rendererLaunches, 0);
+      }
       const stress100Ms = performance.now() - stressStart;
       const afterStress = session.status();
       assert.equal(afterStress.hits, selected.length + 12 + 100);
