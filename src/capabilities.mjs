@@ -125,6 +125,16 @@ export function getEngineCapabilities(options = {}) {
       browserRuntime: { available: null, checked: false, checkCommand: 'aivee doctor' },
     },
     media: {
+      sceneCameraPath: {
+        available: true,
+        channel: 'scene3d.keyframes.camera.path',
+        operation: 'set-scene-keyframes',
+        maxKeys: 256,
+        timing: 'absolute scene source seconds',
+        interpolation: 'shot-local shape-preserving cubic Hermite; two-key segments are linear',
+        cuts: 'explicit path key cut flag',
+        focusDistance: 'recorded on the native camera; no depth-of-field effect',
+      },
       assetIngest: {
         available: ffmpeg.available && ffprobe.available,
         batchRegistration: true,
@@ -444,6 +454,20 @@ export function getEngineCapabilities(options = {}) {
             'named object ambiguity and unsupported transforms are reported unobservable',
             'frustum and ray tests do not establish decoded-pixel visibility',
             'no general collision or arbitrary skeletal IK',
+          ],
+        },
+        sceneCamera: {
+          available: frameProofAvailable,
+          schemaVersion: 1,
+          maxFrames: 300,
+          samples:
+            'actual native camera world transform, quaternion, field of view, and focus distance after each rendered scene frame',
+          metrics: ['world speed', 'world acceleration', 'world jerk', 'angular speed'],
+          cutHandling: 'explicit authored path cuts or proof annotations reset derivative history',
+          limitations: [
+            'focus distance is recorded; depth-of-field rendering is not provided',
+            'motion metrics do not infer artistic intent or camera subject framing',
+            'authored scene code executes in the configured proof browser',
           ],
         },
         browser: {

@@ -315,6 +315,28 @@ frame. Review `passed`, coverage, reason codes and worst-frame evidence; the
 command exits 1 on measured failure or incomplete required coverage. This is
 not decoded-pixel visibility, general collision detection or general IK.
 
+For camera path authoring, declare `camera.defaults.path` as the camera's
+only property and edit `scene3d.keyframes.camera.path` with
+`set-scene-keyframes`. Use complete world-space position/look-at and lens
+poses, a first key at source time zero, and explicit `cut: true` keys for shot
+boundaries. Roll is continuous degrees around the local optical axis; 350 to
+370 degrees is a 20 degree turn. The shot-local shape-preserving cubic
+interpolator smooths velocity at ordinary knots, but not acceleration or jerk.
+`focusDistance` is recorded but does not enable depth-of-field. Inspect the
+evaluated `path` value at the exact source time before capture.
+
+For camera motion QA, add `sceneCamera` to the external Frame Proof options.
+Supply explicit limits for world speed, acceleration, jerk and angular speed;
+give intentional fast moves explicit replacement limits and a reason. The
+proof samples each requested frame and at most three preceding frames for
+derivative context, then reports violations by ending project frame. Authored
+path cuts are authoritative; legacy camera cuts may be annotated as
+`cutFrames`. Review measured values and suggested frames, and keep geometric
+seek repeats distinct from decoded PNG range replays. `focusDistance` does
+not produce blur, and camera motion QA does not assess subject visibility or
+composition quality. See the [Frame Proof guide](../../docs/frame-proof.md)
+for complete request examples and limits.
+
 ## Render native 3D scenes
 
 Run `aivee scene init <project> <id>` to scaffold a local Three.js scene and

@@ -1,9 +1,11 @@
+import { sampleCameraPath, validateCameraPath } from './camera-path.mjs';
+
 const MAX_TARGETS = 32;
 const MAX_KEYS = 1024;
 const MAX_OCCURRENCE_KEYS = 8192;
 const identifier = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const properties = {
-  camera: ['position', 'lookAt', 'fov'],
+  camera: ['position', 'lookAt', 'fov', 'path'],
   ambientLight: ['color', 'intensity'],
   directionalLight: ['color', 'intensity', 'position'],
   object: ['position', 'quaternion', 'scale', 'visible'],
@@ -26,6 +28,14 @@ const validValue = {
   quaternion: (value) => vector(value, 4) && value.some((component) => component !== 0),
   scale: (value) => vector(value, 3),
   visible: (value) => typeof value === 'boolean',
+  path: (value) => {
+    try {
+      validateCameraPath([{ time: 0, value }], 'camera default');
+      return true;
+    } catch {
+      return false;
+    }
+  },
 };
 
 export function validateSceneControls(controls, label) {
@@ -51,6 +61,11 @@ export function validateSceneControls(controls, label) {
       if (!properties[control.kind].includes(property) || !validValue[property](value))
         throw new TypeError(`${label} has an invalid default for ${control.id}.${property}.`);
     }
+    if (control.kind === 'camera' && Object.hasOwn(control.defaults, 'path')) {
+      if (Object.keys(control.defaults).length !== 1)
+        throw new TypeError(`${label} camera path must be the camera's only declared property.`);
+      validateCameraPath([{ time: 0, value: control.defaults.path }], label);
+    }
   }
 }
 
@@ -64,6 +79,13 @@ export function validateSceneKeyframes(keyframes, label) {
     for (const [property, keys] of Object.entries(channels)) {
       if (!Object.hasOwn(validValue, property) || !Array.isArray(keys) || keys.length > MAX_KEYS)
         throw new TypeError(`${label} ${target}.${property} must be a supported channel of at most ${MAX_KEYS} keys.`);
+      if (property === 'path') {
+        validateCameraPath(keys, `${label} ${target}.${property}`);
+        count += keys.length;
+        if (count > MAX_OCCURRENCE_KEYS)
+          throw new TypeError(`${label} exceeds ${MAX_OCCURRENCE_KEYS} scene keyframes per occurrence.`);
+        continue;
+      }
       count += keys.length;
       if (count > MAX_OCCURRENCE_KEYS)
         throw new TypeError(`${label} exceeds ${MAX_OCCURRENCE_KEYS} scene keyframes per occurrence.`);
@@ -101,6 +123,13 @@ export function validateSceneChannels(controls, keyframes, label) {
     for (const property of Object.keys(channels)) assertSceneChannel(controls, target, property, label);
   }
   const camera = controls.find(({ kind }) => kind === 'camera')?.defaults;
+  if (camera && Object.hasOwn(camera, 'path')) {
+    const channels = keyframes.camera ?? {};
+    if (Object.keys(channels).some((property) => property !== 'path'))
+      throw new TypeError(`${label} cannot mix camera path and legacy camera keyframe channels.`);
+    validateCameraPath(channels.path ?? [], label);
+    return;
+  }
   if (!camera?.position || !camera.lookAt) return;
   const position = keyframes.camera?.position ?? [];
   const lookAt = keyframes.camera?.lookAt ?? [];
@@ -146,6 +175,8 @@ export function validateSceneChannels(controls, keyframes, label) {
       throw invalidDirection();
   }
 }
+
+export { sampleCameraPath };
 
 // Also serialized into the browser capture. Keep it independent of module scope.
 export function sampleSceneChannel(property, fallback, keys, time) {

@@ -1999,6 +1999,54 @@ objects and GLB roots, with skeletal poses left to embedded animation. An
 embedded animation and a declared control must address different properties on
 the same object. Capture checks the bindings before drawing.
 
+The camera may instead declare a `path` as its only property. Each pose has
+world-space `position` and `lookAt`, vertical `fov` in degrees, positive
+`focusDistance`, and continuous `rollDegrees` around the camera's local optical
+axis. The path default is a complete pose, like this:
+
+```json
+{
+  "id": "camera",
+  "kind": "camera",
+  "defaults": {
+    "path": {
+      "position": [0, 1.6, 6],
+      "lookAt": [0, 1, 0],
+      "fov": 45,
+      "focusDistance": 6,
+      "rollDegrees": 0
+    }
+  }
+}
+```
+
+Store keys in `scene3d.keyframes.camera.path` with the existing
+`set-scene-keyframes` operation. The first key is at source time zero; key
+times are finite, nonnegative and strictly increasing. A key marked
+`"cut": true` begins a new shot. The previous pose holds until the cut and the
+new pose starts there. A path supports up to 256 keys. Do not mix `path` with
+legacy camera channels. A roll change from 350 to 370 degrees is a continuous
+20 degree turn. Shot-local shape-preserving cubic Hermite interpolation smooths
+velocity at ordinary internal knots; two-key shots are linear, one-key shots
+hold, and acceleration or jerk is not guaranteed continuous. Camera inspection
+returns the same evaluated pose used by rendering. `focusDistance` is recorded
+on the camera but does not create depth-of-field blur.
+
+```json
+{
+  "type": "set-scene-keyframes",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "target": "camera",
+  "property": "path",
+  "keyframes": [
+    { "time": 0, "value": { "position": [0, 1.6, 6], "lookAt": [0, 1, 0], "fov": 45, "focusDistance": 6, "rollDegrees": 0 } },
+    { "time": 1, "value": { "position": [1, 1.6, 5], "lookAt": [1, 1, 0], "fov": 42, "focusDistance": 5, "rollDegrees": 2 } },
+    { "time": 2, "value": { "position": [-3, 2, 4], "lookAt": [2, 1, 0], "fov": 50, "focusDistance": 6.4, "rollDegrees": 0 }, "cut": true }
+  ]
+}
+```
+
 Positions and scales are three-component vectors in Three.js's right-handed
 Y-up coordinate system. The engine normalizes `[x,y,z,w]` quaternions. Use
 six-digit sRGB hex colors and nonnegative intensities. Field of view must be
@@ -2036,7 +2084,8 @@ inpoint and project frame rate. Each seek restores declared defaults, seeks any
 embedded animation, runs authored `renderAt`, then applies the declared values.
 They use the default before the first key and hold after the last. Numeric and
 vector curves are linear, colors interpolate in linear RGB, quaternions follow
-the shortest arc, and visibility steps at each key.
+the shortest arc, and visibility steps at each key. Camera `path` is the
+exception and follows its source-time interpolation and explicit cut rules.
 
 Save a query like this and run
 `aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent

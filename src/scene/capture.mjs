@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { probeWebgl, registerScenes } from './browser.mjs';
 import { createSceneControls } from './browser-controls.mjs';
 import { createBrowserModels } from './browser-models.mjs';
+import { sampleCameraPath } from './camera-path.mjs';
 import { sampleSceneChannel } from './controls.mjs';
 import { readTimelineModels } from './model-bindings.mjs';
 import { readTimelineScenes, resolveSceneParameters, sceneError, threeRuntime } from './sources.mjs';
@@ -31,11 +32,13 @@ const browserBootstrap = registerScenes.toString();
 const modelBootstrap = createBrowserModels.toString();
 const controlsBootstrap = createSceneControls.toString();
 const samplerBootstrap = sampleSceneChannel.toString();
+const cameraPathSamplerBootstrap = sampleCameraPath.toString();
 const adapterSha256 = createHash('sha256')
   .update(browserBootstrap)
   .update(probeWebgl.toString())
   .update(controlsBootstrap)
   .update(samplerBootstrap)
+  .update(cameraPathSamplerBootstrap)
   .digest('hex');
 const loaderSha256 = threeRuntime.gltfLoader.sha256;
 
@@ -143,7 +146,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
       });
       return { id, wipe: wipeIn ?? wipeOut };
     },
-    script(width, height, sceneContacts) {
+    script(width, height, sceneObservations) {
       const config = JSON.stringify({
         width,
         height,
@@ -151,9 +154,9 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         modules: modules.map(({ bytes }) => bytes.toString('base64')),
         instances,
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
-        ...(sceneContacts ? { sceneContacts } : {}),
+        ...(sceneObservations ? { sceneObservations } : {}),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap});</script>`;
     },
     write(html) {
       for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {
