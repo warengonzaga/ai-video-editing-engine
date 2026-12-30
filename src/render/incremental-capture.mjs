@@ -22,12 +22,10 @@ export async function captureIncremental(context, plan, store, control) {
   let cacheBytes = 0;
   const stageTimes = { cacheVerifyMs: 0, captureMs: 0, commitMs: 0, assemblyMs: 0 };
   try {
-    snapshotProject = await createProjectSnapshot(
-      context.projectPath,
-      context.timeline,
-      join(staging, 'project'),
-      control,
-    );
+    snapshotProject = await createProjectSnapshot(context.projectPath, context.timeline, join(staging, 'project'), {
+      ...control,
+      onInvalid: (message) => incrementalError('unsupported-profile', message),
+    });
     await store.prune();
     const missesToCapture = [];
     for (const [spanIndex, span] of plan.spans.entries()) {
