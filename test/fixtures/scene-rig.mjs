@@ -16,9 +16,29 @@ export function createScene({ THREE, scene, camera, rig }) {
   camera.position.set(0, 0, 4);
   camera.lookAt(0, 0, 0);
   const material = new THREE.MeshBasicMaterial({ color: rig.materials.jacket });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.2), material);
-  rig.attach('arm', mesh);
-  return { renderAt() {}, dispose() { material.dispose(); } };
+  const upperGeometry = new THREE.BoxGeometry(0.4, 0.12, 0.12);
+  const upperArm = new THREE.Mesh(upperGeometry, material);
+  upperArm.position.x = 0.2;
+  rig.attach('arm', upperArm);
+  const palmGeometry = new THREE.BoxGeometry(0.16, 0.12, 0.18);
+  const palm = new THREE.Mesh(palmGeometry, material);
+  rig.attach('hand', palm);
+  const gripMaterial = new THREE.MeshBasicMaterial({ color: '#ffc107' });
+  const handleGeometry = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+  const handle = new THREE.Mesh(handleGeometry, gripMaterial);
+  handle.name = 'handle';
+  handle.position.set(0.8, 0, 0);
+  scene.add(handle);
+  return {
+    renderAt() {},
+    dispose() {
+      upperGeometry.dispose();
+      palmGeometry.dispose();
+      handleGeometry.dispose();
+      material.dispose();
+      gripMaterial.dispose();
+    },
+  };
 }
 `;
 
@@ -59,8 +79,9 @@ export async function renderSceneRigSmoke(root, fps = 30) {
         joints: [
           { id: 'root', parent: null, offset: [0, 0, 0], restQuaternion: [0, 0, 0, 1] },
           { id: 'arm', parent: 'root', offset: [0.4, 0, 0], restQuaternion: [0, 0, 0, 1] },
+          { id: 'hand', parent: 'arm', offset: [0.4, 0, 0], restQuaternion: [0, 0, 0, 1] },
         ],
-        landmarks: [{ id: 'wrist', joint: 'arm', point: [0.4, 0, 0] }],
+        landmarks: [{ id: 'wrist', joint: 'hand', point: [0, 0, 0] }],
         materialSlots: ['jacket'],
         appearances: [
           { id: 'copper', materials: { jacket: '#e53935' } },
@@ -79,6 +100,7 @@ export async function renderSceneRigSmoke(root, fps = 30) {
   descriptor.controls = [
     { id: 'root', kind: 'object', defaults: { quaternion: [0, 0, 0, 1] } },
     { id: 'arm', kind: 'object', defaults: { quaternion: [0, 0, 0, 1] } },
+    { id: 'hand', kind: 'object', defaults: { quaternion: [0, 0, 0, 1] } },
   ];
   writeFileSync(descriptorPath, `${JSON.stringify(descriptor, null, 2)}\n`);
   const timeline = createProjectTimeline(project);
@@ -109,4 +131,59 @@ export async function renderSceneRigSmoke(root, fps = 30) {
   assert.ok(redPixels > 100, `Copper appearance rendered ${redPixels} red pixels.`);
   assert.ok(bluePixels > 100, `Indigo appearance rendered ${bluePixels} blue pixels.`);
   assert.ok(proof.after.contactSheet);
+
+  const contactOptions = (clipId, startFrame, endFrameExclusive, gripPoint = [0, 0, 0]) => ({
+    frames: [clipId === 'copper-shot' ? 2 : 14],
+    trustedSceneDigests: [inspectScene3d(project, 'courier').sourceDigest],
+    sceneContacts: {
+      schemaVersion: 1,
+      trackId: 'overlay-main',
+      clipId,
+      landmarks: [
+        { id: 'wrist', object: 'wrist', point: [0, 0, 0] },
+        { id: 'grip', object: 'handle', point: gripPoint },
+      ],
+      contacts: [
+        {
+          id: 'neutral-grip',
+          startFrame,
+          endFrameExclusive,
+          points: ['wrist'],
+          target: 'grip',
+          expectedRelativeQuaternion: [0, 0, 0, 1],
+          maxAngleDegrees: 0.1,
+          maxWorldError: 1e-5,
+          maxDriftPx: 0.1,
+          requireInFrame: true,
+        },
+      ],
+    },
+  });
+  const copperContact = await createFrameProof(
+    project,
+    timeline,
+    join(root, `scene-rig-copper-contact-${suffix}`),
+    contactOptions('copper-shot', 0, 8),
+  );
+  const indigoContact = await createFrameProof(
+    project,
+    timeline,
+    join(root, `scene-rig-indigo-contact-${suffix}`),
+    contactOptions('indigo-shot', 12, 20),
+  );
+  assert.equal(copperContact.passed, true, JSON.stringify(copperContact.after.sceneContacts));
+  assert.equal(indigoContact.passed, true, JSON.stringify(indigoContact.after.sceneContacts));
+  for (const report of [copperContact.after.sceneContacts, indigoContact.after.sceneContacts]) {
+    assert.equal(report.contacts[0].checkedFrames, 8);
+    assert.equal(report.contacts[0].worstWorldError.value, 0);
+    assert.equal(report.contacts[0].worstAngle.value, 0);
+  }
+  const badContact = await createFrameProof(
+    project,
+    timeline,
+    join(root, `scene-rig-bad-contact-${suffix}`),
+    contactOptions('indigo-shot', 12, 20, [0.1, 0, 0]),
+  );
+  assert.equal(badContact.passed, false);
+  assert.equal(badContact.after.sceneContacts.contacts[0].firstFailure.reason, 'world-error');
 }

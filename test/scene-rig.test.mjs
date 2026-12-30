@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -11,13 +11,15 @@ import {
   createVideoProject,
   editTimeline,
   inspectScene3d,
+  openProjectPackage,
   resolveSceneRig,
+  saveProjectPackage,
   validateSceneRig,
 } from '../src/index.mjs';
 import { createSceneControls } from '../src/scene/browser-controls.mjs';
 import { createBrowserRig } from '../src/scene/browser-rig.mjs';
 import { sampleSceneChannel } from '../src/scene/controls.mjs';
-import { threeRuntime } from '../src/scene/sources.mjs';
+import { readScene3d, threeRuntime } from '../src/scene/sources.mjs';
 
 const validRig = () => ({
   schemaVersion: 1,
@@ -46,6 +48,9 @@ test('scene rig validates bounded hierarchy, slots and appearance data', () => {
     { ...validRig(), joints: [validRig().joints[0], { ...validRig().joints[1], parent: 'missing' }] },
     { ...validRig(), joints: [validRig().joints[0], { ...validRig().joints[1], offset: [0, 0, 0] }] },
     { ...validRig(), appearances: [{ id: 'bad', materials: { jacket: 'red' } }] },
+    { ...validRig(), unexpected: true },
+    { ...validRig(), landmarks: [{ id: 'wrist', joint: 'unknown', point: [0, 0, 0] }] },
+    { ...validRig(), expressions: ['smile', 'smile'] },
   ])
     assert.throws(() => validateSceneRig(bad), TypeError);
 });
@@ -86,6 +91,15 @@ test('scene descriptor loads local rig bytes into trusted digest and inspect met
   assert.equal(resolved.expressions.smile, 0.5);
   assert.throws(
     () =>
+      resolveSceneRig(
+        first.rig,
+        { ...first.descriptor, parameters: { smile: { type: 'string' } } },
+        { appearance: 'copper' },
+      ),
+    /must name a declared numeric scene parameter/,
+  );
+  assert.throws(
+    () =>
       editTimeline(
         timeline,
         {
@@ -100,6 +114,87 @@ test('scene descriptor loads local rig bytes into trusted digest and inspect met
   );
   writeFileSync(join(project, 'scenes/wide/character.rig.json'), JSON.stringify({ ...validRig(), id: 'changed' }));
   assert.notEqual(inspectScene3d(project, 'scenes/wide/scene.json').sourceDigest, first.sourceDigest);
+});
+
+test('rig dependencies stay included and load from portable project archives', async (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-rig-portable-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = createVideoProject(root, 'portable-rig', { width: 320, height: 180, fps: 30, durationSeconds: 2 });
+  const scene = createScene3d(project, 'wide');
+  const descriptorPath = join(project, scene.source);
+  const descriptor = JSON.parse(readFileSync(descriptorPath, 'utf8'));
+  descriptor.rig = 'character.rig.json';
+  descriptor.parameters = {
+    appearance: { type: 'string', default: 'copper', maxLength: 64 },
+    smile: { type: 'number', default: 0, min: 0, max: 1 },
+  };
+  descriptor.controls = validRig().joints.map(({ id, restQuaternion }) => ({
+    id,
+    kind: 'object',
+    defaults: { quaternion: restQuaternion },
+  }));
+  const rigPath = join(project, 'scenes/wide/character.rig.json');
+  writeFileSync(rigPath, JSON.stringify(validRig()));
+  writeFileSync(descriptorPath, JSON.stringify(descriptor));
+  writeFileSync(join(project, 'scenes/wide/close.json'), `${JSON.stringify(descriptor)}\n`);
+  assert.equal(inspectScene3d(project, 'scenes/wide/close.json').rigSha256, inspectScene3d(project, 'wide').rigSha256);
+  const timeline = createProjectTimeline(project);
+  timeline.tracks[2].clips.push({
+    id: 'wide',
+    timelineStart: 0,
+    durationSeconds: 1,
+    scene3d: { source: scene.source, parameters: { appearance: 'indigo' } },
+  });
+  writeFileSync(join(project, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
+  const before = inspectScene3d(project, 'wide');
+  const archive = join(root, 'portable-rig.aivee');
+  await saveProjectPackage(project, archive);
+  const { projectPath: reopened } = await openProjectPackage(archive, 'reopened-rig', { projectsDirectory: root });
+  const after = inspectScene3d(reopened, 'wide');
+  assert.equal(after.rig.id, 'courier');
+  assert.equal(after.rigSha256, before.rigSha256);
+  assert.equal(after.sourceDigest, before.sourceDigest);
+  assert.equal(after.resolvedRig.appearanceId, 'copper');
+  assert.equal(
+    JSON.parse(readFileSync(join(reopened, 'timeline.json'), 'utf8')).tracks[2].clips[0].scene3d.parameters.appearance,
+    'indigo',
+  );
+});
+
+test('rig source rejects omitted and symlinked dependencies and mismatched controls', (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'aivee-rig-negative-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = createVideoProject(root, 'negative-rig', { width: 320, height: 180, fps: 30, durationSeconds: 2 });
+  const scene = createScene3d(project, 'wide');
+  const descriptorPath = join(project, scene.source);
+  const descriptor = JSON.parse(readFileSync(descriptorPath, 'utf8'));
+  descriptor.rig = 'character.rig.json';
+  descriptor.parameters = {
+    appearance: { type: 'string', default: 'copper', maxLength: 64 },
+    smile: { type: 'number', default: 0, min: 0, max: 1 },
+  };
+  descriptor.controls = validRig().joints.map(({ id, restQuaternion }) => ({
+    id,
+    kind: 'object',
+    defaults: { quaternion: restQuaternion },
+  }));
+  const rigPath = join(project, 'scenes/wide/character.rig.json');
+  writeFileSync(rigPath, JSON.stringify(validRig()));
+  writeFileSync(descriptorPath, JSON.stringify(descriptor));
+  assert.throws(
+    () => readScene3d(project, scene.source, new Set([scene.source, scene.entry])),
+    (error) => error.code === 'SCENE_RIG_INVALID' && /SCENE_SOURCE_NOT_INCLUDED/.test(error.message),
+  );
+  const outside = join(root, 'outside.rig.json');
+  writeFileSync(outside, JSON.stringify(validRig()));
+  rmSync(rigPath);
+  symlinkSync(outside, rigPath);
+  assert.throws(() => inspectScene3d(project, 'wide'), { code: 'SCENE_RIG_INVALID' });
+  rmSync(rigPath);
+  writeFileSync(rigPath, JSON.stringify(validRig()));
+  descriptor.controls[1].defaults.scale = [1, 1, 1];
+  writeFileSync(descriptorPath, JSON.stringify(descriptor));
+  assert.throws(() => inspectScene3d(project, 'wide'), { code: 'SCENE_RIG_CONTROL_MISMATCH' });
 });
 
 test('non-rig scene approvals retain the existing digest formula', (context) => {
@@ -166,14 +261,35 @@ test('browser rig creates fresh fixed pivots, binds existing controls, and prote
       kind: 'object',
       defaults: { quaternion: restQuaternion },
     })),
-    {},
+    { arm: { quaternion: [{ time: 0, value: [0, 0, 0.7071067811865475, 0.7071067811865475] }] } },
     sampleSceneChannel,
   );
   createBrowserRig(
     THREE,
     otherScene,
-    { ...definition, joints: [...definition.joints].reverse(), materials: {}, expressions: {} },
+    {
+      ...definition,
+      joints: [...definition.joints].reverse(),
+      appearanceId: 'indigo',
+      materials: { jacket: '#314c9e' },
+      expressions: {},
+    },
     otherControls.bindControl,
   );
   assert.notEqual(otherScene.children[0], scene.children[0]);
+  otherControls.finishSetup();
+  otherControls.restore();
+  otherControls.apply(0);
+  scene.updateMatrixWorld(true);
+  otherScene.updateMatrixWorld(true);
+  const copperWrist = scene.getObjectByName('wrist');
+  const indigoWrist = otherScene.getObjectByName('wrist');
+  assert.deepEqual(
+    copperWrist.getWorldPosition(new THREE.Vector3()).toArray(),
+    indigoWrist.getWorldPosition(new THREE.Vector3()).toArray(),
+  );
+  assert.deepEqual(
+    copperWrist.getWorldQuaternion(new THREE.Quaternion()).toArray(),
+    indigoWrist.getWorldQuaternion(new THREE.Quaternion()).toArray(),
+  );
 });
