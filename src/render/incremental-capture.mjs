@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
+const STATIC_GROUP_SPAN_BATCH_SIZE = 3;
+
 export async function captureIncremental(context, plan, store, control) {
   const startedAt = performance.now();
   const staging = await mkdtemp(join(dirname(context.outputPath), `.${basename(context.outputPath)}.incremental-`));
@@ -64,19 +66,25 @@ export async function captureIncremental(context, plan, store, control) {
       cacheBytes += await sumFileSizes(committed.files);
     };
 
+    const consolidatedColdFill = isConsolidatedColdStaticFill(context, plan, hits, missesToCapture);
     if (context.captureStaticGroup && missesToCapture.length) {
-      for (let offset = 0; offset < missesToCapture.length; offset += 3) {
+      const groups = consolidatedColdFill
+        ? [missesToCapture]
+        : Array.from({ length: Math.ceil(missesToCapture.length / STATIC_GROUP_SPAN_BATCH_SIZE) }, (_, index) =>
+            missesToCapture.slice(index * STATIC_GROUP_SPAN_BATCH_SIZE, (index + 1) * STATIC_GROUP_SPAN_BATCH_SIZE),
+          );
+      for (const [groupIndex, group] of groups.entries()) {
         control.assertActive();
-        const group = missesToCapture.slice(offset, offset + 3);
         const captureStarted = performance.now();
         const capturedGroup = await context.captureStaticGroup(
           group.map(({ span }) => span),
           plan,
           snapshotProject,
-          join(captureRoot, `static-${String(offset / 3).padStart(4, '0')}`),
+          join(captureRoot, `static-${String(groupIndex).padStart(4, '0')}`),
           control,
         );
         stageTimes.captureMs += performance.now() - captureStarted;
+        if (consolidatedColdFill) validateConsolidatedColdStaticCapture(capturedGroup, group, consolidatedColdFill);
         physicalExposures += capturedGroup.physicalExposures;
         expandedRepeatedFrames += capturedGroup.expandedRepeatedFrames;
         for (const { span, spanIndex } of group) {
@@ -139,6 +147,78 @@ export async function captureIncremental(context, plan, store, control) {
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     throw error;
+  }
+}
+
+function isConsolidatedColdStaticFill(context, plan, hits, missesToCapture) {
+  if (
+    context.mode !== 'auto' ||
+    !context.captureStaticGroup ||
+    hits !== 0 ||
+    missesToCapture.length !== plan.spans.length ||
+    plan.spans.length <= 2 * STATIC_GROUP_SPAN_BATCH_SIZE ||
+    plan.spans.length > 15 ||
+    plan.frameCount > 1800
+  )
+    return undefined;
+
+  const logicalFrames = plan.spans.reduce((total, span) => total + span.end - span.start, 0);
+  if (logicalFrames !== plan.frameCount) return undefined;
+
+  const representatives = new Map();
+  for (const span of plan.spans) {
+    if (!Array.isArray(span.staticRuns) || span.staticRuns.length === 0) return undefined;
+    for (const run of span.staticRuns) {
+      if (typeof run.stateKey !== 'string' || run.stateKey.length === 0 || !Array.isArray(run.visibleClips))
+        return undefined;
+      if (!representatives.has(run.stateKey)) representatives.set(run.stateKey, run);
+    }
+  }
+  if (representatives.size === 0 || representatives.size > 4) return undefined;
+
+  const representativeClipIds = new Set();
+  for (const run of representatives.values()) {
+    if (run.visibleClips.length > 1) return undefined;
+    const occurrence = run.visibleClips[0];
+    if (!occurrence) continue;
+    if (
+      !Number.isSafeInteger(occurrence.trackIndex) ||
+      typeof occurrence.clipId !== 'string' ||
+      occurrence.clipId.length === 0 ||
+      typeof occurrence.visual?.text !== 'string'
+    )
+      return undefined;
+    const clipIdentity = `${occurrence.trackIndex}\u0000${occurrence.clipId}`;
+    if (representativeClipIds.has(clipIdentity)) return undefined;
+    representativeClipIds.add(clipIdentity);
+  }
+
+  return {
+    stateCount: representatives.size,
+    logicalFrames,
+    expandedRepeatedFrames: logicalFrames - representatives.size,
+  };
+}
+
+function validateConsolidatedColdStaticCapture(capturedGroup, group, expected) {
+  if (
+    !(capturedGroup?.filesBySpan instanceof Map) ||
+    capturedGroup.filesBySpan.size !== group.length ||
+    !Number.isSafeInteger(capturedGroup.physicalExposures) ||
+    capturedGroup.physicalExposures !== expected.stateCount ||
+    capturedGroup.expandedRepeatedFrames !== expected.expandedRepeatedFrames
+  )
+    throw incrementalError(
+      'backend-mismatch',
+      'Consolidated static cold fill returned incomplete or unexpected exposure data.',
+    );
+  for (const { span } of group) {
+    const files = capturedGroup.filesBySpan.get(span.key);
+    if (!Array.isArray(files) || files.length !== span.end - span.start)
+      throw incrementalError(
+        'backend-mismatch',
+        `Consolidated static cold fill omitted span ${span.start}–${span.end}.`,
+      );
   }
 }
 
