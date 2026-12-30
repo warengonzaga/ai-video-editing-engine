@@ -6,14 +6,18 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
+  composeProjectTemplates,
   createProjectTimeline,
   createScene3d,
   createVideoProject,
   editTimeline,
+  exportProjectTemplate,
   inspectScene3d,
+  instantiateProjectTemplate,
   openProjectPackage,
   resolveSceneRig,
   saveProjectPackage,
+  validateProjectTemplate,
   validateSceneRig,
 } from '../src/index.mjs';
 import { createSceneControls } from '../src/scene/browser-controls.mjs';
@@ -159,6 +163,22 @@ test('rig dependencies stay included and load from portable project archives', a
     JSON.parse(readFileSync(join(reopened, 'timeline.json'), 'utf8')).tracks[2].clips[0].scene3d.parameters.appearance,
     'indigo',
   );
+  const template = join(root, 'rig-template');
+  exportProjectTemplate(project, template);
+  assert.equal(validateProjectTemplate(template).valid, true);
+  const instantiated = instantiateProjectTemplate(template, 'rig-instance', {}, { projectsDirectory: root });
+  assert.equal(inspectScene3d(instantiated, 'wide').rigSha256, before.rigSha256);
+  const compositionManifest = join(root, 'compose.json');
+  writeFileSync(
+    compositionManifest,
+    JSON.stringify({ schemaVersion: 1, sections: [{ id: 'intro', template: 'rig-template' }] }),
+  );
+  const { template: composed } = composeProjectTemplates(compositionManifest, join(root, 'rig-composition'));
+  const composedProject = join(composed, 'project');
+  const composedTimeline = JSON.parse(readFileSync(join(composedProject, 'timeline.json'), 'utf8'));
+  const composedScene = composedTimeline.tracks.flatMap(({ clips }) => clips).find(({ scene3d }) => scene3d)?.scene3d;
+  assert.ok(composedScene);
+  assert.equal(inspectScene3d(composedProject, composedScene.source).rigSha256, before.rigSha256);
 });
 
 test('rig source rejects omitted and symlinked dependencies and mismatched controls', (context) => {
