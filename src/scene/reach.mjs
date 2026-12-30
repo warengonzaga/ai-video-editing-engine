@@ -151,6 +151,13 @@ function sourceTimes(timeline, clip) {
   return [...new Set(values.map((time) => Number(time.toFixed(12))))].sort((a, b) => a - b);
 }
 
+function projectFrameCount(timeline, clip) {
+  const fps = frameRateNumber(timeline.project.fps);
+  const firstFrame = Math.ceil(clip.timelineStart * fps - 1e-8);
+  const lastFrame = Math.floor((clip.timelineStart + clip.durationSeconds) * fps + 1e-8);
+  return Math.max(0, lastFrame - firstFrame + 1);
+}
+
 function solvePose(root, lengths, pole, target, time) {
   const [upperLength, lowerLength] = lengths;
   const delta = subtract(target, root);
@@ -260,6 +267,16 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
     if (control.defaults.scale && !matchesVector(control.defaults.scale, [1, 1, 1]))
       fail(`declared control ${control.id} must use unit scale for the agreed rig.`);
   const existing = clip.scene3d.keyframes ?? {};
+  const movingRigChannels = [request.upperTarget, request.lowerTarget].flatMap((target) =>
+    ['position', 'scale']
+      .filter((property) => Array.isArray(existing[target]?.[property]) && existing[target][property].length > 0)
+      .map((property) => `${target}.${property}`),
+  );
+  if (movingRigChannels.length)
+    fail(
+      `existing position or scale curves for ${movingRigChannels.join(', ')} violate the fixed-pivot, unit-scale rig agreement.`,
+      'SCENE_REACH_RIG_CURVE_CONFLICT',
+    );
   const conflicts = [request.upperTarget, request.lowerTarget].filter((target) => existing[target]?.quaternion?.length);
   if (conflicts.length && request.replaceExisting !== true)
     fail(`existing quaternion curves for ${conflicts.join(', ')} require replaceExisting: true.`);
@@ -281,6 +298,12 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
     request.waypoints.some(({ time }) => time < start || time > end)
   )
     fail(`waypoints must cover the scene occurrence source range ${start} through ${end} seconds.`);
+  const maximumPossibleSamples = projectFrameCount(timeline, clip) + request.waypoints.length + 2;
+  if (maximumPossibleSamples > MAX_SAMPLES)
+    fail(
+      `scene occurrence requires at least ${maximumPossibleSamples} bounded frame and waypoint samples; the limit is ${MAX_SAMPLES}.`,
+      'SCENE_REACH_SAMPLE_LIMIT',
+    );
   const times = sourceTimes(timeline, clip);
   for (const { time } of request.waypoints) times.push(time);
   const sampleTimes = [...new Set(times.map((time) => Number(time.toFixed(12))))].sort((a, b) => a - b);

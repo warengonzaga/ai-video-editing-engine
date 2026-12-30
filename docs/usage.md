@@ -2038,6 +2038,28 @@ They use the default before the first key and hold after the last. Numeric and
 vector curves are linear, colors interpolate in linear RGB, quaternions follow
 the shortest arc, and visibility steps at each key.
 
+Save a query like this and run
+`aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent
+is `inspectTimeline(timeline, query, { projectPath })`. For a CLI timeline stored
+outside its project, append the project directory after the query path.
+
+```json
+{
+  "schemaVersion": 1,
+  "view": "scene-controls",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "sourceTimeSeconds": 1.5
+}
+```
+
+The result includes the selected occurrence, source inpoint, revision identity,
+control kinds, defaults, effective values, and each channel's key count and time
+bounds. Effective colors are linear `[r,g,b]` values in `[0,1]`. Set both
+`target` and `property` to return the exact keys for one channel. Inspection
+reads files as data and does not run the scene module. Each descriptor supports
+32 targets, with up to 1,024 keys per channel and 8,192 per occurrence.
+
 ### Deterministic two-link reach planning
 
 `timeline plan-reach` plans wrist positions for a constrained, authored
@@ -2097,27 +2119,6 @@ The JavaScript API is `planSceneReach(timeline, request, { projectPath })`.
 It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
 the runtime Object3D hierarchy, parent transforms, or unit scale.
 
-Save a query like this and run
-`aivee timeline inspect ./project/timeline.json ./query.json`. The JS equivalent
-is `inspectTimeline(timeline, query, { projectPath })`. For a CLI timeline stored
-outside its project, append the project directory after the query path.
-
-```json
-{
-  "schemaVersion": 1,
-  "view": "scene-controls",
-  "trackId": "visuals",
-  "clipId": "product-shot",
-  "sourceTimeSeconds": 1.5
-}
-```
-
-The result includes the selected occurrence, source inpoint, revision identity,
-control kinds, defaults, effective values, and each channel's key count and time
-bounds. Effective colors are linear `[r,g,b]` values in `[0,1]`. Set both
-`target` and `property` to return the exact keys for one channel. Inspection
-reads files as data and does not run the scene module. Each descriptor supports
-32 targets, with up to 1,024 keys per channel and 8,192 per occurrence.
 
 The software WebGL smoke compares corresponding decoded 320×180 full and
 range frames within a mean RGB difference of 2 levels on the 0–255 scale and

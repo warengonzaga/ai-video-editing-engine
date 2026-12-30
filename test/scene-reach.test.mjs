@@ -25,8 +25,8 @@ function makeFixture(context, fps = '30000/1001') {
   const project = createVideoProject(root, 'reach', { width: 320, height: 180, fps, durationSeconds: 5 });
   const source = createScene3d(project, 'arm');
   const controls = [
-    { id: 'upper', kind: 'object', defaults: { quaternion: [0, 0, 0, 1] } },
-    { id: 'lower', kind: 'object', defaults: { quaternion: [0, 0, 0, 1] } },
+    { id: 'upper', kind: 'object', defaults: { position: [0, 1.4, 0], quaternion: [0, 0, 0, 1], scale: [1, 1, 1] } },
+    { id: 'lower', kind: 'object', defaults: { position: [0.36, 0, 0], quaternion: [0, 0, 0, 1], scale: [1, 1, 1] } },
   ];
   writeFileSync(join(project, source.source), JSON.stringify({ ...source.descriptor, controls }));
   writeFileSync(
@@ -146,6 +146,20 @@ test('scene reach rejects unsupported rigs, conflicting curves, occurrence gaps 
   const replaced = plan(conflicted, request({ replaceExisting: true }));
   assert.equal(replaced.operations.length, 2);
 
+  for (const target of ['upper', 'lower']) {
+    for (const property of ['position', 'scale']) {
+      const movingRig = structuredClone(timeline);
+      movingRig.tracks[2].clips[0].scene3d.keyframes = {
+        [target]: { [property]: [{ time: 0.25, value: property === 'position' ? [0, 0, 0] : [1, 1, 1] }] },
+      };
+      assert.throws(
+        () => plan(movingRig, request({ replaceExisting: true })),
+        (error) =>
+          error.code === 'SCENE_REACH_RIG_CURVE_CONFLICT' && new RegExp(`${target}\\.${property}`).test(error.message),
+      );
+    }
+  }
+
   const descriptorPath = join(project, 'scenes/arm/scene.json');
   const originalDescriptor = readFileSync(descriptorPath);
   const descriptor = JSON.parse(originalDescriptor);
@@ -170,6 +184,26 @@ test('scene reach rejects unsupported rigs, conflicting curves, occurrence gaps 
       assert(error.diagnostics.rejectedSamples.length > 0);
       return true;
     },
+  );
+});
+
+test('scene reach preflights long legal clips before constructing project frame samples', (context) => {
+  const { project, timeline } = makeFixture(context, 30);
+  timeline.project.durationSeconds = 101;
+  timeline.tracks[2].clips[0].durationSeconds = 100;
+  assert.throws(
+    () =>
+      planSceneReach(
+        timeline,
+        request({
+          waypoints: [
+            { time: 0.25, position: [0.25, 1.05, 0] },
+            { time: 100.25, position: [0.25, 1.05, 0] },
+          ],
+        }),
+        { projectPath: project },
+      ),
+    (error) => error.code === 'SCENE_REACH_SAMPLE_LIMIT' && /bounded frame and waypoint samples/.test(error.message),
   );
 });
 

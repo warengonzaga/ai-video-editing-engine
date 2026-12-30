@@ -26,8 +26,10 @@ const width = 320;
 const height = 180;
 const rootPosition = [0, 1.4, 0];
 const linkLengths = [0.36, 0.32];
-const box = { center: [0.57, 1.15, 0.1], half: [0.03, 0.03, 0.03] };
+const propHalfExtents = [0.05, 0.05, 0.05];
+const tableBox = { center: [0.18, 0.86, 0], half: [0.9, 0.04, 0.525] };
 const endpointRadius = 0.015;
+const handHalfExtents = [0.032, 0.03, 0.03];
 
 const sceneModule = `
 export function createScene({ THREE, scene, camera, bindControl }) {
@@ -60,7 +62,8 @@ export function createScene({ THREE, scene, camera, bindControl }) {
   addBox(scene, [1.8, 0.03, 0.025], [0.18, 0.82, 0.5], materials.backdrop);
   addBox(scene, [0.18, 0.55, 0.2], [-0.3, 1.16, -0.22], materials.sleeve);
 
-  const prop = addBox(scene, [0.06, 0.06, 0.06], ${JSON.stringify(box.center)}, materials.prop);
+  const prop = addBox(scene, [0.1, 0.1, 0.1], __PROP_CENTER__, materials.prop);
+  prop.quaternion.set(...__PROP_QUATERNION__);
   prop.name = 'declared-contact-prop';
   const upper = new THREE.Group();
   upper.position.set(...${JSON.stringify(rootPosition)});
@@ -82,9 +85,9 @@ export function createScene({ THREE, scene, camera, bindControl }) {
   const endpoint = new THREE.Mesh(new THREE.SphereGeometry(${endpointRadius}, 14, 10), materials.skin);
   geometry.push(endpoint.geometry);
   wrist.add(endpoint);
-  addBox(wrist, [0.105, 0.06, 0.055], [0.055, 0, 0], materials.skin);
+  addBox(wrist, [0.064, 0.06, 0.06], [0, 0, 0], materials.skin);
   for (let finger = 0; finger < 3; finger++) {
-    addBox(wrist, [0.07, 0.014, 0.012], [0.115, (finger - 1) * 0.022, 0.014], materials.skin);
+    addBox(wrist, [0.012, 0.012, 0.006], [-0.009, (finger - 1) * 0.018, 0.027], materials.skin);
   }
 
   const torso = new THREE.Group();
@@ -146,8 +149,8 @@ function meanDifference(left, right) {
   return total / left.length;
 }
 
-function signedBoxDistance(point) {
-  const delta = point.map((value, axis) => Math.abs(value - box.center[axis]) - box.half[axis]);
+function signedPointBoxDistance(point, targetBox) {
+  const delta = point.map((value, axis) => Math.abs(value - targetBox.center[axis]) - targetBox.half[axis]);
   const outside = delta.map((value) => Math.max(value, 0));
   if (outside.some((value) => value > 0)) return Math.hypot(...outside);
   return -Math.min(...delta.map((value) => -value));
@@ -159,6 +162,71 @@ function rotate(q, v) {
   const uv = cross(u, v);
   const uuv = cross(u, uv);
   return v.map((value, index) => value + 2 * q[3] * uv[index] + 2 * uuv[index]);
+}
+
+function dot(left, right) {
+  return left.reduce((sum, value, axis) => sum + value * right[axis], 0);
+}
+
+function localPoint(point, center, quaternion) {
+  const relative = point.map((value, axis) => value - center[axis]);
+  return rotate([-quaternion[0], -quaternion[1], -quaternion[2], quaternion[3]], relative);
+}
+
+function cross(left, right) {
+  return [
+    left[1] * right[2] - left[2] * right[1],
+    left[2] * right[0] - left[0] * right[2],
+    left[0] * right[1] - left[1] * right[0],
+  ];
+}
+
+function orientedBoxClearance(center, quaternion, halfExtents, targetBox, targetQuaternion = [0, 0, 0, 1]) {
+  const basis = [rotate(quaternion, [1, 0, 0]), rotate(quaternion, [0, 1, 0]), rotate(quaternion, [0, 0, 1])];
+  const targetBasis = [
+    rotate(targetQuaternion, [1, 0, 0]),
+    rotate(targetQuaternion, [0, 1, 0]),
+    rotate(targetQuaternion, [0, 0, 1]),
+  ];
+  const axes = [...basis, ...targetBasis, ...basis.flatMap((axis) => targetBasis.map((other) => cross(axis, other)))];
+  const delta = targetBox.center.map((value, axis) => value - center[axis]);
+  const gaps = axes.flatMap((axis) => {
+    const magnitude = Math.hypot(...axis);
+    if (magnitude < 1e-10) return [];
+    const unit = axis.map((value) => value / magnitude);
+    const handRadius = basis.reduce(
+      (sum, direction, index) => sum + halfExtents[index] * Math.abs(dot(unit, direction)),
+      0,
+    );
+    const targetRadius = targetBasis.reduce(
+      (sum, direction, index) => sum + targetBox.half[index] * Math.abs(dot(unit, direction)),
+      0,
+    );
+    return [Math.abs(dot(delta, unit)) - handRadius - targetRadius];
+  });
+  return Math.max(...gaps);
+}
+
+function segmentBoxClearance(start, end, targetBox, radius, targetQuaternion = [0, 0, 0, 1]) {
+  const localStart = localPoint(start, targetBox.center, targetQuaternion);
+  const localEnd = localPoint(end, targetBox.center, targetQuaternion);
+  const localBox = { center: [0, 0, 0], half: targetBox.half };
+  const distanceSquared = (amount) => {
+    const point = localStart.map((value, axis) => value + (localEnd[axis] - value) * amount);
+    const outside = point.map((value, axis) =>
+      Math.max(Math.abs(value - localBox.center[axis]) - localBox.half[axis], 0),
+    );
+    return dot(outside, outside);
+  };
+  let low = 0;
+  let high = 1;
+  for (let iteration = 0; iteration < 48; iteration++) {
+    const left = low + (high - low) / 3;
+    const right = high - (high - low) / 3;
+    if (distanceSquared(left) <= distanceSquared(right)) high = right;
+    else low = left;
+  }
+  return Math.sqrt(distanceSquared((low + high) / 2)) - radius;
 }
 
 function forwardWrist(upper, lower) {
@@ -173,11 +241,8 @@ function forwardWrist(upper, lower) {
   return {
     elbow: rootPosition.map((value, axis) => value + elbowOffset[axis]),
     wrist: rootPosition.map((value, axis) => value + elbowOffset[axis] + wristOffset[axis]),
+    lowerWorld,
   };
-}
-
-function contactClearance(point) {
-  return signedBoxDistance(point) - endpointRadius;
 }
 
 function decodeAllFrames(path) {
@@ -204,6 +269,20 @@ function decodeAllFrames(path) {
   assert.equal(result.status, 0, result.error?.message ?? result.stderr.toString());
   assert.equal(result.stdout.length % (width * height * 3), 0);
   return result.stdout;
+}
+
+function nearestPixel(frame, predicate, target, radius) {
+  let nearest = null;
+  let count = 0;
+  for (let offset = 0; offset < frame.length; offset += 3) {
+    const x = ((offset / 3) % width) + 0.5;
+    const y = Math.floor(offset / (width * 3)) + 0.5;
+    const distance = Math.hypot(x - target[0], y - target[1]);
+    if (distance > radius || !predicate(frame[offset], frame[offset + 1], frame[offset + 2])) continue;
+    count++;
+    if (!nearest || distance < nearest.distance) nearest = { x, y, distance };
+  }
+  return nearest ? { ...nearest, count } : null;
 }
 
 function sampleCamera(keys, time) {
@@ -239,6 +318,19 @@ function projectedLandmark(point, position, lookAt, fovDegrees = 38) {
   return [((ndcX + 1) * width) / 2, ((1 - ndcY) * height) / 2];
 }
 
+function visibleBoxFacePoint(box, quaternion, position) {
+  const cameraDirection = position.map((value, axis) => value - box.center[axis]);
+  const cameraMagnitude = Math.hypot(...cameraDirection);
+  const cameraUnit = cameraDirection.map((value) => value / cameraMagnitude);
+  const basis = [rotate(quaternion, [1, 0, 0]), rotate(quaternion, [0, 1, 0]), rotate(quaternion, [0, 0, 1])];
+  const visibleAxis = basis
+    .map((axis, index) => ({ index, direction: axis, facing: dot(cameraUnit, axis) }))
+    .sort((left, right) => Math.abs(right.facing) - Math.abs(left.facing))[0];
+  return box.center.map(
+    (value, axis) => value + visibleAxis.direction[axis] * Math.sign(visibleAxis.facing) * box.half[visibleAxis.index],
+  );
+}
+
 test('articulated reach renders full and range MP4 with sampled contact and camera evidence', {
   timeout: 180_000,
 }, async (context) => {
@@ -259,7 +351,6 @@ test('articulated reach renders full and range MP4 with sampled contact and came
   ];
   const descriptor = { ...scene.descriptor, controls, parameters: {} };
   writeJson(join(project, scene.source), descriptor);
-  writeFileSync(join(project, scene.entry), sceneModule);
   const timeline = createProjectTimeline(project);
   timeline.tracks[2].clips.push({
     id: 'tabletop-reach',
@@ -269,6 +360,29 @@ test('articulated reach renders full and range MP4 with sampled contact and came
     scene3d: { source: scene.source },
   });
   const reach = planSceneReach(timeline, reachRequest, { projectPath: project });
+  const contactPose = reach.diagnostics.samples.reduce((best, item) =>
+    Math.abs(item.sourceTimeSeconds - 1.5) < Math.abs(best.sourceTimeSeconds - 1.5) ? item : best,
+  );
+  const contactUpper = sampleSceneChannel(
+    'quaternion',
+    [0, 0, 0, 1],
+    reach.operations[0].keyframes,
+    contactPose.sourceTimeSeconds,
+  );
+  const contactLower = sampleSceneChannel(
+    'quaternion',
+    [0, 0, 0, 1],
+    reach.operations[1].keyframes,
+    contactPose.sourceTimeSeconds,
+  );
+  const propQuaternion = forwardWrist(contactUpper, contactLower).lowerWorld;
+  const contactAxis = rotate(propQuaternion, [1, 0, 0]);
+  const box = {
+    center: contactPose.target.map(
+      (value, axis) => value + contactAxis[axis] * (handHalfExtents[0] + propHalfExtents[0]),
+    ),
+    half: propHalfExtents,
+  };
   const cameraOperations = [
     {
       type: 'set-scene-keyframes',
@@ -297,6 +411,12 @@ test('articulated reach renders full and range MP4 with sampled contact and came
       ],
     },
   ];
+  writeFileSync(
+    join(project, scene.entry),
+    sceneModule
+      .replace('__PROP_CENTER__', JSON.stringify(box.center))
+      .replace('__PROP_QUATERNION__', JSON.stringify(propQuaternion)),
+  );
   const edited = editTimelineBatch(timeline, [...reach.operations, ...cameraOperations], { projectPath: project });
   const timelinePath = join(project, 'timeline.json');
   writeJson(timelinePath, edited);
@@ -325,6 +445,11 @@ test('articulated reach renders full and range MP4 with sampled contact and came
   assert(fullResult.output && rangeResult.output);
   assert(readFileSync(fullPath).length > 10_000);
   assert(readFileSync(rangePath).length > 5_000);
+  if (process.env.AIVEE_REACH_EVIDENCE_DIR) {
+    mkdirSync(process.env.AIVEE_REACH_EVIDENCE_DIR, { recursive: true });
+    copyFileSync(fullPath, join(process.env.AIVEE_REACH_EVIDENCE_DIR, 'tabletop-reach-full.mp4'));
+    copyFileSync(rangePath, join(process.env.AIVEE_REACH_EVIDENCE_DIR, 'tabletop-reach-range.mp4'));
+  }
 
   const frameBytes = width * height * 3;
   const fullRaw = decodeAllFrames(fullPath);
@@ -351,8 +476,22 @@ test('articulated reach renders full and range MP4 with sampled contact and came
   const forwardSamples = reach.diagnostics.samples.map(({ sourceTimeSeconds, target }) => {
     const upper = sampleSceneChannel('quaternion', [0, 0, 0, 1], reach.operations[0].keyframes, sourceTimeSeconds);
     const lower = sampleSceneChannel('quaternion', [0, 0, 0, 1], reach.operations[1].keyframes, sourceTimeSeconds);
-    const { elbow, wrist } = forwardWrist(upper, lower);
+    const { elbow, wrist, lowerWorld } = forwardWrist(upper, lower);
     const pointDistance = (left, right) => Math.hypot(...left.map((value, axis) => value - right[axis]));
+    const wristInPropFrame = localPoint(wrist, box.center, propQuaternion);
+    const propLocalBox = { center: [0, 0, 0], half: box.half };
+    const propClearance = {
+      endpointSphere: signedPointBoxDistance(wristInPropFrame, propLocalBox) - endpointRadius,
+      handBox: orientedBoxClearance(wrist, lowerWorld, handHalfExtents, box, propQuaternion),
+      upperLink: segmentBoxClearance(rootPosition, elbow, box, 0.045, propQuaternion),
+      lowerLink: segmentBoxClearance(elbow, wrist, box, 0.032, propQuaternion),
+    };
+    const tableClearance = {
+      endpointSphere: signedPointBoxDistance(wrist, tableBox) - endpointRadius,
+      handBox: orientedBoxClearance(wrist, lowerWorld, handHalfExtents, tableBox),
+      upperLink: segmentBoxClearance(rootPosition, elbow, tableBox, 0.045),
+      lowerLink: segmentBoxClearance(elbow, wrist, tableBox, 0.032),
+    };
     return {
       sourceTimeSeconds,
       target,
@@ -361,21 +500,27 @@ test('articulated reach renders full and range MP4 with sampled contact and came
       upperLength: pointDistance(elbow, rootPosition),
       lowerLength: pointDistance(wrist, elbow),
       wristError: pointDistance(wrist, target),
-      clearance: contactClearance(wrist),
+      propClearance,
+      tableClearance,
     };
   });
   const contactSamples = forwardSamples.filter(
     ({ sourceTimeSeconds }) => sourceTimeSeconds >= 1.4 - 1e-8 && sourceTimeSeconds <= 1.8 + 1e-8,
   );
-  const clearances = forwardSamples.map(({ clearance }) => clearance);
+  const clearances = forwardSamples.flatMap(({ propClearance, tableClearance }) => [
+    ...Object.entries(propClearance).map(([primitive, clearance]) => ({ primitive, clearance, surface: 'prop' })),
+    ...Object.entries(tableClearance).map(([primitive, clearance]) => ({ primitive, clearance, surface: 'table' })),
+  ]);
   assert(contactSamples.length > 10);
   assert(
-    clearances.every((value) => value >= -0.002),
-    'Endpoint sphere penetrates the declared prop box',
+    clearances.every(({ clearance }) => clearance >= -0.002),
+    `A declared hand, endpoint, or link primitive penetrates the prop or table: ${JSON.stringify(
+      clearances.toSorted((left, right) => left.clearance - right.clearance).slice(0, 4),
+    )}`,
   );
   assert(
-    contactSamples.every(({ clearance }) => Math.abs(clearance) <= 0.002),
-    'Contact hold misses the declared prop',
+    contactSamples.every(({ propClearance }) => Math.abs(propClearance.handBox) <= 0.002),
+    'Contact hold misses the declared prop with the visible hand box',
   );
   assert(
     forwardSamples.every(
@@ -385,6 +530,57 @@ test('articulated reach renders full and range MP4 with sampled contact and came
         Math.abs(lowerLength - linkLengths[1]) <= 1.5e-8,
     ),
   );
+  const decodedContacts = [1.5, 1.7].map((requestedTimeSeconds) => {
+    const { sourceTimeSeconds, wrist } = contactSamples.reduce((best, item) =>
+      Math.abs(item.sourceTimeSeconds - requestedTimeSeconds) < Math.abs(best.sourceTimeSeconds - requestedTimeSeconds)
+        ? item
+        : best,
+    );
+    const frameIndex = Math.round((0.5 + sourceTimeSeconds - 0.25) * frameRateNumber(fps));
+    const frame = fullRaw.subarray(frameIndex * frameBytes, (frameIndex + 1) * frameBytes);
+    const cameraPosition = sampleCamera(cameraOperations[0].keyframes, sourceTimeSeconds);
+    const cameraLookAt = sampleCamera(cameraOperations[1].keyframes, sourceTimeSeconds);
+    const projectedWrist = projectedLandmark(wrist, cameraPosition, cameraLookAt);
+    const projectedProp = projectedLandmark(
+      visibleBoxFacePoint(box, propQuaternion, cameraPosition),
+      cameraPosition,
+      cameraLookAt,
+    );
+    const propPixel = nearestPixel(
+      frame,
+      (red, green, blue) => red > 100 && green > 60 && green > blue * 1.5 && red > green * 1.15,
+      projectedProp,
+      6,
+    );
+    const handPixel = nearestPixel(
+      frame,
+      (red, green, blue) => red > 100 && green > 50 && blue > 25 && red > green * 1.2 && green < blue * 1.8,
+      projectedWrist,
+      4,
+    );
+    assert(
+      propPixel && propPixel.count > 1,
+      'Decoded contact frame must contain visible prop pixels at the projected face landmark',
+    );
+    assert(
+      handPixel && handPixel.count > 4,
+      'Decoded contact frame must contain visible hand pixels at the planned wrist',
+    );
+    const propLandmarkError = propPixel.distance;
+    const wristLandmarkError = handPixel.distance;
+    assert(propLandmarkError <= 1.5, `Decoded prop landmark differs from projection by ${propLandmarkError}px`);
+    assert(wristLandmarkError <= 1.5, `Decoded hand landmark differs from projection by ${wristLandmarkError}px`);
+    return {
+      requestedTimeSeconds,
+      sourceTimeSeconds,
+      propPixel: [propPixel.x, propPixel.y],
+      handPixel: [handPixel.x, handPixel.y],
+      projectedPropPixel: projectedProp,
+      projectedWristPixel: projectedWrist,
+      propLandmarkErrorPixels: propLandmarkError,
+      wristLandmarkErrorPixels: wristLandmarkError,
+    };
+  });
 
   const sampleFrames = [
     ['anticipation', 0.78],
@@ -464,7 +660,6 @@ test('articulated reach renders full and range MP4 with sampled contact and came
         label,
         requestedTimeSeconds: sourceTime,
         ...sample,
-        clearance: sample.clearance,
         camera: {
           position: sampleCamera(cameraOperations[0].keyframes, sourceTime),
           lookAt: sampleCamera(cameraOperations[1].keyframes, sourceTime),
@@ -478,9 +673,12 @@ test('articulated reach renders full and range MP4 with sampled contact and came
     }),
     contact: {
       prop: box,
+      table: tableBox,
       endpointRadius,
-      minimumClearance: Math.min(...clearances),
+      handHalfExtents,
+      minimumPrimitiveClearance: Math.min(...clearances.map(({ clearance }) => clearance)),
       maxWristError: reach.diagnostics.maxWristError,
+      decodedContacts,
     },
   };
   writeJson(join(root, 'scene-reach-evidence.json'), evidence);
