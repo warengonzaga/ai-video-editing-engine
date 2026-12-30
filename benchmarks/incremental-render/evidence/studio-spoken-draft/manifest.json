@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "scope": "Test-only local Studio 0.8.0 draft preview fixture. No storyboard approval command and no final export were performed.",
+  "studioVersion": "0.8.0",
+  "engineVersion": "0.7.0",
+  "tts": {
+    "software": "Piper TTS 1.9.3",
+    "model": "en_US-ljspeech-medium",
+    "mode": "offline",
+    "source": "original generic narration; no user voice",
+    "wordCount": 47,
+    "recognizedTokensMatchScript": true
+  },
+  "commands": [
+    "init --format reel --title <test fixture> --script <original generic script> --voice <offline generated WAV>",
+    "import-words (offline faster-whisper tiny.en; recognized text exactly matched script tokens)",
+    "storyboard",
+    "sfx-cues",
+    "render --preview --sfx --duck-under-speech",
+    "contact-sheet"
+  ],
+  "checks": {
+    "previewRenderExitCode": 0,
+    "previewFlag": true,
+    "sfxEnabled": true,
+    "duckUnderSpeechRequested": true,
+    "sidechainEntriesInGeneratedTimeline": 1,
+    "audioMasteringConfigured": true,
+    "contactSheetExitCode": 0,
+    "storyboardApproved": false,
+    "finalRenderPerformed": false,
+    "approvalCommandPerformed": false,
+    "statusCommandReportsPreviewStage": false,
+    "statusReviewGate": "storyboard",
+    "studioCheckExitCode": 0,
+    "studioCheckCodecAndDurationPassed": true,
+    "flickerFramesScanned": 573,
+    "flickerFindings": 0,
+    "safeZonePassed": true,
+    "regionQaPassed": true,
+    "speechSyncCheckPerformed": false,
+    "speechSyncCheckReason": "The system Python runtime used for QA does not have faster-whisper; no ASR timing claim is made."
+  },
+  "sfx": {
+    "pack": "default-tones",
+    "license": "Studio pack metadata identifies CC0",
+    "events": [
+      {
+        "at": 4.93,
+        "role": "whoosh",
+        "label": "scene-2"
+      },
+      {
+        "at": 12.09,
+        "role": "whoosh",
+        "label": "scene-3"
+      }
+    ]
+  },
+  "media": {
+    "formatDurationSeconds": "19.100000",
+    "streams": [
+      {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "sample_rate": null,
+        "channels": null,
+        "channel_layout": null,
+        "duration": "19.100000",
+        "nb_frames": "573"
+      },
+      {
+        "index": 1,
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "channel_layout": "stereo",
+        "duration": "19.100000",
+        "nb_frames": "897"
+      }
+    ]
+  },
+  "qualificationBoundary": "This verifies the Studio draft path and generated fixture artifacts only. It does not establish approved-final compatibility or MP4 incremental picture/audio parity.",
+  "files": {
+    "draft-preview.mp4": "f27440e6cc90a5203ae0dbb4b0c28653e214b3eba889641b3d1d98aa840f1fb7",
+    "contact-sheet.jpg": "1bd19634546629826f067a7937e17acbb918e58b1102e87867a446179e59d938",
+    "script.txt": "2b199cd39c73e01edb0cd3573a04e875cabef7fcc95dfd6bf4d02fb475fa3b8f",
+    "narration.wav": "ad963bab4564e104e5afe16212213864ea89319b0e4d760eb4520c1395021f05",
+    "words.json": "78ac2e5ab61e253bbb59c534096d6a9b656c09a5efea221853b56b75af433403",
+    "storyboard.json": "7e29dbddc419935e484c90cbdd7c464c7dd96e75938aee43b92d29ccc9e6f4a9",
+    "sfx-cues.json": "9521233922a79ac41ba1adadfa7a61f8dbcea3025825e6c6cba696c76c5910e3",
+    "timeline.json": "2271036185cc0798f4b49fcccf1a2642d18429c98cd256a365070b9797013815",
+    "ffprobe.json": "4a0f80ee5f2c89e774c71a98a9e108326531dd94969c46f598926a6ce9479769",
+    "render-result.json": "355e356cd39f88a2cfcf5275f081db7829d22055c17ca9a9f753729d5fdc6779",
+    "status-result.json": "c7909d7bb356ed118b2a03b7732aed2735164aa5131254b9a6bd6d391776ede8",
+    "check-result.json": "80e78ba75867805dbb52d622a1d083e08bb1377ecf9ba468cc25ee36b42d69e8",
+    "audio-qa.log": "b14523212f12a2d07bac8f4780061e4e4517215ddbc8e99041d6b20807e4720f"
+  },
+  "visualReview": "Contact sheet reviewed: all three scenes, presenter, captions, and DRAFT watermark are visible at sheet scale; no obvious cropping. Studio reported Arial and Bebas Neue are missing, so text uses fallback fonts.",
+  "audioSignalQa": {
+    "tool": "ffmpeg astats",
+    "exitCode": 0,
+    "durationSeconds": 19.1,
+    "channels": 2,
+    "sampleRate": 48000,
+    "numberOfSamples": 917504,
+    "peakLevelDb": -1.786418,
+    "rmsLevelDb": -19.749426,
+    "clippingObserved": false
+  }
+}

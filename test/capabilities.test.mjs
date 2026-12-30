@@ -16,6 +16,10 @@ test('reports versioned runtime, tools, encoder and filter capabilities', () => 
   assert.equal(capabilities.requiredToolsReady, true);
   assert.equal(typeof capabilities.media.sfxMix.available, 'boolean');
   assert.equal(capabilities.media.sfxMix.outputs.includes('wav'), true);
+  assert.equal(capabilities.render.incremental.schemaVersion, 1);
+  assert.deepEqual(capabilities.render.incremental.formats, ['png-sequence']);
+  assert.equal(capabilities.render.incremental.continuousRenderRemainsDefault, true);
+  assert.equal(capabilities.render.incremental.runtime.checked, false);
   assert.equal(Object.hasOwn(capabilities, 'avatar'), false);
   assert.equal(Object.hasOwn(capabilities.tools, 'rhubarb'), false);
 });
@@ -31,6 +35,7 @@ test('reports absent external tools without throwing', () => {
   assert.equal(capabilities.render.videoEncoders.h264, false);
   assert.equal(capabilities.requiredToolsReady, false);
   assert.equal(capabilities.media.sfxMix.available, false);
+  assert.equal(capabilities.render.incremental.available, false);
 });
 
 test('rejects unsupported capability query options', () => {
@@ -46,4 +51,5 @@ test('prints the same capability contract through the CLI', () => {
   const capabilities = JSON.parse(result.stdout);
   assert.equal(capabilities.schemaVersion, 1);
   assert.equal(Object.hasOwn(capabilities.tools, 'rhubarb'), false);
+  assert.equal(capabilities.render.incremental.available, true);
 });

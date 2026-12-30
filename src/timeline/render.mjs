@@ -1,7 +1,18 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, linkSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import {
+  cpSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { mkdir as mkdirAsync, rename as renameAsync, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { hasFfmpegEncoder, hasFfmpegFilter, listFfmpegFilters } from '../media/ffmpeg-capabilities.mjs';
 import { frameRateNumber } from '../media/frame-rate.mjs';
@@ -17,6 +28,10 @@ import {
   resolveVideoEncoder,
 } from '../render/formats.mjs';
 import { createRenderCheckpointFingerprint, renderProject, renderProjectAsync } from '../render/hyperframes.mjs';
+import { captureIncremental, discardIncrementalOutput, incrementalError } from '../render/incremental-capture.mjs';
+import { planCapture } from '../render/incremental-plan.mjs';
+import { inspectIncrementalRuntime } from '../render/incremental-runtime.mjs';
+import { openStore } from '../render/incremental-store.mjs';
 import { runProcess } from '../render/process.mjs';
 import { emitRenderProgress } from '../render/progress.mjs';
 import { createTimelineRenderControl } from '../render/timeline-control.mjs';
@@ -30,6 +45,7 @@ import { blendModeStyle } from './blend-mode.mjs';
 import { buildCaptionTextMarkup, CAPTION_HIGHLIGHT_SCRIPT, CAPTION_WORD_CSS } from './captions.mjs';
 import { applyColorGradeProxies, applyColorGradeProxiesAsync } from './color-grade-render.mjs';
 import { extractTimelineRangeForRender } from './edit.mjs';
+import { timelineFingerprint } from './fingerprint.mjs';
 import { assignRenderTrackIndices } from './layers.mjs';
 import { visualMaskClipPath } from './mask.mjs';
 import { prepareRangeAudioTimeline } from './range-audio.mjs';
@@ -51,13 +67,22 @@ const RENDER_TIMELINE_RANGE = Symbol('renderTimelineRange');
 const RENDER_RANGE_VISUAL_CONTEXT = Symbol('renderRangeVisualContext');
 const RENDER_RANGE_DIAGNOSTICS = Symbol('renderRangeDiagnostics');
 
+function parseIncrementalMode(value) {
+  if (value === undefined || value === 'off') return 'off';
+  if (value === 'auto' || value === 'refresh') return value;
+  throw new TypeError('incremental must be off, auto, or refresh.');
+}
+
 export function renderTimeline(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   const {
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
     [RENDER_RANGE_VISUAL_CONTEXT]: rangeVisualContext,
     [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
+    incremental,
     ...renderOptions
   } = options;
+  if (parseIncrementalMode(incremental) !== 'off')
+    throw new TypeError('Incremental timeline rendering requires renderTimelineAsync.');
   if (renderOptions.signal !== undefined || renderOptions.timeoutSeconds !== undefined) {
     throw new TypeError('Cancellation and render timeouts require renderTimelineAsync.');
   }
@@ -86,6 +111,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     [RENDER_TIMELINE_RANGE]: isRangeRender = false,
     [RENDER_RANGE_VISUAL_CONTEXT]: rangeVisualContext,
     [RENDER_RANGE_DIAGNOSTICS]: rangeDiagnostics,
+    incremental,
     ...renderOptions
   } = options;
   if (onProgress !== undefined && typeof onProgress !== 'function')
@@ -93,6 +119,11 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
   const renderControl = createTimelineRenderControl(signal, timeoutSeconds);
   let prepared;
   try {
+    const incrementalMode = parseIncrementalMode(incremental);
+    if (isRangeRender && incremental !== undefined)
+      throw new TypeError('Incremental mode cannot be used with timeline range or preview APIs.');
+    if (incrementalMode !== 'off' && renderOptions.resumeCheckpoint === true)
+      throw new TypeError('Incremental rendering cannot be combined with v1 render checkpoints.');
     if (!['draft', 'standard', 'high'].includes(quality))
       throw new TypeError('Quality must be draft, standard, or high.');
     const { useProxies, trustedSceneDigests, ...formatOptions } = renderOptions;
@@ -112,6 +143,23 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       renderTimeline.tracks.some((track) => track.kind === 'audio' && track.clips.length > 0)
     )
       throw new TypeError(`${outputFormat} output cannot include audio clips.`);
+    let incrementalFallback;
+    if (incrementalMode !== 'off') {
+      const outcome = await attemptIncrementalTimelineRender({
+        projectPath,
+        timeline,
+        outputPath,
+        quality,
+        mode: incrementalMode,
+        outputFormat,
+        renderOptions: formatOptions,
+        useProxies,
+        renderControl,
+        onProgress,
+      });
+      if (outcome.result) return outcome.result;
+      incrementalFallback = outcome.fallback;
+    }
     const colorLuts = readTimelineColorLuts(resolve(projectPath), timeline);
     const checkpointFingerprint =
       renderOptions.resumeCheckpoint === true
@@ -153,7 +201,7 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
     prepared.checkpointFingerprint = checkpointFingerprint;
     prepared.sceneRevision = sceneRevision;
     emitRenderProgress(onProgress, 'preprocessing', 'completed');
-    return await renderTimelineWith(
+    const rendered = await renderTimelineWith(
       projectPath,
       timeline,
       outputPath,
@@ -166,10 +214,248 @@ export async function renderTimelineAsync(projectPath, timeline, outputPath, qua
       rangeVisualContext,
       rangeDiagnostics,
     );
+    return incrementalFallback ? { ...rendered, incremental: incrementalFallback } : rendered;
   } finally {
     if (prepared) await cleanupTemporaryAssetsAsync(prepared.temporaryAssets);
     renderControl.dispose();
   }
+}
+
+async function attemptIncrementalTimelineRender({
+  projectPath,
+  timeline,
+  outputPath,
+  quality,
+  mode,
+  outputFormat,
+  renderOptions,
+  useProxies,
+  renderControl,
+}) {
+  const profile = { format: outputFormat, quality, workers: renderOptions.workers };
+  const renderSpec = {
+    ...profile,
+    width: timeline.project.width,
+    height: timeline.project.height,
+    fps: timeline.project.fps,
+    durationSeconds: timeline.project.durationSeconds,
+    backgroundColor: timeline.project.backgroundColor,
+    sourceFit: timeline.project.sourceFit,
+    useProxies: Boolean(useProxies),
+    colorProfile: renderOptions.colorProfile,
+    encoder: renderOptions.encoder,
+    lowMemoryMode: renderOptions.lowMemoryMode,
+  };
+  const fallback = (reason, detail) => ({
+    fallback: {
+      mode: 'continuous',
+      requestedMode: mode,
+      reason,
+      ...(detail ? { detail } : {}),
+      cacheHits: 0,
+      cacheMisses: 0,
+      capturedFrames: 0,
+      reusedFrames: 0,
+      bytes: 0,
+      stageTimes: {},
+    },
+  });
+
+  const preliminary = planCapture({ timeline, renderSpec, profile });
+  if (!preliminary.eligible) return fallback(mapIncrementalFallback(preliminary.reason), preliminary.reason);
+  const runtime = inspectIncrementalRuntime(projectPath, timeline, renderSpec);
+  if (!runtime.available) return fallback(mapIncrementalFallback(runtime.reason), runtime.reason);
+  const revision = timelineFingerprint(timeline);
+  const plan = planCapture({
+    timeline,
+    renderSpec,
+    profile,
+    dependencies: { environmentDigest: runtime.runtimeDigest, assetDigests: runtime.assetDigests, revision },
+  });
+  if (!plan.eligible) return fallback(mapIncrementalFallback(plan.reason), plan.reason);
+
+  const root = resolve(projectPath);
+  const timelinePath = join(root, 'timeline.json');
+  if (!existsSync(timelinePath)) return fallback('unsupported-profile', 'project-timeline-not-saved');
+  const savedTimeline = readFileSync(timelinePath, 'utf8');
+  const expectedTimeline = `${JSON.stringify(timeline, null, 2)}\n`;
+  if (savedTimeline !== expectedTimeline)
+    throw new Error('Project already has a different timeline.json; use a new project to preserve prior edits.');
+
+  const output = resolve(outputPath ?? join(root, 'renders', 'draft.png-sequence'));
+  if (existsSync(output)) throw new Error(`Output already exists: ${output}`);
+  await mkdirAsync(dirname(output), { recursive: true });
+  const storeRoot = join(root, 'renders', '.aivee-cache', 'v1');
+  let store;
+  let stagedOutput;
+  try {
+    try {
+      store = await openStore(storeRoot, undefined, renderControl.signal);
+    } catch (error) {
+      if (error.name === 'AbortError' || error.name === 'TimeoutError') throw error;
+      return fallback('cache-unavailable', error.message);
+    }
+    const captured = await captureIncremental(
+      {
+        mode,
+        projectPath: root,
+        timeline,
+        outputPath: output,
+        runtimeDigest: runtime.runtimeDigest,
+        captureStaticGroup: (spans, staticPlan, snapshotProject, destination, control) =>
+          captureTimelineStaticStates({
+            timeline,
+            spans,
+            plan: staticPlan,
+            snapshotProject,
+            destination,
+            signal: control.signal,
+          }),
+        captureWindow: async (span, destination, snapshotProject) => {
+          const start = (span.readStart * plan.fps.denominator) / plan.fps.numerator;
+          const end = (span.readEnd * plan.fps.denominator) / plan.fps.numerator;
+          const result = await renderTimelineRangeAsync(snapshotProject, timeline, start, end, destination, 'draft', {
+            format: 'png-sequence',
+            workers: 1,
+            signal: renderControl.signal,
+          });
+          const files = readdirSync(result.output, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && entry.name.toLowerCase().endsWith('.png'))
+            .map((entry) => join(result.output, entry.name))
+            .sort();
+          return { files };
+        },
+      },
+      plan,
+      store,
+      renderControl,
+    );
+    stagedOutput = captured.stagedOutput;
+    renderControl.assertActive();
+    if (readFileSync(timelinePath, 'utf8') !== savedTimeline)
+      throw incrementalError('inputs-changed', 'Project timeline changed during incremental rendering.');
+    const finalRuntime = inspectIncrementalRuntime(root, timeline, renderSpec);
+    if (
+      !finalRuntime.available ||
+      finalRuntime.runtimeDigest !== runtime.runtimeDigest ||
+      JSON.stringify(finalRuntime.assetDigests) !== JSON.stringify(runtime.assetDigests)
+    )
+      throw incrementalError('inputs-changed', 'Incremental render inputs changed during capture.');
+    if (existsSync(output)) throw new Error(`Output already exists: ${output}`);
+    renderControl.assertActive();
+    await renameAsync(stagedOutput, output);
+    await discardIncrementalOutput(stagedOutput).catch(() => undefined);
+    stagedOutput = undefined;
+    const result = {
+      project: root,
+      output,
+      format: 'png-sequence',
+      durationSeconds: timeline.project.durationSeconds,
+      width: timeline.project.width,
+      height: timeline.project.height,
+      frameRate: plan.fps.numerator / plan.fps.denominator,
+      frameCount: plan.frameCount,
+      incremental: { ...captured.summary, reason: undefined },
+    };
+    return { result };
+  } catch (error) {
+    if (stagedOutput) await discardIncrementalOutput(stagedOutput);
+    const reason = error.incrementalCode;
+    if (['unsupported-profile', 'unsafe-boundary', 'cache-unavailable', 'backend-mismatch'].includes(reason))
+      return fallback(reason, error.message);
+    throw error;
+  } finally {
+    await store?.close();
+  }
+}
+
+/** Capture one PNG exposure for each unique certified static visual state, without touching the cache. */
+export async function captureTimelineStaticStates({ timeline, spans, plan, snapshotProject, destination, signal }) {
+  const captureProject = join(destination, 'project');
+  mkdirSync(destination, { recursive: true, mode: 0o700 });
+  cpSync(snapshotProject, captureProject, { recursive: true, errorOnExist: true, force: false });
+
+  const representatives = new Map();
+  for (const span of spans) {
+    for (const run of span.staticRuns ?? []) {
+      if (!representatives.has(run.stateKey)) representatives.set(run.stateKey, run);
+    }
+  }
+  if (!representatives.size)
+    throw incrementalError('backend-mismatch', 'Static-state group contains no representative frames.');
+
+  const frameSeconds = plan.fps.denominator / plan.fps.numerator;
+  const states = [...representatives.entries()];
+  const captureTimeline = structuredClone(timeline);
+  captureTimeline.project.durationSeconds = states.length * frameSeconds;
+  captureTimeline.assets = [];
+  captureTimeline.tracks = captureTimeline.tracks.map((track) => ({ ...track, clips: [] }));
+  for (const [representativeIndex, [, run]] of states.entries()) {
+    signal?.throwIfAborted();
+    for (const occurrence of run.visibleClips) {
+      const sourceTrack = timeline.tracks[occurrence.trackIndex];
+      const sourceClip = sourceTrack?.clips.find((clip) => clip.id === occurrence.clipId);
+      if (!sourceClip || sourceClip.text === undefined)
+        throw incrementalError('unsupported-profile', 'Static-state representative no longer resolves to text.');
+      const targetTrack = captureTimeline.tracks[occurrence.trackIndex];
+      targetTrack.clips.push({
+        ...structuredClone(sourceClip),
+        timelineStart: representativeIndex * frameSeconds,
+        durationSeconds: frameSeconds,
+      });
+    }
+  }
+
+  const timelinePath = join(captureProject, 'timeline.json');
+  writeFileSync(timelinePath, `${JSON.stringify(captureTimeline, null, 2)}\n`);
+  const result = await renderTimelineAsync(
+    captureProject,
+    captureTimeline,
+    join(destination, 'representatives'),
+    'draft',
+    { format: 'png-sequence', workers: 1, signal },
+  );
+  signal?.throwIfAborted();
+  const representativeFiles = readdirSync(result.output, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && entry.name.toLowerCase().endsWith('.png'))
+    .map((entry) => join(result.output, entry.name))
+    .sort();
+  if (representativeFiles.length !== states.length)
+    throw incrementalError(
+      'backend-mismatch',
+      `Static capture returned ${representativeFiles.length} representatives; expected ${states.length}.`,
+    );
+
+  const stateIndex = new Map(states.map(([key], index) => [key, index]));
+  const filesBySpan = new Map();
+  let logicalFrames = 0;
+  for (const span of spans) {
+    const files = Array(span.end - span.start);
+    for (const run of span.staticRuns ?? []) {
+      const representativeIndex = stateIndex.get(run.stateKey);
+      if (representativeIndex === undefined)
+        throw incrementalError('backend-mismatch', `Missing representative for static state ${run.stateKey}.`);
+      for (let frame = run.start; frame < run.end; frame++)
+        files[frame - span.start] = representativeFiles[representativeIndex];
+    }
+    if (files.some((file) => !file))
+      throw incrementalError(
+        'backend-mismatch',
+        `Static state expansion left a frame hole in ${span.start}–${span.end}.`,
+      );
+    logicalFrames += files.length;
+    filesBySpan.set(span.key, files);
+  }
+  return {
+    filesBySpan,
+    physicalExposures: representativeFiles.length,
+    expandedRepeatedFrames: logicalFrames - representativeFiles.length,
+  };
+}
+
+function mapIncrementalFallback(reason) {
+  if (reason === 'unsafe-boundary' || reason === 'non-frame-aligned-duration') return 'unsafe-boundary';
+  return 'unsupported-profile';
 }
 
 /** Render a selected project-time window without changing the source timeline. */
@@ -333,7 +619,9 @@ function renderTimelineWith(
   let deferTemporaryCleanup = false;
   let restoreProjectHtml = () => {};
   const restoreRenderHtml =
-    isRangeRender || renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined));
+    isRangeRender ||
+    renderTimeline.tracks.some((track) => track.clips.some((clip) => clip.colorGrade !== undefined)) ||
+    (renderTimeline.audioMix?.sidechain?.length ?? 0) > 0;
   const sceneCapture = trustedScenes.scenes.size
     ? createSceneCapture(root, trustedScenes.scenes, trustedScenes.models)
     : undefined;

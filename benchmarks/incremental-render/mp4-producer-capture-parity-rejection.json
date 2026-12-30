@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "scope": "Local read-only scratch; test-only diagnostic; no production route or remote changes",
+  "repositoryHead": "e8ea39db162afd6a457addb59f6276e34e46b87c",
+  "hyperframesVersion": "0.10.63",
+  "fixture": {
+    "frames": 9,
+    "statePattern": "A at 0\u20132, B at 3\u20135, A at 6\u20138",
+    "oneFrameFlash": 4,
+    "highContrastEdges": true,
+    "saturatedSwatches": [
+      "#ff0044",
+      "#00f0ff",
+      "#ff00d4",
+      "#fff200"
+    ]
+  },
+  "referenceProcedure": "AIVEE CLI continuous render was compared exactly with a direct pinned public HyperFrames producer diagnostic render using debug disk capture. Only after that final-output picture/PTS equality gate passed were debug native JPEGs compared to public createFileServer/createCaptureSession/captureFrameToBuffer JPEGs.",
+  "results": [
+    {
+      "rate": "30",
+      "publicProducerRenderJob": "c02176aa-0c18-4d66-85eb-d9530930f38a",
+      "producerFinalOutputPath": "evidence/mp4-producer-public-capture-parity/videos/reference-producer-diagnostic-30.mp4",
+      "untouchedAiveeContinuousPath": "evidence/mp4-producer-public-capture-parity/videos/reference-continuous-30.mp4",
+      "directProducerFinalEqualsContinuousDecodedPictureAndPts": true,
+      "frames": [
+        {
+          "frame": 0,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 1,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 2,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 3,
+          "producerJpegSha256": "3a79494c64344b906e26b9c4e1faafe6ff9c11bcdf3927660578d5a208474bb5",
+          "publicCaptureJpegSha256": "1ec03c33b73f18ef72ab7f6ee09365c0a788067ef6b7baee81c76ed7e3e86e47",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 4,
+          "producerJpegSha256": "be25f751b3554b491aa2964995dd1cc86445f3a5aa7c160aba23a2e44f3276d0",
+          "publicCaptureJpegSha256": "582c84b08a8b56598d94a8a6e8d550a8cac08da169d5165300ac6a63c9256e32",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 5,
+          "producerJpegSha256": "3a79494c64344b906e26b9c4e1faafe6ff9c11bcdf3927660578d5a208474bb5",
+          "publicCaptureJpegSha256": "1ec03c33b73f18ef72ab7f6ee09365c0a788067ef6b7baee81c76ed7e3e86e47",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 6,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 7,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 8,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "46dec3dbd57ac446b7960cc3578c9cb0464262c19a65b09b413f2661dcb1657d",
+          "decodedRgbExact": false
+        }
+      ],
+      "allNineNativeJpegHashesDifferFromPublicCapture": true,
+      "allNineDecodedRgbFramesDiffer": true,
+      "firstDecodedRgbMismatch": {
+        "frame": 0,
+        "decodedRgbByteOffset": 60695,
+        "pixelIndex": 20231,
+        "channel": "B",
+        "producerValue": 68,
+        "publicCaptureValue": 66
+      },
+      "repeatedAStateProducerDistinctJpegHashes": 1,
+      "repeatedAStatePublicDistinctJpegHashes": 1,
+      "repeatedAStateFrames": [
+        0,
+        1,
+        2,
+        6,
+        7,
+        8
+      ],
+      "outputSha256": {
+        "producerFinalOutputPath": "173c7a8ce840eb9e5e05682e306abe394bb6274bbc5cb6dea7e53dd52d422490",
+        "untouchedAiveeContinuousPath": "173c7a8ce840eb9e5e05682e306abe394bb6274bbc5cb6dea7e53dd52d422490",
+        "publicCaptureCandidate": "97d95546ac8e376ba91fbef22d411234f691fa3f53fd7c4d106a586aefa9cddf"
+      },
+      "nativeJpegDirectory": "evidence/mp4-producer-public-capture-parity/native-jpegs/30",
+      "publicCaptureJpegDirectory": "evidence/mp4-producer-public-capture-parity/public-jpegs/30"
+    },
+    {
+      "rate": "30000/1001",
+      "publicProducerRenderJob": "6331ecfc-36c0-4c7f-b2a2-c4ecb9063bf0",
+      "producerFinalOutputPath": "evidence/mp4-producer-public-capture-parity/videos/reference-producer-diagnostic-ntsc.mp4",
+      "untouchedAiveeContinuousPath": "evidence/mp4-producer-public-capture-parity/videos/reference-continuous-ntsc.mp4",
+      "directProducerFinalEqualsContinuousDecodedPictureAndPts": true,
+      "frames": [
+        {
+          "frame": 0,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "a32f97418d2f7439e54aada458a593c8380f5372603e6fcdb72ca13cd2161990",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 1,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "f3022e1d9e12fa36f304c840e6253a8ad0763753d75c2377c40c7137ce42b75c",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 2,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "30d0f82f28cc900e1a82846bb0efaa07fc1c94f4d57378616680291db70d1e80",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 3,
+          "producerJpegSha256": "3a79494c64344b906e26b9c4e1faafe6ff9c11bcdf3927660578d5a208474bb5",
+          "publicCaptureJpegSha256": "6f891c548d036227a6f8897020181446195aa2e35c132afe24642fbe996d513e",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 4,
+          "producerJpegSha256": "be25f751b3554b491aa2964995dd1cc86445f3a5aa7c160aba23a2e44f3276d0",
+          "publicCaptureJpegSha256": "1d71da873a2a4678159d75c52df30909fcf6e4b6dde6728a1df650feddb15113",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 5,
+          "producerJpegSha256": "3a79494c64344b906e26b9c4e1faafe6ff9c11bcdf3927660578d5a208474bb5",
+          "publicCaptureJpegSha256": "60b6f72d2f4e571d082f6aa4efc89658e676cba393beb6b3efc04896f0853e6f",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 6,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "7a55c0d11aa412e1f9edf71708d3bf7f0c615895debf3838f3d1f1879e4e59ba",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 7,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "d04f5ff6cdfe8970e832f0d97e0ed55b044023b93f45bc18abc92dc5ee7bc7dd",
+          "decodedRgbExact": false
+        },
+        {
+          "frame": 8,
+          "producerJpegSha256": "4cdef63f46e522aa1a22b9c404e9302eefb1d367854324c492a18db6a824bdeb",
+          "publicCaptureJpegSha256": "e19facfcb95d935b938e0de92729e10f754a3ecbccbdf243e6ac2f3078a886ab",
+          "decodedRgbExact": false
+        }
+      ],
+      "allNineNativeJpegHashesDifferFromPublicCapture": true,
+      "allNineDecodedRgbFramesDiffer": true,
+      "firstDecodedRgbMismatch": {
+        "frame": 0,
+        "decodedRgbByteOffset": 29808,
+        "pixelIndex": 9936,
+        "channel": "R",
+        "producerValue": 6,
+        "publicCaptureValue": 8
+      },
+      "repeatedAStateProducerDistinctJpegHashes": 1,
+      "repeatedAStatePublicDistinctJpegHashes": 6,
+      "repeatedAStateFrames": [
+        0,
+        1,
+        2,
+        6,
+        7,
+        8
+      ],
+      "outputSha256": {
+        "producerFinalOutputPath": "bd01b146564e0a38d959b0c266a712dbb77e2c311f4ccf7a36b9cf80235b578f",
+        "untouchedAiveeContinuousPath": "bd01b146564e0a38d959b0c266a712dbb77e2c311f4ccf7a36b9cf80235b578f",
+        "publicCaptureCandidate": "f3c5061a12da377684719a269e6c5b29be2e5892a5d6c22a5faad129831182a1"
+      },
+      "nativeJpegDirectory": "evidence/mp4-producer-public-capture-parity/native-jpegs/ntsc",
+      "publicCaptureJpegDirectory": "evidence/mp4-producer-public-capture-parity/public-jpegs/ntsc"
+    }
+  ],
+  "stopDecision": "Reject public API capture as a producer-equivalent native JPEG source for incremental MP4: all 9 frame JPEGs and decoded RGB frames differ at both clocks. At 30, repeated A-state frames are stable within each capture source but their decoded pixels differ between sources; at 30000/1001, public capture additionally yields 6 different JPEG hashes across the six identical A-state frames while producer output has one. Keep incremental MP4 disabled.",
+  "audioQualification": "Not run because the visual capture equivalence gate failed; no synthetic or real mix parity claim.",
+  "evidencePaths": {
+    "producerDiagnosticLog": "evidence/mp4-producer-public-capture-parity/logs/producer-diagnostic.log",
+    "publicCaptureLog": "evidence/mp4-producer-public-capture-parity/logs/public-capture.log",
+    "publicEncodeLog": "evidence/mp4-producer-public-capture-parity/logs/encode-public.log",
+    "artifactDirectory": "evidence/mp4-producer-public-capture-parity"
+  }
+}

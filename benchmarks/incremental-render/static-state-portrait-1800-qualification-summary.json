@@ -1,0 +1,1208 @@
+{
+  "schemaVersion": 2,
+  "profile": {
+    "name": "portrait-1800",
+    "width": 1080,
+    "height": 1920,
+    "frames": 1800,
+    "fps": "30",
+    "quality": "draft",
+    "workers": 1,
+    "perRenderTimeoutSeconds": 240
+  },
+  "qualified": true,
+  "source": {
+    "engineCodeHead": "7cf59e347dfbe1772bfee577af9e6cbd076dcaad",
+    "workflowRunId": 52680505357,
+    "workflowRunUrl": "https://github.com/warengonzaga/ai-video-editing-engine/actions/runs/52680505357",
+    "workflowBranch": "benchmark/phase3-coldfill-7cf59e3 (deleted after run)",
+    "rawArtifactName": "phase3-coldfill-portrait-1800",
+    "rawArtifactRetentionExpiresAt": "2027-01-06T04:42:46Z",
+    "runner": "ubuntu-latest"
+  },
+  "protocol": {
+    "samples": 5,
+    "oneContinuousWarmupPerSample": true,
+    "counterbalancedPairOrder": true,
+    "sequentialWithinEachProfile": true,
+    "stages": [
+      "baseline-cold",
+      "baseline-warm",
+      "edit-1",
+      "edit-2",
+      "edit-3"
+    ],
+    "fourStageScore": [
+      "baseline-cold",
+      "edit-1",
+      "edit-2",
+      "edit-3"
+    ],
+    "warmExcludedFromFourStageScore": true,
+    "fullFramePngHashesCompared": true,
+    "memoryScope": "sampled RSS sum of benchmark runner and recursive child processes using /proc parent IDs every 100ms"
+  },
+  "correctness": {
+    "completedPairedStageCount": 25,
+    "exactPerFramePngSha256Pairs": 25,
+    "allStageOutputFrameCounts": 1800,
+    "coldFill": {
+      "spans": 15,
+      "logicalFramesRebuilt": 1800,
+      "physicalExposures": 4,
+      "expandedRepeatedFrames": 1796
+    },
+    "warmHit": {
+      "logicalFramesRebuilt": 0,
+      "physicalExposures": 0,
+      "expandedRepeatedFrames": 0
+    },
+    "eachLocalEdit": {
+      "logicalFramesRebuilt": 120,
+      "physicalExposures": 2,
+      "expandedRepeatedFrames": 118
+    }
+  },
+  "qualification": {
+    "stageMedians": {
+      "baseline-cold": {
+        "continuousMs": 4186.467456,
+        "incrementalMs": 3717.8752639999984,
+        "deltaIncrementalMinusContinuousMs": -462.7936129999998,
+        "wins": 5,
+        "trials": 5
+      },
+      "baseline-warm": {
+        "continuousMs": 4184.451370000001,
+        "incrementalMs": 1411.0269129999979,
+        "deltaIncrementalMinusContinuousMs": -2717.5537729999996,
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-1": {
+        "continuousMs": 4037.237896999999,
+        "incrementalMs": 3107.8886299999976,
+        "deltaIncrementalMinusContinuousMs": -969.760757,
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-2": {
+        "continuousMs": 4186.368659999996,
+        "incrementalMs": 3087.328872000002,
+        "deltaIncrementalMinusContinuousMs": -1044.3427099999972,
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-3": {
+        "continuousMs": 4102.480159999999,
+        "incrementalMs": 3073.820885000001,
+        "deltaIncrementalMinusContinuousMs": -1028.6592749999982,
+        "wins": 5,
+        "trials": 5
+      }
+    },
+    "fourStageSavingsMs": {
+      "median": 3467.187505000007,
+      "trials": [
+        4359.110571999994,
+        4812.605585999994,
+        3457.005250999997,
+        3402.1533060000047,
+        3467.187505000007
+      ],
+      "positiveWins": 5,
+      "requiredWins": 5
+    },
+    "incrementalStageTimeMediansMs": {
+      "baseline-cold": {
+        "cacheVerifyMs": 0.8710680000021966,
+        "captureMs": 1713.253553999999,
+        "commitMs": 896.5403610000049,
+        "assemblyMs": 424.7473910000008,
+        "totalMs": 3086.736337999999
+      },
+      "baseline-warm": {
+        "cacheVerifyMs": 336.62798799999655,
+        "captureMs": 0,
+        "commitMs": 0,
+        "assemblyMs": 413.1155719999988,
+        "totalMs": 794.1721260000013
+      },
+      "edit-1": {
+        "cacheVerifyMs": 281.4157310000046,
+        "captureMs": 1669.0565620000016,
+        "commitMs": 87.34947100000136,
+        "assemblyMs": 410.41477999999915,
+        "totalMs": 2499.425075000003
+      },
+      "edit-2": {
+        "cacheVerifyMs": 292.9791699999878,
+        "captureMs": 1634.8115990000006,
+        "commitMs": 88.79884999999922,
+        "assemblyMs": 416.117839999999,
+        "totalMs": 2479.791220000003
+      },
+      "edit-3": {
+        "cacheVerifyMs": 293.6878949999955,
+        "captureMs": 1636.1153300000005,
+        "commitMs": 84.02543100000184,
+        "assemblyMs": 414.6511299999984,
+        "totalMs": 2474.893560000004
+      }
+    },
+    "warmAndEditWins": {
+      "baseline-warm": {
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-1": {
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-2": {
+        "wins": 5,
+        "trials": 5
+      },
+      "edit-3": {
+        "wins": 5,
+        "trials": 5
+      }
+    }
+  },
+  "samples": [
+    {
+      "sample": 1,
+      "pairOrder": [
+        "continuous",
+        "incremental"
+      ],
+      "stages": {
+        "baseline-cold": {
+          "continuous": {
+            "elapsedMs": 4917.639486,
+            "processTreePeakRssBytes": 935219200,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 51,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 3816.6113729999997,
+            "processTreePeakRssBytes": 885305344,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 33,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 0,
+              "cacheMisses": 15,
+              "capturedFrames": 1800,
+              "reusedFrames": 0,
+              "logicalFramesRebuilt": 1800,
+              "physicalExposures": 4,
+              "expandedRepeatedFrames": 1796
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 0.9912790000034875,
+              "captureMs": 1791.0975960000014,
+              "commitMs": 905.2150049999982,
+              "assemblyMs": 436.6536479999995,
+              "totalMs": 3185.893363000001
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1101.0281130000003,
+          "perFramePngSha256Parity": true
+        },
+        "baseline-warm": {
+          "continuous": {
+            "elapsedMs": 4383.640907999999,
+            "processTreePeakRssBytes": 947253248,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 45,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 1416.2128439999979,
+            "processTreePeakRssBytes": 294580224,
+            "processTreePeakProcessCount": 1,
+            "processTreeMemorySamples": 11,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 15,
+              "cacheMisses": 0,
+              "capturedFrames": 0,
+              "reusedFrames": 1800,
+              "logicalFramesRebuilt": 0,
+              "physicalExposures": 0,
+              "expandedRepeatedFrames": 0
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 329.8601830000007,
+              "captureMs": 0,
+              "commitMs": 0,
+              "assemblyMs": 413.1155719999988,
+              "totalMs": 794.1721260000013
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2967.4280640000015,
+          "perFramePngSha256Parity": true
+        },
+        "edit-1": {
+          "continuous": {
+            "elapsedMs": 4350.679616000001,
+            "processTreePeakRssBytes": 932249600,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 45,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9"
+          },
+          "incremental": {
+            "elapsedMs": 3294.1559119999984,
+            "processTreePeakRssBytes": 876867584,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 30,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 294.27625799999805,
+              "captureMs": 1817.2629959999977,
+              "commitMs": 90.8582150000002,
+              "assemblyMs": 417.16176300000006,
+              "totalMs": 2672.2283930000012
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1056.523704000003,
+          "perFramePngSha256Parity": true
+        },
+        "edit-2": {
+          "continuous": {
+            "elapsedMs": 4303.339785000004,
+            "processTreePeakRssBytes": 942780416,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 44,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1"
+          },
+          "incremental": {
+            "elapsedMs": 3247.6676780000053,
+            "processTreePeakRssBytes": 888803328,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 29,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 303.3446920000206,
+              "captureMs": 1744.0742519999985,
+              "commitMs": 84.99238900000637,
+              "assemblyMs": 434.2324030000018,
+              "totalMs": 2619.884226000002
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1055.6721069999985,
+          "perFramePngSha256Parity": true
+        },
+        "edit-3": {
+          "continuous": {
+            "elapsedMs": 4315.158563999998,
+            "processTreePeakRssBytes": 943923200,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 45,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d"
+          },
+          "incremental": {
+            "elapsedMs": 3169.271916000005,
+            "processTreePeakRssBytes": 875040768,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 308.8060340000229,
+              "captureMs": 1649.1233619999985,
+              "commitMs": 107.63976700000057,
+              "assemblyMs": 429.8701260000016,
+              "totalMs": 2545.1537929999977
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1145.8866479999924,
+          "perFramePngSha256Parity": true
+        }
+      },
+      "fourStageSavingsMs": 4359.110571999994
+    },
+    {
+      "sample": 2,
+      "pairOrder": [
+        "incremental",
+        "continuous"
+      ],
+      "stages": {
+        "baseline-cold": {
+          "continuous": {
+            "elapsedMs": 4189.804278,
+            "processTreePeakRssBytes": 940109824,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 3577.8412959999987,
+            "processTreePeakRssBytes": 896630784,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 31,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 0,
+              "cacheMisses": 15,
+              "capturedFrames": 1800,
+              "reusedFrames": 0,
+              "logicalFramesRebuilt": 1800,
+              "physicalExposures": 4,
+              "expandedRepeatedFrames": 1796
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 0.8106269999980213,
+              "captureMs": 1642.2494830000005,
+              "commitMs": 868.1030609999989,
+              "assemblyMs": 412.9684899999993,
+              "totalMs": 2971.459431
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -611.9629820000009,
+          "perFramePngSha256Parity": true
+        },
+        "baseline-warm": {
+          "continuous": {
+            "elapsedMs": 4184.451370000001,
+            "processTreePeakRssBytes": 942473216,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 1466.897597000001,
+            "processTreePeakRssBytes": 297791488,
+            "processTreePeakProcessCount": 1,
+            "processTreeMemorySamples": 12,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 15,
+              "cacheMisses": 0,
+              "capturedFrames": 0,
+              "reusedFrames": 1800,
+              "logicalFramesRebuilt": 0,
+              "physicalExposures": 0,
+              "expandedRepeatedFrames": 0
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 343.585541000004,
+              "captureMs": 0,
+              "commitMs": 0,
+              "assemblyMs": 436.66450299999997,
+              "totalMs": 831.2627269999994
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2717.5537729999996,
+          "perFramePngSha256Parity": true
+        },
+        "edit-1": {
+          "continuous": {
+            "elapsedMs": 5240.869434,
+            "processTreePeakRssBytes": 948633600,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 54,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9"
+          },
+          "incremental": {
+            "elapsedMs": 3108.1503349999984,
+            "processTreePeakRssBytes": 903802880,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 280.4425130000054,
+              "captureMs": 1669.0565620000016,
+              "commitMs": 86.67210100000011,
+              "assemblyMs": 415.8323509999973,
+              "totalMs": 2499.425075000003
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2132.7190990000017,
+          "perFramePngSha256Parity": true
+        },
+        "edit-2": {
+          "continuous": {
+            "elapsedMs": 4186.368659999996,
+            "processTreePeakRssBytes": 950542336,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1"
+          },
+          "incremental": {
+            "elapsedMs": 3142.0259499999993,
+            "processTreePeakRssBytes": 883306496,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 299.552433000008,
+              "captureMs": 1654.0019009999996,
+              "commitMs": 92.02052699999695,
+              "assemblyMs": 425.7021280000008,
+              "totalMs": 2522.1718690000016
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1044.3427099999972,
+          "perFramePngSha256Parity": true
+        },
+        "edit-3": {
+          "continuous": {
+            "elapsedMs": 4093.7310329999964,
+            "processTreePeakRssBytes": 972234752,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d"
+          },
+          "incremental": {
+            "elapsedMs": 3070.150238000002,
+            "processTreePeakRssBytes": 889901056,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 293.6878949999955,
+              "captureMs": 1636.1153300000005,
+              "commitMs": 82.8167420000027,
+              "assemblyMs": 414.6511299999984,
+              "totalMs": 2474.893560000004
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1023.5807949999944,
+          "perFramePngSha256Parity": true
+        }
+      },
+      "fourStageSavingsMs": 4812.605585999994
+    },
+    {
+      "sample": 3,
+      "pairOrder": [
+        "continuous",
+        "incremental"
+      ],
+      "stages": {
+        "baseline-cold": {
+          "continuous": {
+            "elapsedMs": 4140.970934999999,
+            "processTreePeakRssBytes": 936325120,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 3717.8752639999984,
+            "processTreePeakRssBytes": 886337536,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 32,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 0,
+              "cacheMisses": 15,
+              "capturedFrames": 1800,
+              "reusedFrames": 0,
+              "logicalFramesRebuilt": 1800,
+              "physicalExposures": 4,
+              "expandedRepeatedFrames": 1796
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 0.8710680000021966,
+              "captureMs": 1713.253553999999,
+              "commitMs": 896.5403610000049,
+              "assemblyMs": 425.2237019999993,
+              "totalMs": 3086.736337999999
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -423.09567100000095,
+          "perFramePngSha256Parity": true
+        },
+        "baseline-warm": {
+          "continuous": {
+            "elapsedMs": 4261.612228,
+            "processTreePeakRssBytes": 948658176,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 44,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 1411.0269129999979,
+            "processTreePeakRssBytes": 301346816,
+            "processTreePeakProcessCount": 1,
+            "processTreeMemorySamples": 11,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 15,
+              "cacheMisses": 0,
+              "capturedFrames": 0,
+              "reusedFrames": 1800,
+              "logicalFramesRebuilt": 0,
+              "physicalExposures": 0,
+              "expandedRepeatedFrames": 0
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 336.62798799999655,
+              "captureMs": 0,
+              "commitMs": 0,
+              "assemblyMs": 414.9701610000011,
+              "totalMs": 802.4992989999992
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2850.585315000002,
+          "perFramePngSha256Parity": true
+        },
+        "edit-1": {
+          "continuous": {
+            "elapsedMs": 4037.237896999999,
+            "processTreePeakRssBytes": 951422976,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9"
+          },
+          "incremental": {
+            "elapsedMs": 3067.477139999999,
+            "processTreePeakRssBytes": 894050304,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 270.5025529999948,
+              "captureMs": 1661.2924649999986,
+              "commitMs": 87.34947100000136,
+              "assemblyMs": 404.23890200000096,
+              "totalMs": 2470.555078999998
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -969.760757,
+          "perFramePngSha256Parity": true
+        },
+        "edit-2": {
+          "continuous": {
+            "elapsedMs": 4074.3781290000006,
+            "processTreePeakRssBytes": 946581504,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1"
+          },
+          "incremental": {
+            "elapsedMs": 3038.888581000003,
+            "processTreePeakRssBytes": 877821952,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 288.1938670000018,
+              "captureMs": 1616.991908,
+              "commitMs": 89.94636900000478,
+              "assemblyMs": 405.6616470000008,
+              "totalMs": 2447.446247
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1035.4895479999977,
+          "perFramePngSha256Parity": true
+        },
+        "edit-3": {
+          "continuous": {
+            "elapsedMs": 4102.480159999999,
+            "processTreePeakRssBytes": 936153088,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d"
+          },
+          "incremental": {
+            "elapsedMs": 3073.820885000001,
+            "processTreePeakRssBytes": 905252864,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 290.95899899999495,
+              "captureMs": 1634.8909029999995,
+              "commitMs": 84.02543100000184,
+              "assemblyMs": 412.62765699999727,
+              "totalMs": 2471.4100619999954
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1028.6592749999982,
+          "perFramePngSha256Parity": true
+        }
+      },
+      "fourStageSavingsMs": 3457.005250999997
+    },
+    {
+      "sample": 4,
+      "pairOrder": [
+        "incremental",
+        "continuous"
+      ],
+      "stages": {
+        "baseline-cold": {
+          "continuous": {
+            "elapsedMs": 4042.8286659999994,
+            "processTreePeakRssBytes": 951709696,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 3666.970553,
+            "processTreePeakRssBytes": 887803904,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 31,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 0,
+              "cacheMisses": 15,
+              "capturedFrames": 1800,
+              "reusedFrames": 0,
+              "logicalFramesRebuilt": 1800,
+              "physicalExposures": 4,
+              "expandedRepeatedFrames": 1796
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 0.8383009999997739,
+              "captureMs": 1636.353134,
+              "commitMs": 977.4661159999996,
+              "assemblyMs": 401.4716720000006,
+              "totalMs": 3062.671021
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -375.8581129999993,
+          "perFramePngSha256Parity": true
+        },
+        "baseline-warm": {
+          "continuous": {
+            "elapsedMs": 3996.356566000002,
+            "processTreePeakRssBytes": 950050816,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 41,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 1391.619838999999,
+            "processTreePeakRssBytes": 330108928,
+            "processTreePeakProcessCount": 1,
+            "processTreeMemorySamples": 11,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 15,
+              "cacheMisses": 0,
+              "capturedFrames": 0,
+              "reusedFrames": 1800,
+              "logicalFramesRebuilt": 0,
+              "physicalExposures": 0,
+              "expandedRepeatedFrames": 0
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 340.6101899999994,
+              "captureMs": 0,
+              "commitMs": 0,
+              "assemblyMs": 401.55237399999896,
+              "totalMs": 789.116301
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2604.736727000003,
+          "perFramePngSha256Parity": true
+        },
+        "edit-1": {
+          "continuous": {
+            "elapsedMs": 4020.9202650000007,
+            "processTreePeakRssBytes": 938213376,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9"
+          },
+          "incremental": {
+            "elapsedMs": 3107.8886299999976,
+            "processTreePeakRssBytes": 906317824,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 284.7674680000091,
+              "captureMs": 1681.9185739999994,
+              "commitMs": 83.49436200000127,
+              "assemblyMs": 403.9714520000016,
+              "totalMs": 2504.6929689999997
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -913.031635000003,
+          "perFramePngSha256Parity": true
+        },
+        "edit-2": {
+          "continuous": {
+            "elapsedMs": 4191.650839000002,
+            "processTreePeakRssBytes": 951263232,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1"
+          },
+          "incremental": {
+            "elapsedMs": 3087.328872000002,
+            "processTreePeakRssBytes": 886489088,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 292.9791699999878,
+              "captureMs": 1634.8115990000006,
+              "commitMs": 87.31448300000193,
+              "assemblyMs": 416.117839999999,
+              "totalMs": 2479.791220000003
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1104.3219669999999,
+          "perFramePngSha256Parity": true
+        },
+        "edit-3": {
+          "continuous": {
+            "elapsedMs": 4161.145486000001,
+            "processTreePeakRssBytes": 953159680,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d"
+          },
+          "incremental": {
+            "elapsedMs": 3152.2038949999987,
+            "processTreePeakRssBytes": 897310720,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 29,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 298.97800599999755,
+              "captureMs": 1681.9834709999996,
+              "commitMs": 88.40714000000298,
+              "assemblyMs": 425.7536639999962,
+              "totalMs": 2543.243880000002
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1008.9415910000025,
+          "perFramePngSha256Parity": true
+        }
+      },
+      "fourStageSavingsMs": 3402.1533060000047
+    },
+    {
+      "sample": 5,
+      "pairOrder": [
+        "continuous",
+        "incremental"
+      ],
+      "stages": {
+        "baseline-cold": {
+          "continuous": {
+            "elapsedMs": 4186.467456,
+            "processTreePeakRssBytes": 938811392,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 43,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 3723.6738430000005,
+            "processTreePeakRssBytes": 899497984,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 32,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 0,
+              "cacheMisses": 15,
+              "capturedFrames": 1800,
+              "reusedFrames": 0,
+              "logicalFramesRebuilt": 1800,
+              "physicalExposures": 4,
+              "expandedRepeatedFrames": 1796
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 0.8806729999960226,
+              "captureMs": 1730.4086159999988,
+              "commitMs": 894.0708370000048,
+              "assemblyMs": 424.7473910000008,
+              "totalMs": 3100.9929219999995
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -462.7936129999998,
+          "perFramePngSha256Parity": true
+        },
+        "baseline-warm": {
+          "continuous": {
+            "elapsedMs": 4066.155947999998,
+            "processTreePeakRssBytes": 944603136,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b"
+          },
+          "incremental": {
+            "elapsedMs": 1369.0286859999978,
+            "processTreePeakRssBytes": 323751936,
+            "processTreePeakProcessCount": 1,
+            "processTreeMemorySamples": 11,
+            "pngCount": 1800,
+            "pngBytes": 68647540,
+            "sha256": "4801ea8585851d4a4eb998b5cab03d2857f2570d3c17f9f79dbf671e0f3de08b",
+            "incrementalCounters": {
+              "cacheHits": 15,
+              "cacheMisses": 0,
+              "capturedFrames": 0,
+              "reusedFrames": 1800,
+              "logicalFramesRebuilt": 0,
+              "physicalExposures": 0,
+              "expandedRepeatedFrames": 0
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 332.1708039999976,
+              "captureMs": 0,
+              "commitMs": 0,
+              "assemblyMs": 394.02991199999815,
+              "totalMs": 772.439572000003
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -2697.127262,
+          "perFramePngSha256Parity": true
+        },
+        "edit-1": {
+          "continuous": {
+            "elapsedMs": 3980.5185420000016,
+            "processTreePeakRssBytes": 971608064,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 41,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9"
+          },
+          "incremental": {
+            "elapsedMs": 3043.8988929999978,
+            "processTreePeakRssBytes": 852004864,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 28,
+            "pngCount": 1800,
+            "pngBytes": 68601320,
+            "sha256": "8f37cfcf7d020b74637c81e2da990c1d623eb1e65a3dca19f8cf3445af6803a9",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 281.4157310000046,
+              "captureMs": 1615.391337000001,
+              "commitMs": 88.13533099999768,
+              "assemblyMs": 410.41477999999915,
+              "totalMs": 2445.061328
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -936.6196490000038,
+          "perFramePngSha256Parity": true
+        },
+        "edit-2": {
+          "continuous": {
+            "elapsedMs": 4023.82171,
+            "processTreePeakRssBytes": 948666368,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1"
+          },
+          "incremental": {
+            "elapsedMs": 3010.8320840000015,
+            "processTreePeakRssBytes": 897998848,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 27,
+            "pngCount": 1800,
+            "pngBytes": 68557380,
+            "sha256": "471f6bcee8c2e5d3d103a0b85f5e336b573172943b39b9acd42d7858fc96d8d1",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 286.9860350000017,
+              "captureMs": 1589.3178679999983,
+              "commitMs": 88.79884999999922,
+              "assemblyMs": 399.6279480000012,
+              "totalMs": 2411.6675730000024
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1012.9896259999987,
+          "perFramePngSha256Parity": true
+        },
+        "edit-3": {
+          "continuous": {
+            "elapsedMs": 4042.5626370000027,
+            "processTreePeakRssBytes": 949526528,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 42,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d"
+          },
+          "incremental": {
+            "elapsedMs": 2987.778019999998,
+            "processTreePeakRssBytes": 886280192,
+            "processTreePeakProcessCount": 8,
+            "processTreeMemorySamples": 27,
+            "pngCount": 1800,
+            "pngBytes": 68522840,
+            "sha256": "9446e8fab8f846c234519b51c09886fedf65a3a5c5bb93ba2a1ab5826f735c2d",
+            "incrementalCounters": {
+              "cacheHits": 14,
+              "cacheMisses": 1,
+              "capturedFrames": 120,
+              "reusedFrames": 1680,
+              "logicalFramesRebuilt": 120,
+              "physicalExposures": 2,
+              "expandedRepeatedFrames": 118
+            },
+            "stageTimesMs": {
+              "cacheVerifyMs": 286.8822379999838,
+              "captureMs": 1551.3359340000025,
+              "commitMs": 80.3037869999971,
+              "assemblyMs": 398.0989219999974,
+              "totalMs": 2366.9195429999963
+            }
+          },
+          "deltaIncrementalMinusContinuousMs": -1054.7846170000048,
+          "perFramePngSha256Parity": true
+        }
+      },
+      "fourStageSavingsMs": 3467.187505000007
+    }
+  ],
+  "historicalEarlierAttempts": {
+    "previousFormalAttempt": {
+      "sample": 1,
+      "completed": false,
+      "failure": "Render exceeded the configured timeout of 240 seconds during runner warmup.",
+      "lastCaptureFrame": 1343,
+      "raw": "static-state-portrait-1800-sample1-raw.json",
+      "log": "static-state-portrait-1800-sample1.log",
+      "status": "historical; not pooled with candidate qualification"
+    },
+    "separateContinuousWarmup": {
+      "completed": true,
+      "elapsedMs": 229512.872162,
+      "pngCount": 1800,
+      "raw": "static-state-portrait-1800-warmup-retry.json",
+      "meaning": "historical feasibility-only observation; not scored"
+    },
+    "excludedSamplingAttempts": [
+      {
+        "raw": "static-state-portrait-1800-sample1-samplerfix-raw.json",
+        "lastCaptureFrame": 1750,
+        "status": "excluded",
+        "reason": "Alternative procfs child traversal returned ENOENT; a browser render test was concurrent.",
+        "log": "static-state-portrait-1800-sample1-samplerfix.log"
+      },
+      {
+        "raw": "static-state-portrait-1800-sample1-clean-raw.json",
+        "lastCaptureFrame": 1779,
+        "status": "excluded",
+        "reason": "Alternative procfs child traversal returned ENOENT, so process-tree RSS could not be verified.",
+        "log": "static-state-portrait-1800-sample1-clean.log"
+      }
+    ]
+  }
+}
