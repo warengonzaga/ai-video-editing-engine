@@ -114,6 +114,7 @@ try {
     const baseTrack = baseTimeline.tracks.find((item) => item.kind === 'overlay');
     editTrack.clips = structuredClone(baseTrack.clips);
     editTrack.clips.find((clip) => clip.id === 'state-0').text = edit === 3 ? 'Preview state A' : `Warm edit ${edit}`;
+    await writeFile(join(editProject, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
     const result = await renderTimelineAsync(editProject, timeline, join(root, `edit-reference-${edit}`), 'draft', {
       format: 'png-sequence',
       workers: 1,
