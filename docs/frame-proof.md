@@ -34,6 +34,80 @@ is `createFrameProof(project, after, output, options, { before, signal })`.
   records successful artifact generation and makes no repeatability claim.
 - `trustedSceneDigests` uses the same scene approvals as timeline rendering.
 
+## Scene contact checks
+
+`sceneContacts` is an optional proof extension for one selected `scene3d`
+occurrence. Keep the request in the external options file. It samples actual
+named Three.js `Object3D` points after each draw, using each point's world
+transform and the camera matrices from that same draw. It checks every frame in
+each declared half-open interval, even when the selected still list is shorter.
+It does not change the timeline or scene descriptor.
+
+```json
+{
+  "frames": [4, 8, 10, 11, 12],
+  "replayFrames": [11, 8, 4, 8],
+  "contactSheet": true,
+  "trustedSceneDigests": ["<current digest from scene inspect>"],
+  "sceneContacts": {
+    "schemaVersion": 1,
+    "trackId": "overlay-main",
+    "clipId": "shot",
+    "landmarks": [
+      { "id": "heel", "object": "heel", "point": [0, 0, 0] },
+      { "id": "palm", "object": "palm", "point": [0, 0, 0] },
+      { "id": "grip", "object": "handle", "point": [0.2, 0, 0] }
+    ],
+    "contacts": [
+      { "id": "plant", "startFrame": 4, "endFrameExclusive": 12,
+        "points": ["heel"], "maxWorldError": 0.01, "maxDriftPx": 2,
+        "requireInFrame": true },
+      { "id": "grip", "startFrame": 4, "endFrameExclusive": 12,
+        "points": ["palm"], "target": "grip",
+        "expectedRelativeQuaternion": [0, 0, 0, 1], "maxAngleDegrees": 5,
+        "maxWorldError": 0.01, "maxDriftPx": 2, "requireInFrame": true }
+    ]
+  }
+}
+```
+
+Landmark names resolve by exact, unique `Object3D.name` traversal within the
+chosen occurrence; `point` is in that object's local coordinates. A plant
+freezes its declared points at the interval start. A grip compares its one
+point to a moving target point in world space. Its optional quaternion threshold
+checks target-relative orientation independently from position. Use different
+target offsets for separate handles.
+
+The report records per-frame world error, screen drift, visibility and reason
+codes, first failure, worst measured frame, interval coverage, source time,
+camera matrices and sampler version. Screen drift projects expected and actual
+world points through the same current camera, so camera motion alone does not
+count as contact slip. Selected stills keep their decoded RGBA hashes and range
+replays separately; `decodedFrameProofs` links a sampled contact frame to those
+pixel hashes. Unselected worst frames are suggested proof frames and are not
+silently added to the caller's still list.
+
+`passed: true` means all requested contact frames were measurable and within
+their thresholds. A measured threshold violation is `false`. Missing, hidden,
+clipped, behind-camera, ambiguous or unsupported observations make required
+coverage incomplete (`null`); the overall proof exits 1 for either `false` or
+incomplete contact coverage. Optional named blocker objects may be listed in
+`blockers`; the ray test is only an authored opaque-mesh approximation. A
+transparent or ambiguous blocker is reported unsupported. Neither frustum nor
+ray checks claim that a point is visible in decoded pixels. This does not
+provide collision detection, mesh penetration checks, or general IK.
+
+For a deliberately failing example, keep the request above but move `heel`
+0.10 world units at project frame 8. The report identifies frame 8, measures
+about 0.10 world units and, for a parallel camera at depth 4 with this canvas,
+about 5.43 px of drift. Fix the authored motion and rerun the proof; do not
+raise the threshold to hide the planted slip.
+
+The CLI retains evidence and exits 1 on a contact violation, incomplete
+required coverage, or decoded replay mismatch. This geometry pass samples only
+the selected occurrence. It assumes authored object names and does not infer
+hand shapes, bones, or contact intent from rendered pixels.
+
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project
 snapshot, captures a silent continuous PNG sequence with the draft profile,

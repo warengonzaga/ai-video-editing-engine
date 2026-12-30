@@ -11,17 +11,26 @@ import { frameToSeconds } from '../media/frame-time.mjs';
 import { fingerprintRenderProject } from '../render/checkpoints.mjs';
 import { FRAME_PROOF_BROWSER_ENV, FRAME_PROOF_LIMITS } from '../render/frame-proof-limits.mjs';
 import { runProcess } from '../render/process.mjs';
+import { readTrustedScenes, sceneCaptureRevision } from '../scene/capture.mjs';
 import { renderTimelineAsync, renderTimelineRangeAsync } from '../timeline/render.mjs';
 import { validateTimeline } from '../timeline/validate.mjs';
+import { sampleSceneContacts } from './scene-contact-sampling.mjs';
+import { evaluateSceneContacts, validateSceneContacts } from './scene-contacts.mjs';
 
 const require = createRequire(import.meta.url);
 const EXCLUDED = new Set(['.git', '.aive-checkpoints', '.hyperframes', 'node_modules', 'renders']);
 const PROFILE = { quality: 'draft', format: 'png-sequence', workers: 1, lowMemoryMode: false, useProxies: false };
 
-/** Capture local visual evidence from an isolated copy of an Engine project. */
+/**
+ * Capture local visual evidence from an isolated copy of an Engine project.
+ * `options.sceneContacts`, when supplied, is a revision-bound SceneContactsRequest
+ * measured only for the after timeline and attached to `after.sceneContacts`.
+ */
 export async function createFrameProof(projectPath, timeline, outputPath, options, { before, signal } = {}) {
   const settings = proofSettings(timeline, options);
-  const baseline = before === undefined ? undefined : proofSettings(before, options);
+  const beforeOptions = { ...options };
+  delete beforeOptions.sceneContacts;
+  const baseline = before === undefined ? undefined : proofSettings(before, beforeOptions);
   if (baseline) {
     if (baseline.fps !== settings.fps || baseline.width !== settings.width || baseline.height !== settings.height)
       throw new TypeError('Before and after must have the same canvas and frame rate.');
@@ -62,7 +71,64 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
     await rm(join(snapshot, 'timeline.json'), { force: true });
     const projectSha256 = await fingerprintRenderProject(snapshot, { kind: 'frame-proof-input-v1' });
     await mkdir(artifacts);
+    const sceneRevisionBeforeCapture = settings.sceneContacts
+      ? sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests))
+      : undefined;
     const afterResult = await captureRevision('after', timeline, snapshot, work, settings, deadline);
+    if (settings.sceneContacts) {
+      const beforeRevision = sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests));
+      if (JSON.stringify(sceneRevisionBeforeCapture) !== JSON.stringify(beforeRevision))
+        throw new Error(
+          'SCENE_SOURCE_CHANGED: scene sources, models, or occurrence overrides changed during frame proof capture.',
+        );
+      const { samples, geometryReplays } = await sampleSceneContacts(
+        snapshot,
+        timeline,
+        settings.sceneContacts,
+        settings.trustedSceneDigests,
+        deadline,
+        settings.replayFrames,
+      );
+      const afterRevision = sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests));
+      if (JSON.stringify(beforeRevision) !== JSON.stringify(afterRevision))
+        throw new Error(
+          'SCENE_SOURCE_CHANGED: scene sources, models, or occurrence overrides changed during contact sampling.',
+        );
+      const report = evaluateSceneContacts(settings.sceneContacts, samples, {
+        width: settings.width,
+        height: settings.height,
+      });
+      const selected = new Map(afterResult.frames.map((frame) => [frame.projectFrame, frame]));
+      report.schemaVersion = 1;
+      report.sampler = 'aivee-object3d-contact-sampler-v1';
+      report.projectSha256 = projectSha256;
+      report.timelineSha256 = afterResult.timelineSha256;
+      report.requestSha256 = createHash('sha256')
+        .update(JSON.stringify(settings.sceneContacts, sortObjectKeys))
+        .digest('hex');
+      report.sceneRevision = beforeRevision;
+      report.canvas = { width: settings.width, height: settings.height, fps: settings.fps };
+      report.occurrence = { trackId: settings.sceneContacts.trackId, clipId: settings.sceneContacts.clipId };
+      report.cameraSamples = samples.map(
+        ({ projectFrame, sourceTimeSeconds, cameraWorld, cameraView, cameraProjection }) => ({
+          projectFrame,
+          sourceTimeSeconds,
+          cameraWorld,
+          cameraView,
+          cameraProjection,
+        }),
+      );
+      report.decodedFrameProofs = samples
+        .filter(({ projectFrame }) => selected.has(projectFrame))
+        .map(({ projectFrame }) => ({
+          projectFrame,
+          pixelSha256: selected.get(projectFrame).still.pixelSha256,
+          replay: afterResult.replay.filter((item) => item.projectFrame === projectFrame),
+        }));
+      report.geometryReplays = geometryReplays;
+      if (geometryReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
+      afterResult.sceneContacts = report;
+    }
     const beforeResult = baseline && (await captureRevision('before', before, snapshot, work, baseline, deadline));
     const comparison =
       beforeResult &&
@@ -75,7 +141,12 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
     const manifest = {
       schemaVersion: 1,
       kind: 'frame-proof',
-      passed: [afterResult, beforeResult].filter(Boolean).every(({ replay }) => replay.every(({ matches }) => matches)),
+      passed: [afterResult, beforeResult]
+        .filter(Boolean)
+        .every(
+          ({ replay, sceneContacts }) =>
+            replay.every(({ matches }) => matches) && (sceneContacts === undefined || sceneContacts.passed === true),
+        ),
       canvas: { width: settings.width, height: settings.height, fps: settings.fps },
       crop: settings.crop ?? null,
       projectSha256,
@@ -108,10 +179,10 @@ function proofSettings(timeline, options) {
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw new TypeError('Frame proof requires an options object.');
   for (const key of Object.keys(options)) {
-    if (!['frames', 'crop', 'contactSheet', 'replayFrames', 'trustedSceneDigests'].includes(key))
+    if (!['frames', 'crop', 'contactSheet', 'replayFrames', 'trustedSceneDigests', 'sceneContacts'].includes(key))
       throw new TypeError(`Unknown frame proof option: ${key}`);
   }
-  const { frames, crop, contactSheet = false, replayFrames = [], trustedSceneDigests } = options;
+  const { frames, crop, contactSheet = false, replayFrames = [], trustedSceneDigests, sceneContacts } = options;
   if (
     !Array.isArray(frames) ||
     frames.length < 1 ||
@@ -127,6 +198,7 @@ function proofSettings(timeline, options) {
   )
     throw new TypeError('replayFrames must contain up to 24 selected frame indexes in request order.');
   if (typeof contactSheet !== 'boolean') throw new TypeError('contactSheet must be a boolean.');
+  if (sceneContacts !== undefined) validateSceneContacts(timeline, sceneContacts);
   if (
     crop !== undefined &&
     (!crop ||
@@ -152,6 +224,7 @@ function proofSettings(timeline, options) {
     contactSheet,
     replayFrames,
     trustedSceneDigests,
+    sceneContacts,
   };
 }
 

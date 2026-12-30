@@ -430,6 +430,22 @@ export function getEngineCapabilities(options = {}) {
         independentRangeReplay: true,
         decodedPixelComparison: 'same-environment',
         wholeFrameDurationRequired: true,
+        sceneContacts: {
+          available: frameProofAvailable,
+          schemaVersion: 1,
+          maxOccurrences: 1,
+          maxLandmarks: 32,
+          maxContacts: 32,
+          samples: 'actual Object3D world transforms and current camera matrices after native Three.js draw',
+          coverage:
+            'declared world-space contact error, camera-compensated screen drift, orientation, visibility, and optional named opaque-mesh blockers',
+          limitations: [
+            'authored scene modules execute in the configured proof browser',
+            'named object ambiguity and unsupported transforms are reported unobservable',
+            'frustum and ray tests do not establish decoded-pixel visibility',
+            'no general collision or arbitrary skeletal IK',
+          ],
+        },
         browser: {
           configured: proofBrowser,
           explicitPathRequired: true,

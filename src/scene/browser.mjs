@@ -29,6 +29,7 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
     let sceneModels;
     let controls;
     let disposed = false;
+    const blockerTransformState = new Map();
 
     function checkContext() {
       if (gl.isContextLost()) throw new Error(`SCENE_CONTEXT_LOST: WebGL2 context lost for ${label}.`);
@@ -94,6 +95,122 @@ export function registerScenes(config, probeWebgl, createBrowserModels, createSc
           controls.apply(sourceTime);
           renderer.render(scene, camera);
           checkContext();
+          const observation = config.sceneContacts?.[instance.id];
+          if (observation) {
+            scene.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+            const namedObjects = new Map();
+            scene.traverse((object) => {
+              if (!object.name) return;
+              const matches = namedObjects.get(object.name) ?? [];
+              matches.push(object);
+              namedObjects.set(object.name, matches);
+            });
+            const blockerRoots = [];
+            let blockerUnsupported = false;
+            for (const blockerName of observation.blockers ?? []) {
+              const matches = namedObjects.get(blockerName) ?? [];
+              if (matches.length !== 1) {
+                blockerUnsupported = true;
+                continue;
+              }
+              let meshes = 0;
+              const transformState = [];
+              matches[0].traverse((node) => {
+                transformState.push([node.uuid, ...node.matrixWorld.elements]);
+                if (!node.isMesh) return;
+                meshes++;
+                if (
+                  node.isSkinnedMesh ||
+                  node.morphTargetInfluences ||
+                  node.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender
+                ) {
+                  blockerUnsupported = true;
+                  return;
+                }
+                for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+                  if (
+                    !material ||
+                    material.isShaderMaterial ||
+                    material.isRawShaderMaterial ||
+                    material.transparent ||
+                    material.opacity < 1 ||
+                    material.alphaTest > 0 ||
+                    material.alphaMap ||
+                    material.map ||
+                    material.transmission > 0
+                  ) {
+                    blockerUnsupported = true;
+                    break;
+                  }
+                }
+              });
+              if (meshes === 0) blockerUnsupported = true;
+              const signature = JSON.stringify(transformState);
+              const previous = blockerTransformState.get(blockerName);
+              if (previous !== undefined && previous !== signature) blockerUnsupported = true;
+              else blockerTransformState.set(blockerName, signature);
+              blockerRoots.push(matches[0]);
+            }
+            const points = observation.landmarks.map(({ id, object: objectName, point }) => {
+              const matches = namedObjects.get(objectName) ?? [];
+              if (matches.length !== 1) return { id, reason: matches.length ? 'ambiguous-object' : 'missing-object' };
+              const object = matches[0];
+              const world = object.localToWorld(new THREE.Vector3(...point));
+              const projected = world.clone().project(camera);
+              const worldQuaternion = object.getWorldQuaternion(new THREE.Quaternion());
+              let visible = true;
+              for (let node = object; node && node !== scene; node = node.parent) visible &&= node.visible;
+              const matrix = object.matrixWorld.elements;
+              const x = new THREE.Vector3(matrix[0], matrix[1], matrix[2]);
+              const y = new THREE.Vector3(matrix[4], matrix[5], matrix[6]);
+              const z = new THREE.Vector3(matrix[8], matrix[9], matrix[10]);
+              const determinant = x.dot(y.clone().cross(z));
+              const singular = Math.abs(determinant) < 1e-10;
+              const sheared =
+                Math.abs(x.clone().normalize().dot(y.clone().normalize())) > 1e-6 ||
+                Math.abs(x.clone().normalize().dot(z.clone().normalize())) > 1e-6 ||
+                Math.abs(y.clone().normalize().dot(z.clone().normalize())) > 1e-6;
+              let occlusion;
+              if (observation.blockers?.length) {
+                if (blockerUnsupported) occlusion = 'unsupported-blocker';
+                else {
+                  const direction = world.clone().sub(camera.position);
+                  const distance = direction.length();
+                  const raycaster = new THREE.Raycaster(
+                    camera.position,
+                    direction.normalize(),
+                    0,
+                    Math.max(0, distance - 1e-6),
+                  );
+                  occlusion = raycaster.intersectObjects(blockerRoots, true).length ? 'blocked' : 'clear';
+                }
+              }
+              return {
+                id,
+                world: [world.x, world.y, world.z],
+                projectedNdc: [projected.x, projected.y, projected.z],
+                worldQuaternion: [worldQuaternion.x, worldQuaternion.y, worldQuaternion.z, worldQuaternion.w],
+                visible,
+                inFrustum:
+                  projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1,
+                behindCamera: world.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0,
+                mirrored: determinant < 0,
+                singular,
+                sheared,
+                ...(occlusion ? { occlusion } : {}),
+              };
+            });
+            window.__aiveeSceneContacts ??= [];
+            window.__aiveeSceneContacts.push({
+              occurrence: label,
+              sourceTimeSeconds: sourceTime,
+              cameraWorld: camera.matrixWorld.toArray(),
+              cameraView: camera.matrixWorldInverse.toArray(),
+              cameraProjection: camera.projectionMatrix.toArray(),
+              points,
+            });
+          }
           setSceneTransition(host, instance, sourceTime - instance.animationSourceOffset);
         } catch (error) {
           if (signal.aborted) return;

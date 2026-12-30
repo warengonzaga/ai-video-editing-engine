@@ -33,6 +33,7 @@ import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '..
 import { renderControlledSceneSmoke } from '../test/fixtures/controlled-scene.mjs';
 import { renderMixedSceneSmoke } from '../test/fixtures/mixed-scene.mjs';
 import { renderModelSmoke } from '../test/fixtures/model-render.mjs';
+import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
@@ -88,6 +89,7 @@ try {
   await renderSceneLifecycleSmoke(root);
   await renderModelSmoke(root);
   await renderControlledSceneSmoke(root);
+  await renderSceneContactsSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',
