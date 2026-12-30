@@ -246,7 +246,8 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
   const clip = track?.clips.find(({ id }) => id === request.clipId);
   if (!clip?.scene3d) fail(`unknown scene occurrence ${request.trackId}/${request.clipId}.`);
   const sources = readTimelineScenes(projectPath, timeline);
-  const descriptor = sources.get(clip.scene3d.source)?.descriptor;
+  const sceneSource = sources.get(clip.scene3d.source);
+  const descriptor = sceneSource?.descriptor;
   const controls = descriptor?.controls ?? [];
   for (const target of [request.upperTarget, request.lowerTarget]) {
     const control = controls.find(({ id }) => id === target);
@@ -266,6 +267,19 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
   for (const control of [upperControl, lowerControl])
     if (control.defaults.scale && !matchesVector(control.defaults.scale, [1, 1, 1]))
       fail(`declared control ${control.id} must use unit scale for the agreed rig.`);
+  if (sceneSource.rig) {
+    const rootJoint = sceneSource.rig.joints.find(({ parent }) => parent === null);
+    const upperJoint = sceneSource.rig.joints.find(({ id }) => id === request.upperTarget);
+    const lowerJoint = sceneSource.rig.joints.find(({ id }) => id === request.lowerTarget);
+    if (
+      !rootJoint ||
+      upperJoint?.parent !== rootJoint.id ||
+      lowerJoint?.parent !== upperJoint.id ||
+      !matchesVector(upperJoint.offset, request.root) ||
+      !matchesVector(lowerJoint.offset, [request.lengths[0], 0, 0])
+    )
+      fail('rig joint parents and offsets do not match the agreed root and two-link lengths.');
+  }
   const existing = clip.scene3d.keyframes ?? {};
   const movingRigChannels = [request.upperTarget, request.lowerTarget].flatMap((target) =>
     ['position', 'scale']
@@ -419,6 +433,7 @@ export function planSceneReach(timeline, request, { projectPath } = {}) {
       rejectedSamples: [],
       rigAgreement: RIG_AGREEMENT,
       rigHierarchyVerified: false,
+      rigDeclarationVerified: Boolean(sceneSource.rig),
       note: 'Descriptor controls cannot prove authored Object3D hierarchy, parent transforms, axis alignment, or unit scale; verify the declared rig before applying this review plan.',
     },
   };

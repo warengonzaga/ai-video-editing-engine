@@ -214,3 +214,36 @@ test('scene reach also uses integer 30 fps frame samples', (context) => {
   assert(plan.diagnostics.sampleCount > 80);
   assert.equal(plan.diagnostics.maxWristError < 1.5e-8, true);
 });
+
+test('scene reach checks declared rig parentage and exact two-link offsets when a rig is present', (context) => {
+  const { project, timeline } = makeFixture(context);
+  const scenePath = join(project, 'scenes/arm/scene.json');
+  const descriptor = JSON.parse(readFileSync(scenePath, 'utf8'));
+  descriptor.rig = 'arm.rig.json';
+  descriptor.controls = ['base', 'upper', 'lower'].map((id) => ({
+    id,
+    kind: 'object',
+    defaults: { quaternion: [0, 0, 0, 1] },
+  }));
+  writeFileSync(scenePath, JSON.stringify(descriptor));
+  const rigPath = join(project, 'scenes/arm/arm.rig.json');
+  const rig = {
+    schemaVersion: 1,
+    id: 'arm',
+    joints: [
+      { id: 'base', parent: null, offset: [0, 0, 0], restQuaternion: [0, 0, 0, 1] },
+      { id: 'upper', parent: 'base', offset: [0, 1.4, 0], restQuaternion: [0, 0, 0, 1] },
+      { id: 'lower', parent: 'upper', offset: [0.36, 0, 0], restQuaternion: [0, 0, 0, 1] },
+    ],
+    landmarks: [],
+    materialSlots: ['body'],
+    appearances: [{ id: 'default', materials: { body: '#a64126' } }],
+    expressions: [],
+  };
+  writeFileSync(rigPath, JSON.stringify(rig));
+  const plan = planSceneReach(timeline, request(), { projectPath: project });
+  assert.equal(plan.diagnostics.rigDeclarationVerified, true);
+  rig.joints[2].offset = [0.35, 0, 0];
+  writeFileSync(rigPath, JSON.stringify(rig));
+  assert.throws(() => planSceneReach(timeline, request(), { projectPath: project }), /parents and offsets/);
+});

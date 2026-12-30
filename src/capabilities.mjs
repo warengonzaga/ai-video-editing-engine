@@ -329,6 +329,8 @@ export function getEngineCapabilities(options = {}) {
         appliesChanges: false,
         maximumSamples: 1000,
         hierarchyVerifiedFromDescriptor: false,
+        rigDeclarationCrossCheck: true,
+        runtimeParentAndScaleGuards: true,
         generalPhysics: false,
       },
       reviewPlanApplication: {

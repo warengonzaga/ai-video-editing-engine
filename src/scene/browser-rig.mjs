@@ -34,6 +34,8 @@ export function createBrowserRig(THREE, scene, definition, bindControl) {
   }
   function assertIntegrity() {
     const rootId = definition.joints.find(({ parent }) => parent === null)?.id;
+    if (scene.scale.x !== 1 || scene.scale.y !== 1 || scene.scale.z !== 1)
+      throw new TypeError('Rig parent scene must keep unit scale.');
     for (const [id, pivot] of joints) {
       const { parent, position } = expected.get(id);
       if (
