@@ -139,6 +139,21 @@ export function getEngineCapabilities(options = {}) {
         controls: 'existing object quaternion controls; non-root offsets and unit scales are fixed',
         limitations: ['no skinned GLB retargeting', 'no general inverse kinematics'],
       },
+      sceneMotionPlanning: {
+        available: true,
+        operation: 'timeline plan-motion',
+        output: 'revision-bound plan of ordinary set-scene-keyframes operations; explicit review and apply required',
+        actions: ['idle', 'walk', 'run', 'turn', 'reach', 'hold', 'pose', 'gesture'],
+        maximumActions: 32,
+        maximumProjectFrames: 300,
+        rigRequirements: 'two fixed positive-X leg chains under a position/quaternion root',
+        limitations: [
+          'no arbitrary terrain or balance physics',
+          'reach and hold require fixed authored target poses',
+          'no finger solver',
+          'no arbitrary skeletal retargeting',
+        ],
+      },
       sceneCameraPath: {
         available: true,
         channel: 'scene3d.keyframes.camera.path',

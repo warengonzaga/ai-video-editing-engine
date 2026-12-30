@@ -2178,6 +2178,56 @@ provide general physics or collision detection; any contact check belongs to a
 separately declared authored fixture or scene-specific test.
 
 The JavaScript API is `planSceneReach(timeline, request, { projectPath })`.
+
+### Deterministic rig motion planning
+
+`timeline plan-motion` compiles a bounded motion request into ordinary
+`set-scene-keyframes` operations and a revision-bound edit review. It does not
+change the project. V1 requires a declared rig with a position and quaternion
+root plus left and right fixed positive-X two-link leg chains. Joint offsets
+define segment lengths; rest quaternions define the initial bent stance. Requests
+use absolute, zero-based, half-open project-frame intervals. The planner supports
+`idle`, alternating `walk` and `run`, root `turn`, eased quaternion
+`pose`/`gesture`, and constrained two-link `reach`/`hold` actions. Run includes
+a bounded airborne envelope. Reach and hold use an explicit fixed target pose;
+they do not infer animated prop transforms during planning. Use
+`timeline plan-reach` for a standalone wrist waypoint edit.
+
+```json
+{
+  "schemaVersion": 1,
+  "trackId": "visuals",
+  "clipId": "courier-shot",
+  "root": "root",
+  "floorY": 0,
+  "legs": [
+    { "id": "left", "upper": "leftThigh", "lower": "leftShin", "end": "leftFoot", "heel": "leftHeel", "toe": "leftToe", "pole": [0, 0, 1] },
+    { "id": "right", "upper": "rightThigh", "lower": "rightShin", "end": "rightFoot", "heel": "rightHeel", "toe": "rightToe", "pole": [0, 0, -1] }
+  ],
+  "actions": [
+    { "type": "idle", "startFrame": 0, "endFrameExclusive": 12 },
+    { "type": "walk", "startFrame": 12, "endFrameExclusive": 60, "steps": 4, "stride": 0.16, "lift": 0.06, "firstFoot": "left" },
+    { "type": "turn", "startFrame": 60, "endFrameExclusive": 84, "yawDegrees": 30, "firstFoot": "right" }
+  ]
+}
+```
+
+Reach and hold target points and orientations are in world space. The named
+target object and local point are used by the generated `sceneContacts` proof
+request. Keep the explicit target pose in sync with the authored static prop.
+`releaseFrames` eases the hand back to its authored rest pose after a hold.
+Run `aivee timeline plan-motion timeline.json motion.json ./project`, inspect
+the forward-kinematics diagnostics and generated `sceneContacts` request, then
+apply `preview.reviewPlan` with `timeline apply-plan`. Existing curves on owned
+channels require `replaceExisting: true`. Limits are 32 actions, 300 project
+frame samples, and 32 generated contact intervals. The planner rejects
+unreachable frames and reports supplied joint limits. `sceneContacts` is a
+separate rendered check; a valid analytic plan does not prove visual contact.
+Motion keys are portable and editable through the existing timeline workflow.
+Moving targets need deterministic sampled poses in a future request version;
+v1 accepts explicit fixed target poses only.
+
+The JavaScript API is `planSceneMotion(timeline, request, { projectPath })`.
 It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
 the runtime Object3D hierarchy, parent transforms, or unit scale.
 

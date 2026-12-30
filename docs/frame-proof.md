@@ -49,6 +49,13 @@ be referenced by `sceneContacts` by their exact object names. The rig contract
 does not imply decoded-pixel visibility or general collision detection; use the
 contact report's stated coverage and limits.
 
+The `timeline plan-motion` command can emit a `sceneContacts` request for the
+planted portions of a generated motion. Run that request through `qa proof` to
+measure the actual post-control transforms. Planner diagnostics only check its
+analytic forward kinematics; they do not replace rendered contact proof. Walk
+support intervals exclude each foot's swing. Run flight frames are not marked
+as planted contacts.
+
 ```json
 {
   "frames": [4, 8, 10, 11, 12],
