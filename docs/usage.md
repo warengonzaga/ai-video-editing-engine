@@ -2119,6 +2119,58 @@ The JavaScript API is `planSceneReach(timeline, request, { projectPath })`.
 It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
 the runtime Object3D hierarchy, parent transforms, or unit scale.
 
+### Semantic scene contact QA
+
+`aivee qa proof` accepts an optional `sceneContacts` object in its existing
+external options JSON. It observes actual named `Object3D` landmarks and the
+camera after each native Three.js draw for one scene occurrence. A plant holds
+each point at its interval-start world position; a grip follows a target point
+and can independently check target-relative orientation. The geometry pass
+checks every frame in each half-open contact interval and retains its report
+with the selected PNG proofs.
+
+```json
+{
+  "frames": [4, 8, 10, 11, 12],
+  "replayFrames": [11, 8, 4, 8],
+  "trustedSceneDigests": ["<current digest from scene inspect>"],
+  "sceneContacts": {
+    "schemaVersion": 1,
+    "trackId": "overlay-main",
+    "clipId": "shot",
+    "landmarks": [
+      { "id": "heel", "object": "heel", "point": [0, 0, 0] },
+      { "id": "palm", "object": "palm", "point": [0, 0, 0] },
+      { "id": "grip", "object": "handle", "point": [0.2, 0, 0] }
+    ],
+    "contacts": [
+      { "id": "plant", "startFrame": 4, "endFrameExclusive": 12,
+        "points": ["heel"], "maxWorldError": 0.01, "maxDriftPx": 2,
+        "requireInFrame": true },
+      { "id": "grip", "startFrame": 4, "endFrameExclusive": 12,
+        "points": ["palm"], "target": "grip",
+        "expectedRelativeQuaternion": [0, 0, 0, 1], "maxAngleDegrees": 5,
+        "maxWorldError": 0.01, "maxDriftPx": 2, "requireInFrame": true }
+    ]
+  }
+}
+```
+
+```sh
+aivee qa proof ./project ./timeline.json ./evidence ./contact-options.json
+```
+
+Use exact, unique authored `Object3D.name` values in the selected occurrence;
+landmark points are local coordinates. The report distinguishes a threshold
+failure from incomplete measurement and carries source times, camera matrices,
+world error, same-camera screen drift, orientation, visibility reasons and
+decoded pixel proof links. A camera move by itself does not count as contact
+slip. Optional named opaque mesh blockers use a bounded ray test. Frustum and
+ray results do not establish decoded-pixel visibility. This is authored
+landmark QA, not general collision, mesh-penetration detection or IK. See the
+[frame proof guide](frame-proof.md) for passing and deliberately failing
+examples and evidence interpretation.
+
 
 The software WebGL smoke compares corresponding decoded 320×180 full and
 range frames within a mean RGB difference of 2 levels on the 0–255 scale and

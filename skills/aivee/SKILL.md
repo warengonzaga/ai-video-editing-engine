@@ -306,6 +306,15 @@ can cover up to 120 frames (4 seconds). Use a short, frame-aligned project
 or separately prepared excerpt for longer material. See the
 [frame proof guide](../../docs/frame-proof.md) for input and replay details.
 
+For authored contact QA, add `sceneContacts` to the same external options JSON.
+Name one scene occurrence, exact unique `Object3D.name` landmarks and local
+points, then declare held plant or target-relative grip intervals with explicit
+world, pixel and optional orientation thresholds. The proof samples actual
+world transforms and camera matrices after each draw across every interval
+frame. Review `passed`, coverage, reason codes and worst-frame evidence; the
+command exits 1 on measured failure or incomplete required coverage. This is
+not decoded-pixel visibility, general collision detection or general IK.
+
 ## Render native 3D scenes
 
 Run `aivee scene init <project> <id>` to scaffold a local Three.js scene and

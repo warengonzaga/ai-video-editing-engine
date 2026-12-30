@@ -143,7 +143,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
       });
       return { id, wipe: wipeIn ?? wipeOut };
     },
-    script(width, height) {
+    script(width, height, sceneContacts) {
       const config = JSON.stringify({
         width,
         height,
@@ -151,6 +151,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         modules: modules.map(({ bytes }) => bytes.toString('base64')),
         instances,
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
+        ...(sceneContacts ? { sceneContacts } : {}),
       }).replace(/</g, '\\u003c');
       return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap});</script>`;
     },
