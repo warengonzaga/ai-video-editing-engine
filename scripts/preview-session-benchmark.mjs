@@ -42,13 +42,14 @@ try {
     typeof profile.fps === 'number' ? [profile.fps, 1] : profile.fps.split('/').map(Number);
   const frameSeconds = denominator / numerator;
   const durationSeconds = profile.frames * frameSeconds;
-  const project = createVideoProject(root, 'isolated-trial-project', {
+  const projectOptions = {
     width: 1080,
     height: 1920,
     fps: profile.fps,
     durationSeconds,
     backgroundColor: '#102030',
-  });
+  };
+  const project = createVideoProject(root, 'isolated-trial-project', projectOptions);
   const timelinePath = join(project, 'timeline.json');
   const baseTimeline = JSON.parse(await readFile(timelinePath, 'utf8'));
   const track = baseTimeline.tracks.find((item) => item.kind === 'overlay');
@@ -107,10 +108,13 @@ try {
   setCache('edit-reference');
   const editReferencePngs = [];
   for (let edit = 0; edit < 4; edit++) {
-    const timeline = structuredClone(baseTimeline);
-    timeline.tracks.find((item) => item.id === track.id).clips.find((clip) => clip.id === 'state-0').text =
-      edit === 3 ? 'Preview state A' : `Warm edit ${edit}`;
-    const result = await renderTimelineAsync(project, timeline, join(root, `edit-reference-${edit}`), 'draft', {
+    const editProject = createVideoProject(root, `edit-reference-project-${edit}`, projectOptions);
+    const timeline = JSON.parse(await readFile(join(editProject, 'timeline.json'), 'utf8'));
+    const editTrack = timeline.tracks.find((item) => item.kind === 'overlay');
+    const baseTrack = baseTimeline.tracks.find((item) => item.kind === 'overlay');
+    editTrack.clips = structuredClone(baseTrack.clips);
+    editTrack.clips.find((clip) => clip.id === 'state-0').text = edit === 3 ? 'Preview state A' : `Warm edit ${edit}`;
+    const result = await renderTimelineAsync(editProject, timeline, join(root, `edit-reference-${edit}`), 'draft', {
       format: 'png-sequence',
       workers: 1,
     });
