@@ -468,3 +468,12 @@ embedded blob data, and waits for the loaded model before running scene setup.
 Each model binding has its own scene objects and animation mixer. HyperFrames
 supplies source time through the same frame-source path used by other
 `scene3d` overlays.
+
+The reusable reach planner lives in `src/scene/reach.mjs`. It constrains
+planning to a user-agreed two-link authored rig: distinct object controls with
+quaternion channels, a root pivot, a child lower pivot, local `+X` links, and a
+fixed unit-scale parent frame. It samples the project's rational frame rate
+and waypoint boundaries, emits the existing scene-keyframe edit operations,
+and asks the existing preview planner for a revision-bound review plan. It
+cannot inspect or prove the authored Object3D hierarchy, and it is not a
+physics or general inverse-kinematics engine.

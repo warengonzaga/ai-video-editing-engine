@@ -290,6 +290,23 @@ export function getEngineCapabilities(options = {}) {
         appliesChanges: false,
         maximumPlacements: 500,
       },
+      sceneReachPlanning: {
+        available: true,
+        command: 'timeline plan-reach',
+        schemaVersion: 1,
+        rig: 'constrained-two-link-plus-x-fixed-unit-parent',
+        requires: [
+          'validated-scene-occurrence',
+          'two-distinct-declared-object-quaternion-controls',
+          'explicit-authored-rig-agreement',
+          'project-path-for-scene-revision',
+        ],
+        output: 'two-review-required-scene-keyframe-operations',
+        appliesChanges: false,
+        maximumSamples: 1000,
+        hierarchyVerifiedFromDescriptor: false,
+        generalPhysics: false,
+      },
       reviewPlanApplication: {
         available: true,
         explicitCommandRequired: true,

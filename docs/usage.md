@@ -2060,6 +2060,66 @@ bounds. Effective colors are linear `[r,g,b]` values in `[0,1]`. Set both
 reads files as data and does not run the scene module. Each descriptor supports
 32 targets, with up to 1,024 keys per channel and 8,192 per occurrence.
 
+### Deterministic two-link reach planning
+
+`timeline plan-reach` plans wrist positions for a constrained, authored
+two-link arm. It writes no project or timeline files. Its JSON request names one
+scene occurrence, two distinct declared `object` controls with quaternion
+channels, a root, two link lengths, a pole direction, and strictly increasing
+waypoints in scene source seconds. Set `rigAgreement` to
+`authored-two-link-plus-x-fixed-unit-parent-v1` only after confirming that the
+upper pivot is at `root`, the lower pivot is its child at `[upperLength, 0, 0]`,
+both links extend along local `+X`, and the parent frame has unit scale. Scene
+descriptor inspection cannot prove that authored hierarchy or transform setup.
+
+```json
+{
+  "schemaVersion": 1,
+  "trackId": "visuals",
+  "clipId": "tabletop-arm",
+  "upperTarget": "upper",
+  "lowerTarget": "lower",
+  "root": [0, 1.4, 0],
+  "lengths": [0.36, 0.32],
+  "pole": [0, 1, -1],
+  "rigAgreement": "authored-two-link-plus-x-fixed-unit-parent-v1",
+  "waypoints": [
+    { "time": 0, "position": [0.25, 1.05, 0] },
+    { "time": 1.2, "position": [0.55, 1.2, 0] },
+    { "time": 1.6, "position": [0.55, 1.2, 0] },
+    { "time": 2.8, "position": [0.25, 1.05, 0] }
+  ]
+}
+```
+
+```sh
+aivee timeline plan-reach timeline.json reach-request.json ./project
+```
+
+Waypoints must cover the occurrence's source interval, including its
+`compositionTimeOffsetSeconds`. Between distinct points the planner uses the
+minimum-jerk curve; equal adjacent points hold. The planner evaluates project
+frame times at the timeline's rational frame rate and each waypoint boundary,
+then checks reachability, quaternion continuity, fixed link lengths, wrist
+error, and rejected samples. It rejects singular or unreachable targets,
+invalid pole projections, ambiguous declarations, and existing upper/lower
+quaternion curves unless the request explicitly sets `replaceExisting: true`.
+The 1000-sample bound keeps generated channels within the existing keyframe
+limits.
+
+The result contains exactly two existing `set-scene-keyframes` operations and
+an opt-in `previewTimelineEdit(..., { projectPath, includePlan: true })` review
+plan. Inspect the diagnostics and authored rig, then apply the returned
+`preview.reviewPlan` with `timeline apply-plan` to retain revision checks,
+history, undo, and redo. The planner does not edit the timeline and does not
+provide general physics or collision detection; any contact check belongs to a
+separately declared authored fixture or scene-specific test.
+
+The JavaScript API is `planSceneReach(timeline, request, { projectPath })`.
+It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
+the runtime Object3D hierarchy, parent transforms, or unit scale.
+
+
 The software WebGL smoke compares corresponding decoded 320×180 full and
 range frames within a mean RGB difference of 2 levels on the 0–255 scale and
 within 1 pixel of landmark movement. Analytic landmark checks allow 1.5 pixels,
