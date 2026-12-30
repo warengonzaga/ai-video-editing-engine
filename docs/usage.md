@@ -300,6 +300,44 @@ captured and reused frames, bytes, and stage timing. The current certified
 profile is PNG sequence only; MP4 and audio delivery remain on the continuous
 path until their parity gates pass.
 
+### Process-local warm frame preview sessions
+
+`createPreviewSession(projectPath, timeline, options)` opts into an in-memory session for
+certified static draft PNG compositions. A session captures each unique visual
+state once, then returns defensive PNG copies for random and repeated frame
+requests without starting a renderer. It requires verified fonts, opaque SDR,
+frame-aligned timing, no audio, no video, and no dynamic effects. It supports at
+most 1800 frames, four visual states, one visible text occurrence per state,
+and 64 MiB of retained PNG data. Other timelines should use
+`previewTimelineAsync` for a cold continuous preview.
+
+```js
+import { createPreviewSession } from 'aivee';
+
+const session = await createPreviewSession(projectPath, timeline);
+try {
+  const first = await session.frame(24);
+  const edited = await session.update({
+    type: 'set-overlay', trackId: 'overlay-main', clipId: 'title',
+    properties: { text: 'Revised title' },
+  }, { expectedRevision: first.revision });
+  const next = await session.frame(24, { expectedRevision: edited.revision });
+} finally {
+  await session.close();
+}
+```
+
+Frames are zero-based. `frame()` returns `{ frameIndex, revision, width,
+height, sha256, source, timing, png }`. `status()` reports the current revision,
+retained state count and bytes, captures, hits, and closed state. `update()`
+accepts only a validated `set-overlay` text edit and publishes its new revision
+after changed states have been captured successfully. Pass `expectedRevision`
+to reject stale work, an `AbortSignal` to cancel it, or `timeoutSeconds` to bound
+an operation. `close()` is idempotent and releases buffers and private scratch
+files. Sessions expire after 60 seconds idle. They never persist a render cache
+or edit project files. `idleTimeoutMs` can shorten the default 60-second idle
+expiry to any integer duration from 1 to 60000 milliseconds.
+
 If you use a nonstandard project rate with audio, check the delivered stream
 durations as well as the frame count. A 2D fixture at `8000/1001` fps rendered
 2.5025 seconds of video with 0.834 seconds of audio on the v0.6.0 baseline.

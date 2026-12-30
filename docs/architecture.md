@@ -34,6 +34,25 @@ These targets define this repository's engine scope. Consumer products, plugins,
 image editing, asset-generation marketplaces, and large bundled style libraries
 belong elsewhere.
 
+## Warm preview sessions
+
+`createPreviewSession` is an opt-in, process-local API over the same static
+capture planner and HyperFrames renderer used by incremental PNG rendering. It
+binds a cloned timeline revision, validates the capture runtime and project
+dependencies, verifies the copied project inputs against source manifests before
+and after capture, then retains only decoded-verified representative PNG buffers.
+Frame lookup maps a zero-based frame to a half-open certified static run; it
+does not invoke the renderer or write a project cache. Text edits go through
+`editTimeline`, preserve buffers for unchanged state keys, capture missing
+representatives, and publish the new revision only after verification. A
+failed update leaves the prior buffers and revision usable. Sessions enforce
+four states, 1800 frames and 64 MiB, serialize reads and edits, reject stale
+expected revisions, and remove scratch data on close or idle expiry. Audio,
+video, effects, masks, transitions, unverified fonts and other unsupported
+inputs stay on the cold continuous preview path. Each text edit uses a bounded
+private transaction directory that is removed whether capture succeeds or
+fails; the default 60-second idle timer pauses while an operation runs.
+
 New projects include a validated empty timeline initialized from project
 dimensions, frame rate, duration, source-fit policy, and registered asset
 metadata. Existing projects can create the same timeline through the CLI or

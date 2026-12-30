@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,50 @@ import { captureIncremental } from '../src/render/incremental-capture.mjs';
 import { openStore } from '../src/render/incremental-store.mjs';
 
 const PNG_1X1 = png1x1([16, 32, 48, 255]);
+
+test('unsafe project snapshot inputs keep the established unsupported-profile result', async (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'aive-incremental-snapshot-fallback-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const projectPath = createVideoProject(root, 'snapshot-fallback', {
+    width: 320,
+    height: 180,
+    fps: 30,
+    durationSeconds: 1 / 30,
+    backgroundColor: '#14283c',
+  });
+  const timeline = JSON.parse(readFileSync(join(projectPath, 'timeline.json'), 'utf8'));
+  rmSync(join(projectPath, 'meta.json'));
+  mkdirSync(join(projectPath, 'meta.json'));
+  const store = await openStore(join(projectPath, 'renders', '.aivee-cache', 'v1'));
+  try {
+    await assert.rejects(
+      captureIncremental(
+        {
+          mode: 'auto',
+          projectPath,
+          timeline,
+          outputPath: join(root, 'output'),
+          runtimeDigest: 'runtime',
+          async captureWindow() {
+            throw new Error('capture should not start for an unsafe project file');
+          },
+        },
+        {
+          revision: 'revision',
+          jobKey: 'job',
+          frameCount: 1,
+          fps: { numerator: 30, denominator: 1 },
+          spans: [{ start: 0, end: 1, readStart: 0, readEnd: 1, key: 'a'.repeat(64) }],
+        },
+        store,
+        { assertActive() {} },
+      ),
+      (error) => error.incrementalCode === 'unsupported-profile',
+    );
+  } finally {
+    await store.close();
+  }
+});
 
 test('an interrupted second span resumes from the first committed span', async (context) => {
   const root = mkdtempSync(join(tmpdir(), 'aive-incremental-resume-'));
