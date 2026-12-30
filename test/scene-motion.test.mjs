@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProjectTimeline, createScene3d, createVideoProject, planSceneMotion } from '../src/index.mjs';
+import { frameToSeconds } from '../src/media/frame-time.mjs';
 import { validateSceneContacts } from '../src/qa/scene-contacts.mjs';
 
 const q = (degrees) => [0, 0, Math.sin((degrees * Math.PI) / 360), Math.cos((degrees * Math.PI) / 360)];
@@ -252,4 +253,23 @@ test('motion planner rejects a hold release that extends beyond its scene occurr
     () => planSceneMotion(timeline, request([hold]), { projectPath: project }),
     /hold release extends beyond the scene occurrence/,
   );
+});
+
+test('adjacent pose and gesture actions keep quaternion continuity at their shared boundary', (context) => {
+  const { project, timeline } = fixture(context, 30);
+  const pose = q(18);
+  const plan = planSceneMotion(
+    timeline,
+    request([
+      { type: 'idle', startFrame: 0, endFrameExclusive: 4 },
+      { type: 'pose', startFrame: 4, endFrameExclusive: 12, joints: { torso: pose } },
+      { type: 'gesture', startFrame: 12, endFrameExclusive: 18, joints: { torso: q(50) } },
+    ]),
+    { projectPath: project },
+  );
+  const keys = plan.operations.find((operation) => operation.target === 'torso').keyframes;
+  const boundaryTime = frameToSeconds(12, 30);
+  const boundary = keys.find((key) => Math.abs(key.time - boundaryTime) < 1e-8);
+  assert.deepEqual(boundary.value, pose);
+  assert.deepEqual(keys.at(-1).value, pose);
 });

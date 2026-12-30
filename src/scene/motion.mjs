@@ -41,6 +41,10 @@ const interpolateQuaternion = (from, to, amount) => {
   const magnitude = Math.hypot(...value);
   return value.map((component) => component / magnitude);
 };
+const poseStartValue = (keys, time, fallback) =>
+  [...keys].reverse().find((key) => Math.abs(key.time - time) <= EPS)?.value ??
+  [...keys].reverse().find((key) => key.time < time - EPS)?.value ??
+  fallback;
 
 function validateRequest(request) {
   const allowed = [
@@ -325,12 +329,13 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
       if (owned.has(id)) fail(`motion joint ${id} is claimed by more than one chain.`);
       owned.set(id, new Set(['quaternion']));
     }
+  const chainOwned = new Set(owned.keys());
   for (const action of request.actions)
     for (const id of Object.keys(action.joints ?? {})) {
       if (!controls.get(id)?.defaults.quaternion) fail(`pose joint ${id} has no declared quaternion channel.`);
       if (id === request.root) fail('pose and gesture actions cannot write the root owned by lower-body motion.');
-      if (owned.has(id)) fail(`pose joint ${id} conflicts with a locomotion chain.`);
-      if (!owned.has(id)) owned.set(id, new Set(['quaternion']));
+      if (chainOwned.has(id)) fail(`pose joint ${id} conflicts with a locomotion or reach chain.`);
+      owned.set(id, new Set(['quaternion']));
     }
   const oldKeys = clip.scene3d.keyframes ?? {};
   const conflicts = [...owned].flatMap(([id, props]) =>
@@ -619,9 +624,23 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
           (clip.compositionTimeOffsetSeconds ?? 0) +
           frameToSeconds(pose.startFrame, timeline.project.fps) -
           clip.timelineStart;
-        const startQ =
-          [...keys].reverse().find((key) => key.time < actionStartTime - EPS)?.value ??
-          controls.get(id).defaults.quaternion;
+        const previousAction = request.actions.find(
+          (action) =>
+            ['pose', 'gesture'].includes(action.type) &&
+            action.endFrameExclusive === pose.startFrame &&
+            Object.hasOwn(action.joints, id),
+        );
+        const startQ = previousAction
+          ? previousAction.type === 'gesture'
+            ? poseStartValue(
+                keys,
+                (clip.compositionTimeOffsetSeconds ?? 0) +
+                  frameToSeconds(previousAction.startFrame, timeline.project.fps) -
+                  clip.timelineStart,
+                controls.get(id).defaults.quaternion,
+              )
+            : previousAction.joints[id]
+          : poseStartValue(keys, actionStartTime, controls.get(id).defaults.quaternion);
         const u = Math.max(0, Math.min(1, (frame - pose.startFrame) / (pose.endFrameExclusive - pose.startFrame)));
         const weight =
           pose.type === 'gesture'
@@ -648,9 +667,7 @@ export function planSceneMotion(timeline, request, { projectPath } = {}) {
             (clip.compositionTimeOffsetSeconds ?? 0) +
             frameToSeconds(endedPose.startFrame, timeline.project.fps) -
             clip.timelineStart;
-          const startQ =
-            [...keys].reverse().find((key) => key.time < actionStartTime - EPS)?.value ??
-            controls.get(id).defaults.quaternion;
+          const startQ = poseStartValue(keys, actionStartTime, controls.get(id).defaults.quaternion);
           const value = endedPose.type === 'gesture' ? startQ : endedPose.joints[id];
           keys.push({ time: sourceSeconds, value: hemisphere(value, keys.at(-1)?.value) });
         } else if (keys.length < rootPosKeys.length) {
