@@ -104,6 +104,11 @@ test('scene contacts validate unique bounded landmarks and half-open occurrence 
   const repeated = request();
   repeated.landmarks.push(repeated.landmarks[0]);
   assert.throws(() => validateSceneContacts(timeline, repeated), /duplicated/);
+  const oversizedTimeline = structuredClone(timeline);
+  oversizedTimeline.tracks[0].clips[0].durationSeconds = (400 * 1001) / 30000;
+  const oversizedRequest = request();
+  oversizedRequest.contacts = [{ ...oversizedRequest.contacts[0], startFrame: 2, endFrameExclusive: 303 }];
+  assert.throws(() => validateSceneContacts(oversizedTimeline, oversizedRequest), /at most 300 unique project frames/);
 });
 
 test('contact diagnostics compensate camera motion, find planted slip and orientation or grip errors at exact frames', () => {

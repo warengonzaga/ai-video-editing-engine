@@ -109,6 +109,27 @@ export function validateSceneContacts(timeline, request) {
       nonnegative(contact.maxAngleDegrees, `contact "${contact.id}" maxAngleDegrees`);
     }
   }
+  const intervals = request.contacts
+    .map(({ startFrame, endFrameExclusive }) => [startFrame, endFrameExclusive])
+    .sort(([leftStart, leftEnd], [rightStart, rightEnd]) => leftStart - rightStart || leftEnd - rightEnd);
+  let coveredFrames = 0;
+  let intervalStart;
+  let intervalEnd;
+  for (const [startFrame, endFrameExclusive] of intervals) {
+    if (intervalEnd === undefined) {
+      intervalStart = startFrame;
+      intervalEnd = endFrameExclusive;
+    } else if (startFrame <= intervalEnd) intervalEnd = Math.max(intervalEnd, endFrameExclusive);
+    else {
+      coveredFrames += intervalEnd - intervalStart;
+      intervalStart = startFrame;
+      intervalEnd = endFrameExclusive;
+    }
+    if (coveredFrames + intervalEnd - intervalStart > 300)
+      fail('contact intervals may sample at most 300 unique project frames.');
+  }
+  coveredFrames += intervalEnd - intervalStart;
+  if (coveredFrames > 300) fail('contact intervals may sample at most 300 unique project frames.');
   if (
     request.blockers !== undefined &&
     (!Array.isArray(request.blockers) ||
