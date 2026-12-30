@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createPreviewSession, createVideoProject, renderTimelineAsync } from '../src/index.mjs';
 import { decodePngRgba } from '../src/render/incremental-store.mjs';
 
-const browser = ['/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser'].find((path) => {
+const browserCandidate = ['/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser'].find((path) => {
   return existsSync(path);
 });
+const browser = browserCandidate ? realpathSync(browserCandidate) : undefined;
 
 test('warm static frame PNGs match independent continuous rendering', {
   skip: !browser,
