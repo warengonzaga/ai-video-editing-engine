@@ -1280,7 +1280,9 @@ export function previewTimelineEdit(timeline, operationOrOperations, options = {
       type: 'timeline-edit',
       reviewRequired: true,
       baseTimelineSha256: preview.baseTimelineSha256,
-      ...(operations.some(({ type }) => ['set-scene-keyframes', 'set-scene-post', 'set-scene-sampling'].includes(type))
+      ...(operations.some(({ type }) =>
+        ['set-scene-parameters', 'set-scene-keyframes', 'set-scene-post', 'set-scene-sampling'].includes(type),
+      )
         ? {
             baseSceneSha256: fingerprintSceneRevision(options.projectPath, timeline),
             resultSceneSha256: fingerprintSceneRevision(options.projectPath, edited),

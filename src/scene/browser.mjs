@@ -10,6 +10,7 @@ export function registerScenes(
   createScenePost,
   createSceneSampling,
   sceneSampleTimes,
+  createSceneProcedural,
 ) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
@@ -26,6 +27,7 @@ export function registerScenes(
   }, 0);
   if (estimatedBytes > 256 * 1024 * 1024)
     throw new Error('SCENE_SAMPLING_MEMORY_LIMIT: scene sampling and post targets exceed 256 MiB.');
+  const proceduralBudget = { surfaces: 0, particleFields: 0, particles: 0, texels: 0 };
 
   function importScene(index) {
     if (!imports.has(index)) {
@@ -53,6 +55,7 @@ export function registerScenes(
     let browserRig;
     let post;
     let sampling;
+    let procedural;
     let disposed = false;
     const blockerTransformState = new Map();
 
@@ -98,6 +101,7 @@ export function registerScenes(
           sampleSceneChannel,
           sampleCameraPath,
         );
+        procedural = createSceneProcedural(THREE, proceduralBudget);
         if (instance.rig) {
           const rootId = instance.rig.joints.find(({ parent }) => parent === null)?.id;
           const rootPosition = instance.controls.find(({ id }) => id === rootId)?.defaults.position ?? [0, 0, 0];
@@ -110,6 +114,7 @@ export function registerScenes(
           parameters: Object.freeze(instance.parameters),
           rig: browserRig,
           bindControl: controls.bindControl,
+          procedural: procedural.api,
           loadModel(name) {
             if (sceneModels) return sceneModels.loadModel(name);
             throw new Error(`MODEL_BINDING_UNKNOWN: "${name}" is not declared for ${label}.`);
@@ -120,6 +125,7 @@ export function registerScenes(
           return;
         }
         controls.finishSetup(sceneModels);
+        procedural.finishSetup();
         browserRig?.assertIntegrity();
         checkContext();
         if (typeof authored?.renderAt !== 'function' || typeof authored.dispose !== 'function')
@@ -127,6 +133,7 @@ export function registerScenes(
       } catch (error) {
         post?.dispose();
         sampling?.dispose();
+        procedural?.dispose();
         sceneModels?.dispose();
         if (disposed) return;
         checkContext();
@@ -146,6 +153,7 @@ export function registerScenes(
             await authored.renderAt(time, signal);
             browserRig?.assertIntegrity(true);
             if (signal.aborted) return false;
+            procedural?.seek(time);
             checkContext();
             controls.apply(time);
             browserRig?.assertIntegrity();
@@ -306,12 +314,19 @@ export function registerScenes(
         try {
           authored?.dispose?.();
         } finally {
-          post?.dispose();
-          sampling?.dispose();
-          sceneModels?.dispose();
-          scene?.clear();
-          renderer?.dispose();
-          gl?.getExtension('WEBGL_lose_context')?.loseContext();
+          try {
+            procedural?.dispose();
+          } finally {
+            try {
+              post?.dispose();
+              sampling?.dispose();
+              sceneModels?.dispose();
+            } finally {
+              scene?.clear();
+              renderer?.dispose();
+              gl?.getExtension('WEBGL_lose_context')?.loseContext();
+            }
+          }
         }
       },
     });

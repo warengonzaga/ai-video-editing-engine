@@ -6,6 +6,7 @@ import { probeWebgl, registerScenes } from './browser.mjs';
 import { createSceneControls } from './browser-controls.mjs';
 import { createBrowserModels } from './browser-models.mjs';
 import { createScenePost } from './browser-post.mjs';
+import { createSceneProcedural } from './browser-procedural.mjs';
 import { createBrowserRig } from './browser-rig.mjs';
 import { createSceneSampling } from './browser-sampling.mjs';
 import { sampleCameraPath } from './camera-path.mjs';
@@ -42,6 +43,7 @@ const rigBootstrap = createBrowserRig.toString();
 const postBootstrap = createScenePost.toString();
 const samplingBootstrap = createSceneSampling.toString();
 const sampleTimesBootstrap = sceneSampleTimes.toString();
+const proceduralBootstrap = createSceneProcedural.toString();
 const samplerBootstrap = sampleSceneChannel.toString();
 const cameraPathSamplerBootstrap = sampleCameraPath.toString();
 const adapterSha256 = createHash('sha256')
@@ -52,6 +54,7 @@ const adapterSha256 = createHash('sha256')
   .update(postBootstrap)
   .update(samplingBootstrap)
   .update(sampleTimesBootstrap)
+  .update(proceduralBootstrap)
   .update(samplerBootstrap)
   .update(cameraPathSamplerBootstrap)
   .digest('hex');
@@ -186,7 +189,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
         ...(sceneObservations ? { sceneObservations } : {}),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap},${rigBootstrap},${postBootstrap},${samplingBootstrap},${sampleTimesBootstrap});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap},${rigBootstrap},${postBootstrap},${samplingBootstrap},${sampleTimesBootstrap},${proceduralBootstrap});</script>`;
     },
     write(html) {
       for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {

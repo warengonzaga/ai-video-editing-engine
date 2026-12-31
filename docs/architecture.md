@@ -539,3 +539,13 @@ appearance, and expression helpers to authored scene code. The browser checks
 that non-root parentage, offsets, and unit scale remain fixed. Appearance
 selection remains an occurrence parameter; presets contain material values
 only and do not replace authored geometry or animation.
+
+Native scene modules can also use a setup-only `procedural` helper. It creates
+deterministic tiled color and roughness textures plus bounded dust or snow
+`InstancedMesh` fields. Particle transforms are recomputed from absolute scene
+source time rather than accumulated simulation. Helper resources belong to
+their scene occurrence; the helper implementation is part of capture adapter
+identity. Seeds remain editable scene parameters, so parameter edits change
+the scene revision while keeping source approval stable. These are generic
+surface variations and simple particles, not physically accurate materials,
+weather, collision, fluid, or volumetric simulation.
