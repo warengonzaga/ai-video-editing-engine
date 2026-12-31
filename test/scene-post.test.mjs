@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   createProjectTimeline,
   createScene3d,
@@ -14,6 +16,8 @@ import {
 } from '../src/index.mjs';
 import { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from '../src/scene/post.mjs';
 import { applyTimelineReviewPlan } from '../src/timeline/history-store.mjs';
+
+const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.mjs');
 
 const valid = {
   schemaVersion: 1,
@@ -75,6 +79,19 @@ test('set-scene-post edits only the selected occurrence and returns a scene-revi
   assert.match(preview.reviewPlan.resultSceneSha256, /^[a-f0-9]{64}$/);
   const timelinePath = join(project, 'timeline.json');
   writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
+  const operationPath = join(root, 'post-operation.json');
+  writeFileSync(operationPath, JSON.stringify(operation));
+  const cliPreview = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cliPath, 'timeline', 'preview-edit', timelinePath, operationPath, '--plan', project],
+      {
+        encoding: 'utf8',
+      },
+    ),
+  );
+  assert.match(cliPreview.reviewPlan.baseSceneSha256, /^[a-f0-9]{64}$/);
+  assert.match(cliPreview.reviewPlan.resultSceneSha256, /^[a-f0-9]{64}$/);
   applyTimelineReviewPlan(timelinePath, preview.reviewPlan);
   assert.deepEqual(JSON.parse(readFileSync(timelinePath, 'utf8')), changed);
   const archivePath = join(root, 'scene-post.aivee');
