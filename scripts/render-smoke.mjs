@@ -37,6 +37,7 @@ import { renderSceneCameraSmoke } from '../test/fixtures/scene-camera.mjs';
 import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
+import { renderScenePostSmoke } from '../test/fixtures/scene-post.mjs';
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
 import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
 
@@ -98,6 +99,7 @@ try {
   await renderSceneContactsSmoke(root);
   await renderSceneCameraSmoke(root);
   await renderSceneSubjectsSmoke(root);
+  await renderScenePostSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

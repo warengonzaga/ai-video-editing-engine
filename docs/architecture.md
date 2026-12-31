@@ -496,6 +496,17 @@ luminance. The report binds selected PNG hashes and native camera observations
 to the scene and timeline revision. It does not perform semantic segmentation,
 infer arbitrary occlusion, or claim physically correct lighting.
 
+Optional occurrence-local `scene3d.post` settings route an enabled scene
+through one reusable RGBA8 color target with a sampleable depth texture and a
+single deterministic fullscreen pass. Scenes with no active effect retain the
+direct native renderer path. The pass provides bounded depth of field,
+screen-space contact shading, depth-aware bloom, and authored-source light
+shafts. It shares the capture adapter used by rendering and scene sampling;
+target, shader, and source are included in adapter revision identity. WebGL2
+target allocation is limited to 16 million pixels per capture. Transparent
+materials, custom depth shaders, and intersecting translucent geometry have
+limited depth coverage.
+
 `src/scene/motion.mjs` compiles bounded absolute-frame idle, alternating walk
 and run, root-turn, two-link reach/hold, pose, and gesture requests into ordinary scene keyframe
 operations. It uses shared analytic two-link math, derives lengths from rig

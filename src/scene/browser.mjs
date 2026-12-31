@@ -7,11 +7,15 @@ export function registerScenes(
   sampleSceneChannel,
   sampleCameraPath,
   createBrowserRig,
+  createScenePost,
 ) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
   const THREE = window.AIVEE_THREE;
   const imports = new Map();
+  const activePostInstances = instances.filter((instance) => instance.post);
+  if (activePostInstances.length * width * height > 16_000_000)
+    throw new Error('SCENE_POST_TARGET_LIMIT: combined post targets exceed 16 million capture pixels.');
 
   function importScene(index) {
     if (!imports.has(index)) {
@@ -37,6 +41,7 @@ export function registerScenes(
     let sceneModels;
     let controls;
     let browserRig;
+    let post;
     let disposed = false;
     const blockerTransformState = new Map();
 
@@ -55,6 +60,7 @@ export function registerScenes(
         renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true });
         renderer.setClearColor(0, 0);
         renderer.setSize(width, height, false);
+        if (instance.post && createScenePost) post = createScenePost(THREE, renderer, width, height, instance.post);
         if (instance.bindings) {
           sceneModels = createBrowserModels(THREE, models, instance.bindings, instance.animations);
           await sceneModels.ready;
@@ -97,6 +103,7 @@ export function registerScenes(
         if (typeof authored?.renderAt !== 'function' || typeof authored.dispose !== 'function')
           throw new TypeError('createScene must return renderAt and dispose functions.');
       } catch (error) {
+        post?.dispose();
         sceneModels?.dispose();
         if (disposed) return;
         checkContext();
@@ -118,7 +125,8 @@ export function registerScenes(
           checkContext();
           controls.apply(sourceTime);
           browserRig?.assertIntegrity();
-          renderer.render(scene, camera);
+          if (post) post.render(scene, camera);
+          else renderer.render(scene, camera);
           checkContext();
           const observation = config.sceneObservations?.[instance.id];
           if (observation) {
@@ -258,6 +266,7 @@ export function registerScenes(
         try {
           authored?.dispose?.();
         } finally {
+          post?.dispose();
           sceneModels?.dispose();
           scene?.clear();
           renderer?.dispose();

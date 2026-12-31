@@ -2042,8 +2042,50 @@ legacy camera channels. A roll change from 350 to 370 degrees is a continuous
 20 degree turn. Shot-local shape-preserving cubic Hermite interpolation smooths
 velocity at ordinary internal knots; two-key shots are linear, one-key shots
 hold, and acceleration or jerk is not guaranteed continuous. Camera inspection
-returns the same evaluated pose used by rendering. `focusDistance` is recorded
-on the camera but does not create depth-of-field blur.
+returns the same evaluated pose used by rendering. `focusDistance` sets the
+camera focus plane. The scene image changes only when an occurrence explicitly
+enables `scene3d.post.depthOfField`.
+
+For a motivated rim, keep a soft key and lower-intensity ambient fill, then add
+a restrained `directionalLight` behind and to one side of the subject. Aim that
+light toward the visible edge and tune its color and intensity in the authored
+scene; this uses native material response and does not add a synthetic outline.
+
+Use the occurrence-local `set-scene-post` edit to enable depth effects without
+changing camera controls, keyframes, or sibling occurrences:
+
+```json
+{
+  "type": "set-scene-post",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "post": {
+    "schemaVersion": 1,
+    "depthOfField": { "focusDistance": "camera", "aperture": 0.35, "maxRadiusPx": 4 },
+    "contactShading": { "intensity": 0.18, "radiusPx": 5, "maxDistance": 0.25 },
+    "bloom": { "threshold": 0.8, "intensity": 0.08, "radiusPx": 4 },
+    "shafts": { "sourceWorld": [-2, 3, -4], "color": "#FFDDB0", "intensity": 0.06, "length": 0.25 }
+  }
+}
+```
+
+Use `post: null` to restore the direct native render. Effects are deterministic
+and use a single sampleable color/depth target. Start with conservative values:
+depth blur and contact shading are most reliable on opaque depth-writing
+geometry. Glass and custom depth materials have limited coverage. Bloom uses
+linear relative luminance; shafts are a screen-space approximation. Shaft
+`length` is a screen-space fraction, and zero disables the post path when it is
+the only configured effect. See the
+[Frame Proof guide](frame-proof.md) for decoded-output comparisons.
+
+Settings require finite values. Depth of field accepts camera focus or a
+positive world distance, aperture from 0 to 1, and a radius from 0 to 12
+output pixels. Contact shading accepts intensity 0 to 0.6, radius 1 to 12
+pixels, and maximum distance above 0 through 10 world units. Bloom accepts a
+linear-luminance threshold from 0 to 1, intensity 0 to 0.5, and radius 1 to
+12 pixels. Shafts accept an sRGB `#RRGGBB` color, intensity 0 to 0.3, and
+screen-space length 0 to 1. Active post targets are capped at 16 million
+pixels per capture.
 
 ```json
 {

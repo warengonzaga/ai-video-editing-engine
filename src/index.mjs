@@ -85,6 +85,7 @@ export {
 export { createPreviewSession } from './render/preview-session.mjs';
 export { probeSceneWebgl } from './scene/doctor.mjs';
 export { planSceneMotion } from './scene/motion.mjs';
+export { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from './scene/post.mjs';
 export { planSceneReach } from './scene/reach.mjs';
 export { resolveSceneRig, validateSceneRig } from './scene/rig.mjs';
 export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';

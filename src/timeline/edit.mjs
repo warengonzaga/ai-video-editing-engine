@@ -3,6 +3,7 @@ import { frameRateNumber } from '../media/frame-rate.mjs';
 import { fingerprintSceneRevision } from '../scene/capture.mjs';
 import { assertSceneChannel, validateSceneChannels } from '../scene/controls.mjs';
 import { readTimelineModels } from '../scene/model-bindings.mjs';
+import { validateScenePost } from '../scene/post.mjs';
 import { resolveSceneRig } from '../scene/rig.mjs';
 import { readScene3d, resolveSceneParameters, validateParameterOverrides } from '../scene/sources.mjs';
 import { sampleAudioVolumeKeyframes, sliceAudioVolumeKeyframes } from './audio-volume.mjs';
@@ -1095,6 +1096,14 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
     if (keyframes.length) channels[property] = structuredClone(keyframes);
     return next;
   }
+  if (type === 'set-scene-post') {
+    const next = structuredClone(timeline);
+    const { clip } = findClipEntry(next, trackId, clipId);
+    if (!clip.scene3d) throw new TypeError(`Clip ${clipId} on track ${trackId} does not contain a scene3d.`);
+    if (operation.post === null) delete clip.scene3d.post;
+    else clip.scene3d.post = validateScenePost(operation.post, `Clip ${clipId} scene3d.post`);
+    return validateTimeline(next);
+  }
   if (type === 'set-scene-binding') {
     if (!projectPath) throw new TypeError('Setting a scene binding requires projectPath to validate model metadata.');
     const { bindingId, assetId, animation } = operation;
@@ -1131,7 +1140,7 @@ export function editTimeline(timeline, operation, { projectPath } = {}) {
   }
   if (type === 'set-overlay') return setTimelineOverlay(timeline, trackId, clipId, operation.properties);
   throw new TypeError(
-    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, set-scene-keyframes, or set-overlay.',
+    'Timeline edit type must be add-track, set-marker, remove-marker, remove-track, reorder-track, add-clip, duplicate-clip, detach-audio, remove-clip, ripple-delete, ripple-delete-range, insert-gap, move, move-track, replace-asset, set-speed, trim, slip, split, crossfade, transition, set-reverse, set-audio-effects, set-track-audio-effects, set-audio-mix, set-audio-mastering, set-project-state, set-volume-keyframes, set-audio-state, set-video-state, set-clip-state, set-keyframes, set-color-grade, set-color-grade-presets, set-region-effects, set-framing, set-track-state, set-scene-parameters, set-scene-binding, set-scene-keyframes, set-scene-post, or set-overlay.',
   );
 }
 
@@ -1262,7 +1271,7 @@ export function previewTimelineEdit(timeline, operationOrOperations, options = {
       type: 'timeline-edit',
       reviewRequired: true,
       baseTimelineSha256: preview.baseTimelineSha256,
-      ...(operations.some(({ type }) => type === 'set-scene-keyframes')
+      ...(operations.some(({ type }) => ['set-scene-keyframes', 'set-scene-post'].includes(type))
         ? {
             baseSceneSha256: fingerprintSceneRevision(options.projectPath, timeline),
             resultSceneSha256: fingerprintSceneRevision(options.projectPath, edited),
