@@ -263,6 +263,11 @@ RGBA8 with a 16-million-pixel ceiling per capture; Bloom and shafts are
 screen-space approximations. See [native scene usage](usage.md#scene-controls-and-keyframes)
 for the request example and setting bounds.
 
+The pass preserves the center sample's alpha and ignores fully transparent bloom
+neighbors. A transparent canvas area should still show the underlying timeline
+layer; alpha is not a guarantee of correctness for custom or translucent depth
+materials.
+
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project
 snapshot, captures a silent continuous PNG sequence with the draft profile,

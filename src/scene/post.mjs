@@ -58,7 +58,9 @@ export function validateScenePost(post, label = 'scene3d.post') {
     if (
       !Array.isArray(effect.sourceWorld) ||
       effect.sourceWorld.length !== 3 ||
-      effect.sourceWorld.some((v) => !Number.isFinite(v))
+      !Number.isFinite(effect.sourceWorld[0]) ||
+      !Number.isFinite(effect.sourceWorld[1]) ||
+      !Number.isFinite(effect.sourceWorld[2])
     )
       throw new TypeError(`${label}.shafts.sourceWorld must contain three finite world coordinates.`);
     if (typeof effect.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(effect.color))
@@ -77,7 +79,7 @@ export function scenePostEnabled(settings) {
       (((settings.depthOfField?.aperture ?? 0) > 0 && (settings.depthOfField?.maxRadiusPx ?? 0) > 0) ||
         (settings.contactShading?.intensity ?? 0) > 0 ||
         (settings.bloom?.intensity ?? 0) > 0 ||
-        (settings.shafts?.intensity ?? 0) > 0),
+        ((settings.shafts?.intensity ?? 0) > 0 && (settings.shafts?.length ?? 0) > 0)),
   );
 }
 

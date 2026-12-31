@@ -14,6 +14,7 @@ import {
   previewTimelineEdit,
   saveProjectPackage,
 } from '../src/index.mjs';
+import { createScenePost } from '../src/scene/browser-post.mjs';
 import { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from '../src/scene/post.mjs';
 import { applyTimelineReviewPlan } from '../src/timeline/history-store.mjs';
 
@@ -28,6 +29,9 @@ const valid = {
 };
 
 test('scene post settings validate strict bounds and zero settings preserve direct rendering', () => {
+  const sparseWorld = new Array(3);
+  sparseWorld[1] = 1;
+  sparseWorld[2] = 2;
   assert.deepEqual(validateScenePost(valid), valid);
   assert.equal(scenePostEnabled(valid), true);
   assert.equal(scenePostEnabled({ schemaVersion: 1 }), false);
@@ -35,8 +39,19 @@ test('scene post settings validate strict bounds and zero settings preserve dire
     scenePostEnabled({ schemaVersion: 1, depthOfField: { focusDistance: 'camera', aperture: 0, maxRadiusPx: 12 } }),
     false,
   );
+  assert.equal(
+    scenePostEnabled({
+      schemaVersion: 1,
+      shafts: { sourceWorld: [0, 0, 0], color: '#ffffff', intensity: 0.2, length: 0 },
+    }),
+    false,
+  );
   assert.equal(SCENE_POST_LIMITS.maxTargetPixels, 16_000_000);
   assert.throws(() => validateScenePost({ ...valid, extra: true }), /unknown field/i);
+  assert.throws(
+    () => validateScenePost({ ...valid, shafts: { ...valid.shafts, sourceWorld: sparseWorld } }),
+    /three finite world coordinates/i,
+  );
   assert.throws(() => validateScenePost({ ...valid, shafts: { ...valid.shafts, color: 'white' } }), /six-digit/i);
   assert.throws(
     () => validateScenePost({ ...valid, bloom: { ...valid.bloom, intensity: 0.51 } }),
@@ -50,6 +65,100 @@ test('scene post settings validate strict bounds and zero settings preserve dire
     () => validateScenePost({ schemaVersion: 1, depthOfField: { focusDistance: 0, aperture: 0.2, maxRadiusPx: 4 } }),
     /positive distance/i,
   );
+});
+
+function mockPostRuntime({ compileError, framebufferStatus = 0x8cd5 } = {}) {
+  const disposed = [];
+  class Vector2 {
+    set() {}
+  }
+  class Color {}
+  class Scene {
+    add() {}
+    remove() {}
+  }
+  class Mesh {}
+  class OrthographicCamera {}
+  class WebGLRenderTarget {
+    constructor() {
+      this.texture = {};
+    }
+    dispose() {
+      disposed.push('target');
+    }
+  }
+  class DepthTexture {}
+  class ShaderMaterial {
+    constructor() {
+      this.dispose = () => disposed.push('material');
+    }
+  }
+  class PlaneGeometry {
+    constructor() {
+      this.dispose = () => disposed.push('geometry');
+    }
+  }
+  const gl = {
+    MAX_TEXTURE_SIZE: 0x0d33,
+    FRAMEBUFFER: 0x8d40,
+    FRAMEBUFFER_COMPLETE: 0x8cd5,
+    getParameter: () => 4096,
+    checkFramebufferStatus: () => framebufferStatus,
+  };
+  let renderTarget = 'screen';
+  const renderer = {
+    toneMapping: 'previous-tone-map',
+    getContext: () => gl,
+    compile() {
+      if (compileError) throw new Error(compileError);
+    },
+    getRenderTarget: () => renderTarget,
+    setRenderTarget(value) {
+      renderTarget = value;
+    },
+    clear() {},
+    render() {},
+  };
+  const THREE = {
+    WebGLRenderTarget,
+    DepthTexture,
+    ShaderMaterial,
+    PlaneGeometry,
+    Vector2,
+    Color,
+    Scene,
+    Mesh,
+    OrthographicCamera,
+    RGBAFormat: 1,
+    UnsignedByteType: 2,
+    LinearFilter: 3,
+    UnsignedIntType: 4,
+    DepthFormat: 5,
+    NearestFilter: 6,
+    NoBlending: 7,
+    NoToneMapping: 8,
+  };
+  return { THREE, renderer, disposed, getRenderTarget: () => renderTarget };
+}
+
+test('post setup failures dispose allocated resources and report framebuffer status', () => {
+  const brokenShader = mockPostRuntime({ compileError: 'synthetic shader compile failure' });
+  assert.throws(
+    () => createScenePost(brokenShader.THREE, brokenShader.renderer, 32, 18, { schemaVersion: 1 }),
+    /SCENE_POST_SETUP_FAILED: synthetic shader compile failure/,
+  );
+  assert.deepEqual(brokenShader.disposed.sort(), ['geometry', 'material', 'target']);
+
+  const brokenFramebuffer = mockPostRuntime({ framebufferStatus: 0x8cd6 });
+  const post = createScenePost(brokenFramebuffer.THREE, brokenFramebuffer.renderer, 32, 18, { schemaVersion: 1 });
+  assert.throws(
+    () => post.render({}, { near: 0.1, far: 100, focus: 4 }),
+    /SCENE_POST_FRAMEBUFFER_INCOMPLETE: WebGL status 0x8cd6/,
+  );
+  assert.equal(brokenFramebuffer.getRenderTarget(), 'screen');
+  assert.equal(brokenFramebuffer.renderer.toneMapping, 'previous-tone-map');
+  post.dispose();
+  assert.deepEqual(brokenFramebuffer.disposed.sort(), ['geometry', 'material', 'target']);
 });
 
 test('set-scene-post edits only the selected occurrence and returns a scene-revision review plan', async (context) => {

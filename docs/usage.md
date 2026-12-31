@@ -2073,7 +2073,9 @@ Use `post: null` to restore the direct native render. Effects are deterministic
 and use a single sampleable color/depth target. Start with conservative values:
 depth blur and contact shading are most reliable on opaque depth-writing
 geometry. Glass and custom depth materials have limited coverage. Bloom uses
-linear relative luminance; shafts are a screen-space approximation. See the
+linear relative luminance; shafts are a screen-space approximation. Shaft
+`length` is a screen-space fraction, and zero disables the post path when it is
+the only configured effect. See the
 [Frame Proof guide](frame-proof.md) for decoded-output comparisons.
 
 Settings require finite values. Depth of field accepts camera focus or a
