@@ -8,7 +8,9 @@ import {
   createScene3d,
   createVideoProject,
   editTimeline,
+  openProjectPackage,
   previewTimelineEdit,
+  saveProjectPackage,
 } from '../src/index.mjs';
 import { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from '../src/scene/post.mjs';
 import { applyTimelineReviewPlan } from '../src/timeline/history-store.mjs';
@@ -46,7 +48,7 @@ test('scene post settings validate strict bounds and zero settings preserve dire
   );
 });
 
-test('set-scene-post edits only the selected occurrence and returns a scene-revision review plan', (context) => {
+test('set-scene-post edits only the selected occurrence and returns a scene-revision review plan', async (context) => {
   const root = mkdtempSync(join(tmpdir(), 'aivee-scene-post-'));
   context.after(() => rmSync(root, { recursive: true, force: true }));
   const project = createVideoProject(root, 'post-edit', { width: 320, height: 180, fps: 30, durationSeconds: 2 });
@@ -75,6 +77,14 @@ test('set-scene-post edits only the selected occurrence and returns a scene-revi
   writeFileSync(timelinePath, `${JSON.stringify(timeline, null, 2)}\n`);
   applyTimelineReviewPlan(timelinePath, preview.reviewPlan);
   assert.deepEqual(JSON.parse(readFileSync(timelinePath, 'utf8')), changed);
+  const archivePath = join(root, 'scene-post.aivee');
+  await saveProjectPackage(project, archivePath);
+  const reopened = await openProjectPackage(archivePath, 'post-reopened', { projectsDirectory: root });
+  const reopenedTimeline = JSON.parse(readFileSync(join(reopened.projectPath, 'timeline.json'), 'utf8'));
+  assert.deepEqual(
+    reopenedTimeline.tracks.find(({ id }) => id === 'overlay-main').clips.find(({ id }) => id === 'first').scene3d.post,
+    valid,
+  );
   const first = changed.tracks.find(({ id }) => id === 'overlay-main').clips.find(({ id }) => id === 'first');
   assert.deepEqual(first.scene3d.parameters, { color: '#beef00' });
   assert.deepEqual(first.scene3d.post, valid);
