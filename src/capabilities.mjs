@@ -501,6 +501,32 @@ export function getEngineCapabilities(options = {}) {
             'authored scene code executes in the configured proof browser',
           ],
         },
+        sceneSubjects: {
+          available: frameProofAvailable,
+          schemaVersion: 1,
+          maxOccurrences: 1,
+          maxLandmarks: 32,
+          maxRegions: 16,
+          maxChecks: 32,
+          maxSelectedFrames: 16,
+          maxAnalyzedPixelsPerRegion: 1_000_000,
+          maxAnalyzedPixelsPerRequest: 16_000_000,
+          measurements: [
+            'decoded RGBA color-mask foreground',
+            'connected-component bounds and aspect ratio',
+            'framing',
+            'linear-sRGB luminance',
+          ],
+          colorConvention:
+            'inclusive 8-bit sRGB channel bounds; alpha threshold is 8-bit; luminance uses linearized sRGB',
+          limitations: [
+            'landmarks locate artist-declared output-space regions; masks do not identify arbitrary subjects',
+            'unsupported animated 2D placement, rotation, opacity, and masking are rejected',
+            'foreground visibility and shape require an explicit RGB mask',
+            'same-colored occluders can be indistinguishable from the declared foreground',
+            'does not infer faces, semantic content, physically correct lighting, or arbitrary occlusion',
+          ],
+        },
         browser: {
           configured: proofBrowser,
           explicitPathRequired: true,

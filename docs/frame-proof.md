@@ -121,6 +121,70 @@ required coverage, or decoded replay mismatch. This geometry pass samples only
 the selected occurrence. It assumes authored object names and does not infer
 hand shapes, bones, or contact intent from rendered pixels.
 
+## Decoded scene subject checks
+
+`sceneSubjects` measures after-revision full-resolution PNG pixels around declared
+native scene landmarks. Keep its request in the existing external proof
+options file. Supply an explicit inclusive 8-bit sRGB mask for visibility,
+silhouette shape, and framing checks; the engine does not detect faces or
+choose colors for you. Luminance checks linearize sRGB before calculating
+relative luminance. A named landmark and region only define where the proof
+looks. The reported pixel measurements come from the actual decoded final
+output PNG, including composited overlays.
+
+```json
+{
+  "frames": [4, 8, 12, 16],
+  "replayFrames": [16, 8, 4, 8],
+  "contactSheet": true,
+  "trustedSceneDigests": ["<current digest from scene inspect>"],
+  "sceneSubjects": {
+    "schemaVersion": 1,
+    "trackId": "overlay-main",
+    "clipId": "portrait-shot",
+    "landmarks": [
+      { "id": "head", "object": "headCenter", "point": [0, 0, 0] },
+      { "id": "rim", "object": "rimSample", "point": [0, 0, 0] },
+      { "id": "cheek", "object": "cheekSample", "point": [0, 0, 0] }
+    ],
+    "regions": [
+      { "id": "face", "anchor": "head", "widthPx": 100, "heightPx": 110,
+        "mask": { "minRGB": [10, 60, 80], "maxRGB": [100, 230, 255] }, "minPixels": 1200 },
+      { "id": "rim", "anchor": "rim", "widthPx": 12, "heightPx": 12 },
+      { "id": "skin", "anchor": "cheek", "widthPx": 12, "heightPx": 12 }
+    ],
+    "checks": [
+      { "id": "face-visible", "type": "visibility", "region": "face", "minPixels": 1200 },
+      { "id": "head-shape", "type": "aspect-ratio", "region": "face", "min": 0.72, "max": 0.88 },
+      { "id": "safe-frame", "type": "framing", "region": "face",
+        "inside": { "unit": "fraction", "x": 0.1, "y": 0.08, "width": 0.8, "height": 0.84 } },
+      { "id": "rim-light", "type": "luminance-ratio", "region": "rim", "reference": "skin", "min": 1.2 }
+    ]
+  }
+}
+```
+
+Regions can use a projected landmark plus integer pixel dimensions, or a fixed
+output-space `rect`. A color-mask region measures its connected foreground
+component at the projected landmark, or the largest component when one is
+unambiguous. Ambiguous, hidden, clipped, or missing regions are unobservable;
+they are not reported as zero-error passes. Unsupported animated 2D placement,
+rotation, opacity, or masking on the selected scene occurrence is rejected.
+Landmark-centered rectangles round their top-left output pixel to the nearest
+integer; fixed rectangles include every pixel touched by their resolved
+rectangle. Each request is bounded to 16 selected frames, 16 regions, 32
+checks, 1 million pixels per region, and 16 million region pixels total.
+Unrelated overlay content remains in the decoded PNG, so it can cover a
+declared subject region and cause the corresponding check to fail.
+
+The report includes selected PNG file and decoded-pixel hashes, camera samples,
+check thresholds, measurements, coverage, replay links, and an
+`evidenceSha256` binding. Pass a recorded digest as `expectedEvidenceSha256`
+to reject stale pixels or scene inputs. A measured violation is `false`;
+missing required observations are `null`. Same-colored occluders may be
+indistinguishable from the requested mask. These checks do not infer arbitrary
+subjects, validate physical lighting, or establish general occlusion.
+
 ## Camera paths and motion checks
 
 `sceneCamera` checks actual rendered camera poses over one half-open interval

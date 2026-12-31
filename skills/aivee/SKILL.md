@@ -337,6 +337,16 @@ not produce blur, and camera motion QA does not assess subject visibility or
 composition quality. See the [Frame Proof guide](../../docs/frame-proof.md)
 for complete request examples and limits.
 
+For final decoded-output subject checks, add `sceneSubjects` to those same
+Frame Proof options. Name native scene landmarks, choose pixel regions, and
+declare explicit inclusive RGB byte masks for foreground visibility, shape,
+and framing checks. Luminance comparisons use linearized sRGB from the actual
+selected PNG. Review the output contact sheet, check coverage, replay hashes,
+and the revision-bound evidence digest. This measures the authored regions;
+it does not identify arbitrary subjects, distinguish all same-colored
+occluders, or establish physically correct lighting. See the Frame Proof
+guide for the complete request shape and limits.
+
 ## Render native 3D scenes
 
 Run `aivee scene init <project> <id>` to scaffold a local Three.js scene and

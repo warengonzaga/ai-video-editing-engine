@@ -119,6 +119,9 @@ test('CLI capabilities and guide publish proof requirements and capture limits',
   assert.equal(capability.media.sceneCameraPath.channel, 'scene3d.keyframes.camera.path');
   assert.equal(frameProof.sceneCamera.schemaVersion, 1);
   assert.equal(frameProof.sceneCamera.maxFrames, 300);
+  assert.equal(frameProof.sceneSubjects.schemaVersion, 1);
+  assert.equal(frameProof.sceneSubjects.maxRegions, 16);
+  assert.equal(frameProof.sceneSubjects.maxAnalyzedPixelsPerRequest, 16_000_000);
   assert.equal(frameProof.available, false);
   assert.equal(frameProof.browser.configured, false);
   assert.deepEqual(frameProof.browser.environmentVariables, [
