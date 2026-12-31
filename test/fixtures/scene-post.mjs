@@ -95,7 +95,35 @@ export async function renderScenePostSmoke(root) {
         timelineStart: frameToSeconds(2, fps),
         durationSeconds: frameToSeconds(20, fps),
         compositionTimeOffsetSeconds: frameToSeconds(3, fps),
-        scene3d: { source: created.source },
+        scene3d: {
+          source: created.source,
+          keyframes: {
+            camera: {
+              path: [
+                {
+                  time: 0,
+                  value: {
+                    position: [0, 0, 6],
+                    lookAt: [0, 0, 0],
+                    fov: 45,
+                    focusDistance: 4,
+                    rollDegrees: 0,
+                  },
+                },
+                {
+                  time: frameToSeconds(24, fps),
+                  value: {
+                    position: [0.3, 0, 6],
+                    lookAt: [0.3, 0, 0],
+                    fov: 45,
+                    focusDistance: 8,
+                    rollDegrees: 0,
+                  },
+                },
+              ],
+            },
+          },
+        },
       });
     const trustedSceneDigests = [inspectScene3d(project, `post-${suffix}`).sourceDigest];
     const options = {
