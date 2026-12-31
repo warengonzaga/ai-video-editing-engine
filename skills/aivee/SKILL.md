@@ -455,3 +455,21 @@ workflow, creative decisions, brand/avatar rules, and review gates in the
 Studio's existing instructions. Studios may reference `aivee guide` for
 Engine commands; discovery only prints this manual and never writes into a
 Studio workspace or changes its guidance.
+
+## Resolve semantic shot and narration cues
+
+Use `timeline resolve-cues` for read-only mapping of existing markers, caption
+word timings, supplied word transcripts, or source-media timestamps. Use
+`timeline plan-cues` to compile selected anchors into existing scene keyframe
+operations, inspect the returned review plan, and apply it through
+`timeline apply-plan`. Re-resolve after moving narration or changing a
+transcript, marker, or source. Cue plans recheck project-local input hashes at
+apply time. Repeated phrases require an explicit one-based occurrence.
+
+The resolver maps a cue to the first visible project frame using a ceiling;
+for forward audio it accounts for source inpoint and constant playback rate.
+Reverse playback, speed ramps, nonzero stream start offsets, and out-of-trim
+word timings are unsupported. A supplied transcript is timing metadata, not
+proof that its words match the recording. Frame Proof verifies visual timing
+and decoded frame consistency but excludes audio. Inspect a mixed preview
+separately for audible synchronization. See the [cue usage guide](../../docs/usage.md#semantic-shot-and-narration-cue-anchors).

@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { hashFileSync } from '../files.mjs';
 import { fingerprintSceneRevision } from '../scene/capture.mjs';
 import { editTimeline, editTimelineBatch } from './edit.mjs';
 import { timelineFingerprint } from './fingerprint.mjs';
@@ -51,6 +52,7 @@ export function applyTimelineReviewPlan(timelinePath, plan, { limit } = {}) {
       );
     }
     const projectPath = dirname(path);
+    if (plan.cueInputs !== undefined) assertCueInputs(projectPath, plan.cueInputs);
     if (plan.baseSceneSha256) assertSceneReviewRevision(projectPath, timeline, plan.baseSceneSha256);
     const next = editTimelineBatch(timeline, plan.operations, { projectPath });
     if (plan.resultSceneSha256) assertSceneReviewRevision(projectPath, next, plan.resultSceneSha256);
@@ -312,6 +314,21 @@ function assertSceneReviewRevision(projectPath, timeline, expected) {
   if (actual !== expected) throw new Error(message);
 }
 
+function assertCueInputs(projectPath, inputs) {
+  for (const input of inputs) {
+    let current = resolve(projectPath);
+    for (const part of input.path.split('/')) {
+      if (!part || part === '.' || part === '..' || part.includes('\\') || part.includes(':'))
+        throw new TypeError('Cue review plan contains an unsafe project-relative input path.');
+      current = join(current, part);
+      if (!existsSync(current) || lstatSync(current).isSymbolicLink())
+        throw new Error(`Cue review input is missing or unsafe: ${input.path}. Generate a new plan.`);
+    }
+    if (!statSync(current).isFile() || hashFileSync(current) !== input.sha256)
+      throw new Error(`Cue review input changed after planning: ${input.path}. Generate a new plan.`);
+  }
+}
+
 function validateReviewPlan(plan) {
   if (
     !plan ||
@@ -342,4 +359,27 @@ function validateReviewPlan(plan) {
     )
   )
     throw new TypeError('A scene review plan requires base and result scene revision SHA-256 digests.');
+  if (plan.cueRequestSha256 !== undefined && !/^[a-f0-9]{64}$/.test(plan.cueRequestSha256))
+    throw new TypeError('A cue review plan requires a valid cue request SHA-256 digest.');
+  if (plan.cueInputs !== undefined) {
+    if (!Array.isArray(plan.cueInputs) || plan.cueInputs.length > 512)
+      throw new TypeError('Cue review plan cueInputs must contain at most 512 files.');
+    const paths = new Set();
+    for (const input of plan.cueInputs) {
+      if (
+        !input ||
+        typeof input !== 'object' ||
+        Array.isArray(input) ||
+        Object.keys(input).some((field) => !['path', 'sha256'].includes(field)) ||
+        typeof input.path !== 'string' ||
+        !input.path ||
+        input.path.startsWith('/') ||
+        input.path.split('/').some((part) => !part || part === '.' || part === '..') ||
+        !/^[a-f0-9]{64}$/.test(input.sha256 ?? '') ||
+        paths.has(input.path)
+      )
+        throw new TypeError('Cue review plan contains an invalid, duplicate, or unsafe input file.');
+      paths.add(input.path);
+    }
+  }
 }

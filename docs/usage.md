@@ -2355,6 +2355,77 @@ The JavaScript API is `planSceneMotion(timeline, request, { projectPath })`.
 It reports `rigHierarchyVerified: false` because a JSON descriptor cannot prove
 the runtime Object3D hierarchy, parent transforms, or unit scale.
 
+### Semantic shot and narration cue anchors
+
+`timeline resolve-cues` maps explicit markers, caption word timings, supplied
+word transcripts, or source-media timestamps to the first visible project
+frame. `timeline plan-cues` can move selected existing scene keyframes to those
+resolved times and returns the ordinary revision-bound edit review plan. Both
+commands are read-only until you explicitly apply that plan.
+
+```sh
+aivee timeline resolve-cues timeline.json cues/reveal.json ./project
+aivee timeline plan-cues timeline.json cues/reveal.json ./project > cue-plan.json
+# Extract cue-plan.json's preview.reviewPlan as review-plan.json, then apply it.
+aivee timeline apply-plan timeline.json review-plan.json
+```
+
+Requests are project-local JSON. A cue selects an exact marker or an exact
+normalized word sequence in one caption or registered audio occurrence. For
+audio, identify the asset digest and selected stream; transcript words also
+need a project-relative transcript path and its SHA-256. Repeated phrases need
+an explicit one-based `occurrence`. The resolver does not transcribe, align,
+or infer that supplied words match recorded speech. Caption word timings are
+clip-local; transcript times are source-media-local. For forward constant-rate
+audio, source time maps as `clip.timelineStart + (sourceSeconds - sourceIn) /
+playbackRate`. Reverse playback, speed ramps, nonzero audio stream start
+offsets, hidden or muted sources, and words outside the trimmed media range are
+rejected.
+
+```json
+{
+  "schemaVersion": 1,
+  "shots": [{ "id": "reveal", "startMarkerId": "reveal-in", "endMarkerId": "reveal-out" }],
+  "cues": [{
+    "id": "door-line",
+    "source": { "kind": "caption", "trackId": "captions", "clipId": "line-1" },
+    "phrase": ["open", "the", "door"],
+    "edge": "start"
+  }],
+  "bindings": [{
+    "trackId": "visuals", "clipId": "hallway", "target": "camera",
+    "property": "path", "keyIndex": 1, "cueId": "door-line", "offsetFrames": 0
+  }]
+}
+```
+
+The resolver preserves continuous seconds and quantizes with a ceiling to the
+first visible frame, so ordinary rounding cannot move a cue earlier. A target
+key becomes scene source time after applying the occurrence start and
+composition offset. Shot intervals use existing marker IDs and half-open frame
+ranges. Key value, cut flag, and neighboring channel structure remain part of
+the binding identity while the selected key time may change. Review and apply
+the returned `preview.reviewPlan`, then resolve again after edits to narration,
+transcript, or markers. The CLI prints the full cue plan to stdout; save its
+nested `preview.reviewPlan` object as the file supplied to `timeline apply-plan`.
+Applying a plan rechecks the cue request, transcript, and audio file hashes under the timeline history lock; changed inputs require
+a new plan. The planner rejects colliding keys, a moved camera path's required
+zero-time key, and targets outside the scene occurrence.
+
+A cue on the project-end marker is returned as an exclusive boundary with
+`drawable: false`; it can close a shot but cannot select a rendered frame or
+bind a scene key.
+
+Use cue proof frame suggestions with `qa proof` and inspect frames around both
+the cue and any authored camera cut. Frame Proof verifies visual timing and
+full/range pixel consistency; it removes audio tracks and cannot establish
+audible synchronization. Check a mixed rendered preview separately when the
+audio alignment itself matters. A synthetic pulse fixture can test timestamp
+mapping but is not evidence of spoken-word alignment. Limits are 64 shots,
+128 cues, 256 bindings, 32 phrase tokens, 10,000 transcript words, and 2 MiB
+per timing document. The JavaScript APIs are `resolveTimelineCues` and
+`planTimelineCues`.
+
 ### Semantic scene contact QA
 
 `aivee qa proof` accepts an optional `sceneContacts` object in its existing

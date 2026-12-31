@@ -549,3 +549,14 @@ identity. Seeds remain editable scene parameters, so parameter edits change
 the scene revision while keeping source approval stable. These are generic
 surface variations and simple particles, not physically accurate materials,
 weather, collision, fluid, or volumetric simulation.
+
+Timeline cue resolution is a read-only editorial layer in
+`src/timeline/cues.mjs`. It maps existing marker IDs, explicit caption word
+timings, supplied word transcripts, and source-media timestamps to visible
+project frames, then can compile selected bindings into existing
+`set-scene-keyframes` operations and the ordinary review-plan format. It does
+not add a timeline schema, execute scene code, infer speech, or modify audio.
+Cue plans bind to the timeline fingerprint and hashes of project-local cue,
+transcript, and audio inputs; `applyTimelineReviewPlan` rechecks those input
+hashes while holding the project history lock. Frame Proof remains a separate
+visual verification path and does not measure audible synchronization.
