@@ -489,6 +489,13 @@ browser sampler and records measured camera world pose, lens state, and
 frame-based motion metrics alongside the existing decoded frame proof. It
 does not alter the renderer or add a second capture pipeline.
 
+`sceneSubjects` extends that same proof pass with named landmark projections
+and bounded measurements of selected final decoded PNGs. Explicit color masks
+measure connected foreground bounds; regions can also compare linear-sRGB
+luminance. The report binds selected PNG hashes and native camera observations
+to the scene and timeline revision. It does not perform semantic segmentation,
+infer arbitrary occlusion, or claim physically correct lighting.
+
 `src/scene/motion.mjs` compiles bounded absolute-frame idle, alternating walk
 and run, root-turn, two-link reach/hold, pose, and gesture requests into ordinary scene keyframe
 operations. It uses shared analytic two-link math, derives lengths from rig

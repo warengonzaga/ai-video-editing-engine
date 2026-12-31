@@ -17,6 +17,7 @@ import { validateTimeline } from '../timeline/validate.mjs';
 import { evaluateSceneCamera, validateSceneCamera } from './scene-camera.mjs';
 import { evaluateSceneContacts, validateSceneContacts } from './scene-contacts.mjs';
 import { sampleSceneFrames } from './scene-sampling.mjs';
+import { evaluateSceneSubjects, validateSceneSubjects } from './scene-subjects.mjs';
 
 const require = createRequire(import.meta.url);
 const EXCLUDED = new Set(['.git', '.aive-checkpoints', '.hyperframes', 'node_modules', 'renders']);
@@ -24,8 +25,7 @@ const PROFILE = { quality: 'draft', format: 'png-sequence', workers: 1, lowMemor
 
 /**
  * Capture local visual evidence from an isolated copy of an Engine project.
- * `options.sceneContacts` and `options.sceneCamera`, when supplied, attach revision-bound
- * native scene geometry and camera-motion diagnostics to the after revision.
+ * Optional scene reports attach revision-bound geometry and decoded output-pixel diagnostics.
  */
 export async function createFrameProof(projectPath, timeline, outputPath, options, { before, signal } = {}) {
   const settings = proofSettings(timeline, options);
@@ -45,6 +45,7 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
   const beforeOptions = { ...options };
   delete beforeOptions.sceneContacts;
   delete beforeOptions.sceneCamera;
+  delete beforeOptions.sceneSubjects;
   const baseline = before === undefined ? undefined : proofSettings(before, beforeOptions);
   if (baseline) {
     if (baseline.fps !== settings.fps || baseline.width !== settings.width || baseline.height !== settings.height)
@@ -87,11 +88,11 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
     const projectSha256 = await fingerprintRenderProject(snapshot, { kind: 'frame-proof-input-v1' });
     await mkdir(artifacts);
     const sceneRevisionBeforeCapture =
-      settings.sceneContacts || settings.sceneCamera
+      settings.sceneContacts || settings.sceneCamera || settings.sceneSubjects
         ? sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests))
         : undefined;
     const afterResult = await captureRevision('after', timeline, snapshot, work, settings, deadline);
-    if (settings.sceneContacts || settings.sceneCamera) {
+    if (settings.sceneContacts || settings.sceneCamera || settings.sceneSubjects) {
       const beforeRevision = sceneCaptureRevision(readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests));
       if (JSON.stringify(sceneRevisionBeforeCapture) !== JSON.stringify(beforeRevision))
         throw new Error(
@@ -99,14 +100,14 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
         );
       const contactRequest = settings.sceneContacts;
       const cameraRequest = settings.sceneCamera;
-      if (
-        contactRequest &&
-        cameraRequest &&
-        (contactRequest.trackId !== cameraRequest.trackId || contactRequest.clipId !== cameraRequest.clipId)
-      )
-        throw new TypeError('sceneContacts and sceneCamera must select the same scene occurrence in v1.');
-      const selectedTrackId = contactRequest?.trackId ?? cameraRequest.trackId;
-      const selectedClipId = contactRequest?.clipId ?? cameraRequest.clipId;
+      const subjectRequest = settings.sceneSubjects;
+      const requests = [contactRequest, cameraRequest, subjectRequest].filter(Boolean);
+      if (requests.some((request) => request.trackId !== requests[0].trackId || request.clipId !== requests[0].clipId))
+        throw new TypeError(
+          'sceneContacts, sceneCamera and sceneSubjects must select the same scene occurrence in v1.',
+        );
+      const selectedTrackId = requests[0].trackId;
+      const selectedClipId = requests[0].clipId;
       const selectedTrack = timeline.tracks.find(({ id }) => id === selectedTrackId);
       const selectedClip = selectedTrack.clips.find(({ id }) => id === selectedClipId);
       const trusted = readTrustedScenes(snapshot, timeline, settings.trustedSceneDigests);
@@ -132,23 +133,35 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
             (_, index) => cameraRequest.startFrame + index,
           )
         : [];
+      const subjectValidation = subjectRequest && validateSceneSubjects(timeline, subjectRequest, settings.frames);
+      const subjectFrames = subjectValidation?.frames ?? [];
       if (cameraRequest) {
         const lastCutBefore = cameraValidation.cuts.filter((frame) => frame < cameraRequest.startFrame).at(-1);
         const occurrenceFirst = cameraValidation.occurrenceStart;
         const contextStart = Math.max(occurrenceFirst, lastCutBefore ?? occurrenceFirst, cameraRequest.startFrame - 3);
         for (let frame = contextStart; frame < cameraRequest.startFrame; frame++) cameraFrames.push(frame);
       }
-      const projectFrames = [...new Set([...contactFrames, ...cameraFrames])].sort((left, right) => left - right);
+      const projectFrames = [...new Set([...contactFrames, ...cameraFrames, ...subjectFrames])].sort(
+        (left, right) => left - right,
+      );
       if (projectFrames.length > 303)
         throw new TypeError(
           'Combined scene proof sampling supports at most 300 requested frames plus three camera context frames.',
         );
       const replayFrames = settings.replayFrames.filter((frame) => projectFrames.includes(frame));
+      const landmarks = [];
+      for (const item of [contactRequest, subjectRequest].filter(Boolean).flatMap((request) => request.landmarks)) {
+        const previous = landmarks.find((candidate) => candidate.id === item.id);
+        if (previous && JSON.stringify(previous) !== JSON.stringify(item))
+          throw new TypeError(`Scene proof landmark "${item.id}" has conflicting definitions.`);
+        if (!previous) landmarks.push(item);
+      }
+      if (landmarks.length > 32) throw new TypeError('Combined scene proof sampling supports at most 32 landmarks.');
       const { samples, geometryReplays } = await sampleSceneFrames(snapshot, timeline, {
         trackId: selectedTrackId,
         clipId: selectedClipId,
         projectFrames,
-        landmarks: contactRequest?.landmarks ?? [],
+        landmarks,
         blockers: contactRequest?.blockers ?? [],
         trustedSceneDigests: settings.trustedSceneDigests,
         signal: deadline,
@@ -259,6 +272,136 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
         if (cameraReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
         afterResult.sceneCamera = report;
       }
+      if (subjectRequest) {
+        const subjectSamples = samples.filter(({ projectFrame }) => subjectFrames.includes(projectFrame));
+        const decodedFrames = [];
+        const evaluatedFrames = [];
+        const evaluatedChecks = new Map();
+        let subjectFailed = false;
+        let subjectIncomplete = false;
+        const selectedByFrame = new Map(afterResult.frames.map((frame) => [frame.projectFrame, frame]));
+        for (const projectFrame of subjectFrames) {
+          const selectedFrame = selectedByFrame.get(projectFrame);
+          if (!selectedFrame) throw new Error(`Selected subject frame ${projectFrame} has no captured PNG.`);
+          const fullPath = join(artifacts, selectedFrame.still.file);
+          if (hashFileSync(fullPath) !== selectedFrame.still.sha256)
+            throw new Error(`SUBJECT_EVIDENCE_INTEGRITY: PNG file hash changed for frame ${projectFrame}.`);
+          const rgba = await decodeRgba(fullPath, settings.width, settings.height, deadline);
+          const pixelSha256 = createHash('sha256').update(rgba).digest('hex');
+          if (pixelSha256 !== selectedFrame.still.pixelSha256)
+            throw new Error(
+              `SUBJECT_EVIDENCE_INTEGRITY: decoded RGBA hash differs from frame proof for frame ${projectFrame}.`,
+            );
+          decodedFrames.push({ projectFrame, pixelSha256, fileSha256: selectedFrame.still.sha256 });
+          const evaluated = evaluateSceneSubjects(
+            { ...subjectRequest, frames: [projectFrame] },
+            subjectSamples.filter((sample) => sample.projectFrame === projectFrame),
+            [{ projectFrame, rgba }],
+            { width: settings.width, height: settings.height },
+          );
+          evaluatedFrames.push(...evaluated.frames);
+          for (const item of evaluated.checks) {
+            const previous = evaluatedChecks.get(item.id);
+            if (!previous) evaluatedChecks.set(item.id, structuredClone(item));
+            else {
+              previous.expectedFrames += item.expectedFrames;
+              previous.checkedFrames += item.checkedFrames;
+              previous.unobservableFrames += item.unobservableFrames;
+              if (item.passed === false) previous.passed = false;
+              else if (item.passed === null && previous.passed !== false) previous.passed = null;
+              if (
+                item.firstFailure &&
+                (!previous.firstFailure || item.firstFailure.projectFrame < previous.firstFailure.projectFrame)
+              )
+                previous.firstFailure = item.firstFailure;
+              if (
+                item.worstFrame &&
+                (!previous.worstFrame ||
+                  item.worstFrame.score > previous.worstFrame.score ||
+                  (item.worstFrame.score === previous.worstFrame.score &&
+                    item.worstFrame.projectFrame < previous.worstFrame.projectFrame))
+              )
+                previous.worstFrame = item.worstFrame;
+            }
+          }
+          if (evaluated.passed === false) subjectFailed = true;
+          else if (evaluated.passed === null) subjectIncomplete = true;
+        }
+        const report = {
+          schemaVersion: 1,
+          evaluator: 'aivee-decoded-scene-subjects-v1',
+          passed: subjectFailed ? false : subjectIncomplete ? null : true,
+          checkedFrames: evaluatedFrames.length,
+          checks: [...evaluatedChecks.values()],
+          frames: evaluatedFrames,
+        };
+        const requestForDigest = { ...subjectRequest };
+        delete requestForDigest.expectedEvidenceSha256;
+        report.sampler = 'aivee-object3d-subject-sampler-v1';
+        report.requestSha256 = createHash('sha256')
+          .update(JSON.stringify(requestForDigest, sortObjectKeys))
+          .digest('hex');
+        report.cameraSamples = subjectSamples.map(
+          ({ projectFrame, sourceTimeSeconds, cameraWorld, cameraView, cameraProjection, cameraFov, cameraFocus }) => ({
+            projectFrame,
+            sourceTimeSeconds,
+            cameraWorld,
+            cameraView,
+            cameraProjection,
+            cameraFov,
+            cameraFocus,
+          }),
+        );
+        report.decodedFrameProofs = decodedFrames.map(({ projectFrame, pixelSha256, fileSha256 }) => ({
+          projectFrame,
+          pixelSha256,
+          fileSha256,
+          replay: afterResult.replay.filter((item) => item.projectFrame === projectFrame),
+        }));
+        report.geometryReplays = geometryReplays.filter(({ projectFrame }) => subjectFrames.includes(projectFrame));
+        if (report.geometryReplays.some(({ matches }) => !matches) && report.passed === true) report.passed = false;
+        const evidenceSha256 = createHash('sha256')
+          .update(
+            JSON.stringify(
+              {
+                schemaVersion: 1,
+                evaluator: report.evaluator,
+                projectSha256,
+                timelineSha256: afterResult.timelineSha256,
+                requestSha256: report.requestSha256,
+                sceneRevision: beforeRevision,
+                canvas: { width: settings.width, height: settings.height, fps: settings.fps },
+                renderer: PROFILE,
+                runtime,
+                occurrence: { trackId: selectedTrackId, clipId: selectedClipId },
+                frames: decodedFrames.map(({ projectFrame, pixelSha256, fileSha256 }) => ({
+                  projectFrame,
+                  pixelSha256,
+                  fileSha256,
+                  camera: subjectSamples.find((sample) => sample.projectFrame === projectFrame),
+                })),
+              },
+              sortObjectKeys,
+            ),
+          )
+          .digest('hex');
+        report.evidenceSha256 = evidenceSha256;
+        if (subjectRequest.expectedEvidenceSha256 && subjectRequest.expectedEvidenceSha256 !== evidenceSha256) {
+          report.passed = false;
+          report.evidenceGuard = {
+            passed: false,
+            expected: subjectRequest.expectedEvidenceSha256,
+            actual: evidenceSha256,
+            reason: 'stale-evidence',
+          };
+        } else report.evidenceGuard = { passed: true };
+        Object.assign(report, commonReport, {
+          decodedFrameProofs: report.decodedFrameProofs,
+          geometryReplays: report.geometryReplays,
+          evidenceSha256,
+        });
+        afterResult.sceneSubjects = report;
+      }
     }
     const beforeResult = baseline && (await captureRevision('before', before, snapshot, work, baseline, deadline));
     const comparison =
@@ -275,10 +418,11 @@ export async function createFrameProof(projectPath, timeline, outputPath, option
       passed: [afterResult, beforeResult]
         .filter(Boolean)
         .every(
-          ({ replay, sceneContacts, sceneCamera }) =>
+          ({ replay, sceneContacts, sceneCamera, sceneSubjects }) =>
             replay.every(({ matches }) => matches) &&
             (sceneContacts === undefined || sceneContacts.passed === true) &&
-            (sceneCamera === undefined || sceneCamera.passed === true),
+            (sceneCamera === undefined || sceneCamera.passed === true) &&
+            (sceneSubjects === undefined || sceneSubjects.passed === true),
         ),
       canvas: { width: settings.width, height: settings.height, fps: settings.fps },
       crop: settings.crop ?? null,
@@ -321,6 +465,7 @@ function proofSettings(timeline, options) {
         'trustedSceneDigests',
         'sceneContacts',
         'sceneCamera',
+        'sceneSubjects',
       ].includes(key)
     )
       throw new TypeError(`Unknown frame proof option: ${key}`);
@@ -333,6 +478,7 @@ function proofSettings(timeline, options) {
     trustedSceneDigests,
     sceneContacts,
     sceneCamera,
+    sceneSubjects,
   } = options;
   if (
     !Array.isArray(frames) ||
@@ -351,12 +497,38 @@ function proofSettings(timeline, options) {
   if (typeof contactSheet !== 'boolean') throw new TypeError('contactSheet must be a boolean.');
   if (sceneContacts !== undefined) validateSceneContacts(timeline, sceneContacts);
   if (sceneCamera !== undefined) validateSceneCamera(timeline, sceneCamera);
+  if (sceneSubjects !== undefined) validateSceneSubjects(timeline, sceneSubjects, frames ?? []);
+  if (sceneSubjects && width * height > 16_000_000)
+    throw new TypeError('sceneSubjects supports at most 16 million pixels per decoded frame.');
+  if (sceneSubjects) {
+    const clip = timeline.tracks
+      .find(({ id }) => id === sceneSubjects.trackId)
+      ?.clips.find(({ id }) => id === sceneSubjects.clipId);
+    const unsupportedProperties = new Set(['x', 'y', 'width', 'height', 'rotationDegrees', 'opacity', 'maskProgress']);
+    const animated = clip?.keyframes?.some((keyframe) =>
+      Object.keys(keyframe.properties ?? {}).some((property) => unsupportedProperties.has(property)),
+    );
+    if (animated)
+      throw new TypeError(
+        'sceneSubjects does not support animated 2D placement, rotation, opacity, or masking on the selected scene occurrence.',
+      );
+  }
   if (
     sceneContacts &&
     sceneCamera &&
     (sceneContacts.trackId !== sceneCamera.trackId || sceneContacts.clipId !== sceneCamera.clipId)
   )
     throw new TypeError('sceneContacts and sceneCamera must select the same scene occurrence in v1.');
+  for (const report of [sceneCamera, sceneSubjects].filter(Boolean)) {
+    if (sceneContacts && (sceneContacts.trackId !== report.trackId || sceneContacts.clipId !== report.clipId))
+      throw new TypeError('All scene proof reports must select the same scene occurrence in v1.');
+  }
+  if (
+    sceneCamera &&
+    sceneSubjects &&
+    (sceneCamera.trackId !== sceneSubjects.trackId || sceneCamera.clipId !== sceneSubjects.clipId)
+  )
+    throw new TypeError('All scene proof reports must select the same scene occurrence in v1.');
   if (sceneContacts && sceneCamera) {
     const contactFrames = new Set(
       sceneContacts.contacts.flatMap(({ startFrame, endFrameExclusive }) =>
@@ -401,6 +573,7 @@ function proofSettings(timeline, options) {
     trustedSceneDigests,
     sceneContacts,
     sceneCamera,
+    sceneSubjects,
   };
 }
 
@@ -588,6 +761,49 @@ function ffmpeg(args, signal) {
     ['-hide_banner', '-loglevel', 'error', '-nostdin', '-filter_threads', '1', '-filter_complex_threads', '1', ...args],
     { signal, stdio: 'capture' },
   );
+}
+
+async function decodeRgba(file, width, height, signal) {
+  const expectedBytes = width * height * 4;
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes > 64_000_000)
+    throw new TypeError('Decoded scene subject frame exceeds the 16-million-pixel memory limit.');
+  const chunks = [];
+  let length = 0;
+  let overflow = false;
+  await runProcess(
+    'ffmpeg',
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-nostdin',
+      '-i',
+      file,
+      '-map',
+      '0:v:0',
+      '-vf',
+      'format=rgba',
+      '-frames:v',
+      '1',
+      '-threads',
+      '1',
+      '-f',
+      'rawvideo',
+      'pipe:1',
+    ],
+    {
+      signal,
+      stdio: 'capture',
+      onStdout(chunk) {
+        length += chunk.length;
+        if (length > expectedBytes) overflow = true;
+        else chunks.push(Buffer.from(chunk));
+      },
+    },
+  );
+  if (overflow || length !== expectedBytes)
+    throw new Error(`Decoded subject frame has ${length} bytes; expected exactly ${expectedBytes}.`);
+  return Buffer.concat(chunks, expectedBytes);
 }
 
 async function publishProof(artifacts, output, manifest, signal) {

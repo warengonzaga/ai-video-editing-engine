@@ -38,6 +38,7 @@ import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
+import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -96,6 +97,7 @@ try {
   await renderControlledSceneSmoke(root);
   await renderSceneContactsSmoke(root);
   await renderSceneCameraSmoke(root);
+  await renderSceneSubjectsSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

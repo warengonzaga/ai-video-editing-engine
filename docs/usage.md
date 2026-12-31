@@ -2290,6 +2290,18 @@ within 1 pixel of landmark movement. Analytic landmark checks allow 1.5 pixels,
 and decoded audio duration allows 50 milliseconds of codec padding. These are
 fixture tolerances for lossy output on a single capture host.
 
+For output-pixel subject checks, add a `sceneSubjects` object to the same
+external `qa proof` options file. Declare named scene landmarks and output
+regions, then supply explicit byte-range RGB masks for visibility, silhouette
+aspect, or framing checks. `luminance` and `luminance-ratio` checks use
+linearized sRGB pixels. The proof decodes each selected full PNG once and
+checks its raw RGBA hash against the existing still hash before evaluation.
+Review the measurements and contact sheet against the actual output; masks
+are artist-authored evidence and cannot identify arbitrary faces or
+same-colored occluders. `expectedEvidenceSha256` rejects a stale recorded
+proof identity. The complete contract and example are in
+[`frame-proof.md`](frame-proof.md#decoded-scene-subject-checks).
+
 ### Portable GLB models
 
 Register a binary glTF 2.0 asset and inspect its verified metadata offline.
