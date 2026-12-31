@@ -38,6 +38,7 @@ import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
 import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
 import { renderScenePostSmoke } from '../test/fixtures/scene-post.mjs';
+import { renderSceneProceduralSmoke } from '../test/fixtures/scene-procedural.mjs';
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
 import { renderSceneSamplingSmoke } from '../test/fixtures/scene-sampling.mjs';
 import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
@@ -102,6 +103,7 @@ try {
   await renderSceneSubjectsSmoke(root);
   await renderScenePostSmoke(root);
   await renderSceneSamplingSmoke(root);
+  await renderSceneProceduralSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

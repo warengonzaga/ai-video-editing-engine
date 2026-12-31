@@ -346,6 +346,17 @@ motion blur are unsupported. Review sampled and direct frames together. See
 [native scene usage](../../docs/usage.md#scene-post-processing-and-temporal-sampling)
 and the [Frame Proof guide](../../docs/frame-proof.md).
 
+Native scene modules can use setup-only `procedural.surface()` and
+`procedural.particles()` helpers. Surface seeds create tiled color and
+roughness variation; dust and snow instance transforms are recomputed from
+absolute source time on each seek. Use declared scene parameters for seeds,
+counts, and other editable values. AIVEE owns and disposes generated materials,
+textures, particle geometry, and instances per occurrence. The capture bounds
+are 16 surfaces, 1,048,576 generated texture texels, 8 particle fields, and
+2,048 instances. These helpers provide generic visual effects, not material
+synthesis, weather, collision, fluid, or volumetric simulation. See the
+[native scene usage guide](../../docs/usage.md#deterministic-procedural-surfaces-and-particles).
+
 For camera motion QA, add `sceneCamera` to the external Frame Proof options.
 Supply explicit limits for world speed, acceleration, jerk and angular speed;
 give intentional fast moves explicit replacement limits and a reason. The

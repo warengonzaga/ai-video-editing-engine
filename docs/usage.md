@@ -1941,7 +1941,48 @@ edits use the existing `set-scene-parameters` operation and reject unknown
 preset IDs before creating a review plan. This contract does not retarget
 skinned GLB skeletons or replace authored animation.
 
-Export `createScene({ THREE, scene, camera, parameters })`. Return `{ renderAt(sourceTimeSeconds, signal), dispose() }`. Setup and drawing may be asynchronous. Derive every pose directly from source time, so a backward seek or a repeated frame produces the same result. Use seeded randomness whose seed depends on stable inputs and avoid time-of-day, frame accumulation and a separate animation loop. For an `AnimationMixer`, set its absolute time for each draw. Stop asynchronous drawing on abort, and release authored geometry, material, texture and other resources in `dispose()`. AIVEE draws the final transparent canvas and owns the renderer lifecycle.
+Export `createScene({ THREE, scene, camera, parameters, procedural })`. Return `{ renderAt(sourceTimeSeconds, signal), dispose() }`. Setup and drawing may be asynchronous. Derive every pose directly from source time, so a backward seek or a repeated frame produces the same result. Use seeded randomness whose seed depends on stable inputs and avoid time-of-day, frame accumulation and a separate animation loop. For an `AnimationMixer`, set its absolute time for each draw. Stop asynchronous drawing on abort, and release authored geometry, material, texture and other resources in `dispose()`. AIVEE draws the final transparent canvas and owns the renderer lifecycle.
+
+### Deterministic procedural surfaces and particles
+
+`procedural.surface()` creates a `MeshStandardMaterial` with optional tiled
+color and roughness variation. `procedural.particles()` creates a native
+`InstancedMesh` for `dust` or `snow`. Call both only during `createScene`
+setup; the engine seals the helper before the first frame. Returned materials
+and particle meshes are engine-owned and disposed with that occurrence. Your
+scene still owns and disposes its own geometry and unrelated resources.
+
+Declare editable seeds and scene values in `scene.json`:
+
+```json
+{
+  "parameters": {
+    "surfaceSeed": { "type": "number", "default": 0, "min": 0, "max": 4294967295 },
+    "particleSeed": { "type": "number", "default": 9, "min": 0, "max": 4294967295 },
+    "moteCount": { "type": "number", "default": 48, "min": 0, "max": 512 }
+  }
+}
+```
+
+```js
+const plaster = procedural.surface({ seed: parameters.surfaceSeed, color: '#9d785f', variation: 0.25, roughness: 0.78, roughnessVariation: 0.12, scale: 8, resolution: 128 });
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 1.4), plaster));
+
+const dust = procedural.particles({ preset: 'dust', seed: parameters.particleSeed, count: parameters.moteCount, bounds: [1.8, 1.2, 0.35], lifetimeSeconds: 4, velocity: [0.08, 0.04, 0], radius: 0.015, color: '#ffe8c8', opacity: 0.45 });
+scene.add(dust);
+```
+
+Seeds are unsigned 32-bit integers; `0` is valid. Surface noise and particle
+streams use independent indexed seed channels. Particle transforms are
+recomputed from absolute scene source time, so seeking backward, repeating a
+frame, changing ranges, or sampling shutter subframes does not advance hidden
+simulation state. Dust and snow are generic visual primitives, not physical
+material synthesis or weather simulation. Capture limits are 16 surface
+materials and 1,048,576 generated texture texels, plus 8 particle fields and
+2,048 instances per capture document. Surface resolutions are 64, 128, or
+256. Update declared values with `set-scene-parameters`; parameter edits alter
+capture identity and bind to scene revision review plans without changing the
+authored source digest.
 
 Preview and apply parameter changes with an operation such as:
 

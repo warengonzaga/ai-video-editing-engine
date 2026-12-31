@@ -291,6 +291,13 @@ and the `set-scene-sampling` edit. Review both direct and sampled stills before
 using the effect; frame proof does not claim that sampled motion matches every
 hardware multisample implementation.
 
+Procedural surfaces are generated once during scene setup. Particle transforms
+are evaluated from absolute source time for every nominal frame and shutter
+sample. Frame Proof captures the resulting decoded output through the existing
+path and does not claim physical particle behavior. Reopening a portable
+project regenerates transient textures and instances from the authored module
+and editable seeds.
+
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project
 snapshot, captures a silent continuous PNG sequence with the draft profile,
