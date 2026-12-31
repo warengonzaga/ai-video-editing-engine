@@ -19,6 +19,12 @@ test('reports versioned runtime, tools, encoder and filter capabilities', () => 
   assert.equal(capabilities.media.scenePost.operation, 'set-scene-post');
   assert.equal(capabilities.media.sceneSampling.operation, 'set-scene-sampling');
   assert.equal(capabilities.media.sceneProcedural.available, true);
+  assert.deepEqual(capabilities.media.timelineCues.sources, [
+    'marker',
+    'caption-word-timings',
+    'registered-audio-transcript',
+    'audio-source-time',
+  ]);
   assert.deepEqual(capabilities.media.sceneProcedural.particles.presets, ['dust', 'snow']);
   assert.equal(capabilities.media.scenePost.maxTargetPixels, 16_000_000);
   assert.deepEqual(capabilities.media.scenePost.limits.bloom.intensity, [0, 0.5]);

@@ -104,6 +104,7 @@ export {
   resolveCaptionLayoutPreset,
 } from './timeline/caption-layouts.mjs';
 export { createCaptionTrack } from './timeline/captions.mjs';
+export { planTimelineCues, resolveTimelineCues, TIMELINE_CUE_LIMITS } from './timeline/cues.mjs';
 export {
   addTimelineClip,
   addTimelineTrack,

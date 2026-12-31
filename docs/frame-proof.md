@@ -318,3 +318,23 @@ and authored composition dependencies can differ across devices. Range
 capture can also disagree with continuous output. Review mismatches and
 inspect the stills before relying on the result. A proof does not validate
 the codecs, audio, or timing of an exported video.
+
+## Semantic cue timing
+
+`timeline resolve-cues` and `timeline plan-cues` can turn explicit marker,
+caption, transcript, and source-audio anchors into visible project frames and
+reviewable scene keyframe edits. Use the resolver's cue frame suggestions to
+select stills immediately before, at, and after an intended visual change.
+`sceneCamera` can then measure the actual native camera and authored cut at
+those frames. This demonstrates visual timing only: Frame Proof omits audio,
+so it does not prove that narration is audible or aligned to the image. Decode
+and inspect a mixed preview separately for audio timing.
+
+For transcript or audio sources, the cue resolver verifies the registered
+media digest, stream identity, and any supplied word-timing document. A valid
+transcript JSON is still only supplied timing; AIVEE does not establish that
+the words match the recording. Applying a cue review plan rechecks all bound
+project-local cue input hashes. If the source changed, generate a new
+resolution and plan before applying. See [semantic shot and narration cue
+anchors](usage.md#semantic-shot-and-narration-cue-anchors) for timing formulas
+and limits.

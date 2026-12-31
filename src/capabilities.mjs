@@ -125,6 +125,29 @@ export function getEngineCapabilities(options = {}) {
       browserRuntime: { available: null, checked: false, checkCommand: 'aivee doctor' },
     },
     media: {
+      timelineCues: {
+        available: true,
+        schemaVersion: 1,
+        commands: ['timeline resolve-cues', 'timeline plan-cues'],
+        sources: ['marker', 'caption-word-timings', 'registered-audio-transcript', 'audio-source-time'],
+        limits: {
+          shots: 64,
+          cues: 128,
+          bindings: 256,
+          phraseTokens: 32,
+          transcriptWords: 10000,
+          timingDocumentBytes: 2097152,
+        },
+        timing:
+          'absolute project seconds with a ceiling to the first visible frame; audio words map from source time using sourceIn and constant playbackRate',
+        output: 'read-only resolution or review-required ordinary set-scene-keyframes operations',
+        limitations: [
+          'no automatic transcription, alignment, synthesis, fuzzy matching, or language-specific semantic matching',
+          'supplied word timestamps do not verify that words match the audio',
+          'audio stream offsets, reverse playback, and speed ramps are unsupported',
+          'visual Frame Proof removes audio; audible alignment must be checked in a mixed preview',
+        ],
+      },
       sceneRig: {
         available: true,
         schemaVersion: 1,

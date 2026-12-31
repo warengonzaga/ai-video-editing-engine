@@ -42,6 +42,7 @@ import { renderSceneProceduralSmoke } from '../test/fixtures/scene-procedural.mj
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
 import { renderSceneSamplingSmoke } from '../test/fixtures/scene-sampling.mjs';
 import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
+import { renderTimelineCuesSmoke } from '../test/fixtures/timeline-cues.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -101,6 +102,7 @@ try {
   await renderSceneContactsSmoke(root);
   await renderSceneCameraSmoke(root);
   await renderSceneSubjectsSmoke(root);
+  await renderTimelineCuesSmoke(root);
   await renderScenePostSmoke(root);
   await renderSceneSamplingSmoke(root);
   await renderSceneProceduralSmoke(root);
