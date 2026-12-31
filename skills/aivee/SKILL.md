@@ -334,6 +334,18 @@ screen-space shafts. Prefer opaque depth-writing geometry; glass and custom
 depth shaders have limited coverage. See the [Frame Proof guide](../../docs/frame-proof.md)
 for measured decoded-output comparisons and limits.
 
+An occurrence may also use `scene3d.sampling` with `set-scene-sampling` for
+deterministic shutter exposure and a 2× spatial resolve. Keep the no-op form
+(`temporalSamples: 1`, `shutterDegrees: 0`, `spatialScale: 1`) for the original
+single-draw path. Fractional scene seeks must be deterministic; declare
+source-time cuts, including authored cuts not represented by camera-path keys.
+Exposure narrows at cut and occurrence boundaries. Scene geometry observations
+remain nominal-time measurements; decoded proof stills measure the resolved
+image. Stateful or wall-clock animation, temporal feedback, and full-composition
+motion blur are unsupported. Review sampled and direct frames together. See
+[native scene usage](../../docs/usage.md#scene-post-processing-and-temporal-sampling)
+and the [Frame Proof guide](../../docs/frame-proof.md).
+
 For camera motion QA, add `sceneCamera` to the external Frame Proof options.
 Supply explicit limits for world speed, acceleration, jerk and angular speed;
 give intentional fast moves explicit replacement limits and a reason. The

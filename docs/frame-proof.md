@@ -268,6 +268,29 @@ neighbors. A transparent canvas area should still show the underlying timeline
 layer; alpha is not a guarantee of correctness for custom or translucent depth
 materials.
 
+## Deterministic scene sampling
+
+An occurrence may opt in to `scene3d.sampling` for bounded temporal exposure
+and 2× spatial resolve. Frame Proof, range replay, and export use the same
+native capture path. A no-op setting with one sample, zero shutter, and 1×
+scale keeps the legacy direct draw. Up to five temporal samples and 2× spatial
+scale are supported within a combined 12-sample and 256 MiB attachment budget.
+
+Exposure times come from the absolute rational project frame and are clamped
+to the occurrence and its shot. Source-time cuts and camera path cuts make the
+boundary frame a single incoming-shot draw. Geometry observations are recorded
+once at nominal frame time; decoded still hashes cover the resolved image.
+Authors must make `renderAt(sourceTimeSeconds)` deterministic for independent
+fractional seeks and declare every internal cut. Stateful simulation,
+wall-clock animation, temporal feedback, and motion blur across the whole
+timeline composition are outside this contract. The native renderer and
+untouched underlying alpha continue through the composition path.
+
+See [native scene usage](usage.md#scene-post-processing-and-temporal-sampling) for settings
+and the `set-scene-sampling` edit. Review both direct and sampled stills before
+using the effect; frame proof does not claim that sampled motion matches every
+hardware multisample implementation.
+
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project
 snapshot, captures a silent continuous PNG sequence with the draft profile,

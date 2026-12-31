@@ -59,7 +59,12 @@ export async function sampleSceneFrames(
   try {
     signal?.addEventListener('abort', closeOnAbort, { once: true });
     signal?.throwIfAborted();
-    const captureHtml = capture.script(timeline.project.width, timeline.project.height, sceneObservations);
+    const captureHtml = capture.script(
+      timeline.project.width,
+      timeline.project.height,
+      sceneObservations,
+      timeline.project.fps,
+    );
     capture.write('');
     const generatedTags = capture.bundleTag.matchAll(/src="([^"]+)"/g);
     const bundles = [...generatedTags]

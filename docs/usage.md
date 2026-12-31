@@ -2046,6 +2046,8 @@ returns the same evaluated pose used by rendering. `focusDistance` sets the
 camera focus plane. The scene image changes only when an occurrence explicitly
 enables `scene3d.post.depthOfField`.
 
+### Scene post-processing and temporal sampling
+
 For a motivated rim, keep a soft key and lower-intensity ambient fill, then add
 a restrained `directionalLight` behind and to one side of the subject. Aim that
 light toward the visible edge and tune its color and intensity in the authored
@@ -2086,6 +2088,44 @@ linear-luminance threshold from 0 to 1, intensity 0 to 0.5, and radius 1 to
 12 pixels. Shafts accept an sRGB `#RRGGBB` color, intensity 0 to 0.3, and
 screen-space length 0 to 1. Active post targets are capped at 16 million
 pixels per capture.
+
+For a deterministic short shutter or spatial resolve, use occurrence-local
+`scene3d.sampling`. The no-op form `{ "schemaVersion": 1,
+"temporalSamples": 1, "shutterDegrees": 0, "spatialScale": 1 }` retains the
+direct draw path. A 3-sample, half-frame exposure at double spatial resolution
+can be applied with `set-scene-sampling`:
+
+```json
+{
+  "type": "set-scene-sampling",
+  "trackId": "visuals",
+  "clipId": "product-shot",
+  "sampling": {
+    "schemaVersion": 1,
+    "temporalSamples": 3,
+    "shutterDegrees": 180,
+    "spatialScale": 2,
+    "cutTimesSeconds": [1.5]
+  }
+}
+```
+
+Choose temporal samples from 1, 3, or 5; shutter angle from 0 to 360 degrees;
+and spatial scale 1 or 2. One sample requires zero shutter. The product of
+sample count and scale squared is capped at 12. Cuts are sorted unique scene
+source times and combine with camera path keys marked `cut: true`. Exposure is
+clamped to each occurrence and shot interval, so exact cuts render once from
+the incoming shot and clip boundaries do not borrow neighboring media frames.
+`sampling: null` clears the setting. The capture bounds its combined sampling
+and post targets to 256 MiB and retains the 16-million-pixel post-target cap.
+
+The authored `renderAt` function must be a deterministic function of its source
+time and safe to call at fractional times in arbitrary order. Stateful
+simulations, wall-clock animation, temporal feedback, undeclared internal cuts,
+and full-composition motion blur are unsupported. Native geometry observations
+remain at the exact output-frame center; decoded PNG evidence measures the
+resolved exposure. See the [Frame Proof guide](frame-proof.md) for range and
+replay evidence.
 
 ```json
 {

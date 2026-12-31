@@ -39,6 +39,7 @@ import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs'
 import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
 import { renderScenePostSmoke } from '../test/fixtures/scene-post.mjs';
 import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
+import { renderSceneSamplingSmoke } from '../test/fixtures/scene-sampling.mjs';
 import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
@@ -100,6 +101,7 @@ try {
   await renderSceneCameraSmoke(root);
   await renderSceneSubjectsSmoke(root);
   await renderScenePostSmoke(root);
+  await renderSceneSamplingSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

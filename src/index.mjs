@@ -88,6 +88,12 @@ export { planSceneMotion } from './scene/motion.mjs';
 export { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from './scene/post.mjs';
 export { planSceneReach } from './scene/reach.mjs';
 export { resolveSceneRig, validateSceneRig } from './scene/rig.mjs';
+export {
+  SCENE_SAMPLING_LIMITS,
+  sceneSampleTimes,
+  sceneSamplingEnabled,
+  validateSceneSampling,
+} from './scene/sampling.mjs';
 export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';
 export { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 export { assembleEditedTimeline, renderEditedProject, renderEditedProjectAsync } from './timeline/assemble.mjs';
