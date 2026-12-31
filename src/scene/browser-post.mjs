@@ -177,12 +177,12 @@ export function createScenePost(THREE, renderer, width, height, settings) {
             : (settings.depthOfField?.focusDistance ?? camera.focus);
         if (settings.shafts) {
           camera.updateMatrixWorld(true);
-          const source = new THREE.Vector3(...settings.shafts.sourceWorld).project(camera);
-          uniforms.shaftSource.value.set((source.x + 1) * 0.5, (source.y + 1) * 0.5);
-          uniforms.shaftDepth.value = Math.max(
-            camera.near,
-            camera.position.distanceTo(new THREE.Vector3(...settings.shafts.sourceWorld)),
-          );
+          const worldSource = new THREE.Vector3(...settings.shafts.sourceWorld);
+          const source = worldSource.clone().project(camera);
+          if (source.z >= -1 && source.z <= 1) {
+            uniforms.shaftSource.value.set((source.x + 1) * 0.5, (source.y + 1) * 0.5);
+            uniforms.shaftDepth.value = Math.max(camera.near, -camera.worldToLocal(worldSource).z);
+          } else uniforms.shaftSource.value.set(-2, -2);
         }
         renderer.setRenderTarget(target);
         renderer.clear(true, true, true);

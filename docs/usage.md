@@ -2046,6 +2046,11 @@ returns the same evaluated pose used by rendering. `focusDistance` sets the
 camera focus plane. The scene image changes only when an occurrence explicitly
 enables `scene3d.post.depthOfField`.
 
+For a motivated rim, keep a soft key and lower-intensity ambient fill, then add
+a restrained `directionalLight` behind and to one side of the subject. Aim that
+light toward the visible edge and tune its color and intensity in the authored
+scene; this uses native material response and does not add a synthetic outline.
+
 Use the occurrence-local `set-scene-post` edit to enable depth effects without
 changing camera controls, keyframes, or sibling occurrences:
 
