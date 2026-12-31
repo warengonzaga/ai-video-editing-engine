@@ -168,6 +168,7 @@ export function createScenePost(THREE, renderer, width, height, settings) {
     render(scene, camera) {
       if (disposed) throw new Error('SCENE_POST_DISPOSED: post-processing target is no longer available.');
       const previousTarget = renderer.getRenderTarget();
+      const previousToneMapping = renderer.toneMapping;
       try {
         uniforms.nearPlane.value = camera.near;
         uniforms.farPlane.value = camera.far;
@@ -184,12 +185,15 @@ export function createScenePost(THREE, renderer, width, height, settings) {
             uniforms.shaftDepth.value = Math.max(camera.near, -camera.worldToLocal(worldSource).z);
           } else uniforms.shaftSource.value.set(-2, -2);
         }
+        renderer.toneMapping = THREE.NoToneMapping;
         renderer.setRenderTarget(target);
         renderer.clear(true, true, true);
         renderer.render(scene, camera);
         renderer.setRenderTarget(previousTarget);
+        renderer.toneMapping = previousToneMapping;
         renderer.render(postScene, postCamera);
       } finally {
+        renderer.toneMapping = previousToneMapping;
         renderer.setRenderTarget(previousTarget);
       }
     },
