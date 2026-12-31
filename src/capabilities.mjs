@@ -144,7 +144,16 @@ export function getEngineCapabilities(options = {}) {
         schemaVersion: 1,
         operation: 'set-scene-post',
         features: ['depth-of-field', 'contact-shading', 'depth-aware-bloom', 'screen-space-light-shafts'],
-        maxRadiusPx: 12,
+        limits: {
+          depthOfField: {
+            focusDistance: 'camera or positive finite world distance',
+            aperture: [0, 1],
+            maxRadiusPx: [0, 12],
+          },
+          contactShading: { intensity: [0, 0.6], radiusPx: [1, 12], maxDistance: '(0, 10]' },
+          bloom: { threshold: [0, 1], intensity: [0, 0.5], radiusPx: [1, 12] },
+          shafts: { intensity: [0, 0.3], length: [0, 1], color: '#RRGGBB' },
+        },
         maxTargetPixels: 16000000,
         target: 'one reusable RGBA8 color/depth target and one deterministic fullscreen shader pass',
         requirements: ['WebGL2', 'sampleable depth texture'],

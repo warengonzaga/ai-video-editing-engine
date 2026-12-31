@@ -2076,6 +2076,15 @@ geometry. Glass and custom depth materials have limited coverage. Bloom uses
 linear relative luminance; shafts are a screen-space approximation. See the
 [Frame Proof guide](frame-proof.md) for decoded-output comparisons.
 
+Settings require finite values. Depth of field accepts camera focus or a
+positive world distance, aperture from 0 to 1, and a radius from 0 to 12
+output pixels. Contact shading accepts intensity 0 to 0.6, radius 1 to 12
+pixels, and maximum distance above 0 through 10 world units. Bloom accepts a
+linear-luminance threshold from 0 to 1, intensity 0 to 0.5, and radius 1 to
+12 pixels. Shafts accept an sRGB `#RRGGBB` color, intensity 0 to 0.3, and
+screen-space length 0 to 1. Active post targets are capped at 16 million
+pixels per capture.
+
 ```json
 {
   "type": "set-scene-keyframes",
