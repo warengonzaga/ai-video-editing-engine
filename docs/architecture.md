@@ -507,6 +507,17 @@ target allocation is limited to 16 million pixels per capture. Transparent
 materials, custom depth shaders, and intersecting translucent geometry have
 limited depth coverage.
 
+Optional occurrence-local `scene3d.sampling` adds deterministic temporal
+exposure and 2× spatial resolve inside the same frame source. It evaluates
+authored scene time at absolute rational-frame sample positions, clamps the
+exposure to the occurrence and declared/camera-path cut boundaries, then
+resolves premultiplied linear RGBA once. The no-op configuration retains the
+legacy single draw. Sampled geometry checks remain at nominal frame time while
+decoded PNG proof observes the resolved result. This requires fractional-time
+deterministic `renderAt` behavior; stateful animation, temporal feedback,
+wall-clock effects and full-composition motion blur are unsupported. Combined
+sample and post attachments are bounded at 256 MiB per capture document.
+
 `src/scene/motion.mjs` compiles bounded absolute-frame idle, alternating walk
 and run, root-turn, two-link reach/hold, pose, and gesture requests into ordinary scene keyframe
 operations. It uses shared analytic two-link math, derives lengths from rig

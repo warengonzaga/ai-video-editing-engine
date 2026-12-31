@@ -332,7 +332,9 @@ function validateReviewPlan(plan) {
   if (
     (plan.baseSceneSha256 !== undefined ||
       plan.resultSceneSha256 !== undefined ||
-      plan.operations.some((operation) => ['set-scene-keyframes', 'set-scene-post'].includes(operation?.type))) &&
+      plan.operations.some((operation) =>
+        ['set-scene-keyframes', 'set-scene-post', 'set-scene-sampling'].includes(operation?.type),
+      )) &&
     ![plan.baseSceneSha256, plan.resultSceneSha256].every(
       (digest) => typeof digest === 'string' && /^[a-f0-9]{64}$/.test(digest),
     )

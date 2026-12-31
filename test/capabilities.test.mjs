@@ -17,6 +17,7 @@ test('reports versioned runtime, tools, encoder and filter capabilities', () => 
   assert.equal(typeof capabilities.media.sfxMix.available, 'boolean');
   assert.equal(capabilities.media.sfxMix.outputs.includes('wav'), true);
   assert.equal(capabilities.media.scenePost.operation, 'set-scene-post');
+  assert.equal(capabilities.media.sceneSampling.operation, 'set-scene-sampling');
   assert.equal(capabilities.media.scenePost.maxTargetPixels, 16_000_000);
   assert.deepEqual(capabilities.media.scenePost.limits.bloom.intensity, [0, 0.5]);
   assert.deepEqual(capabilities.media.scenePost.limits.shafts.intensity, [0, 0.3]);

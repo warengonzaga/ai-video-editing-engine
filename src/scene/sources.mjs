@@ -7,6 +7,7 @@ import { validateSceneChannels, validateSceneControls, validateSceneKeyframes } 
 import { validateSceneModels } from './model-bindings.mjs';
 import { validateScenePost } from './post.mjs';
 import { resolveSceneRig, validateSceneRig } from './rig.mjs';
+import { validateSceneSampling } from './sampling.mjs';
 
 const require = createRequire(import.meta.url);
 export const threeRuntime = require('./vendor/three-r180.json');
@@ -92,11 +93,11 @@ export function validateSceneInstance(instance, label) {
   if (
     !isRecord(instance) ||
     Object.keys(instance).some(
-      (key) => !['source', 'parameters', 'assets', 'animations', 'keyframes', 'post'].includes(key),
+      (key) => !['source', 'parameters', 'assets', 'animations', 'keyframes', 'post', 'sampling'].includes(key),
     )
   )
     throw new TypeError(
-      `${label} scene3d must contain source and may define parameters, assets, animations, and keyframes.`,
+      `${label} scene3d must contain source and may define parameters, assets, animations, keyframes, post, and sampling.`,
     );
   if (!isLocalScenePath(instance.source) || !instance.source.endsWith('.json'))
     throw new TypeError(`${label} scene3d source must be a project-relative JSON path.`);
@@ -104,6 +105,7 @@ export function validateSceneInstance(instance, label) {
   validateSceneModels(instance, label);
   if (instance.keyframes !== undefined) validateSceneKeyframes(instance.keyframes, label);
   if (instance.post !== undefined) validateScenePost(instance.post, `${label} scene3d.post`);
+  if (instance.sampling !== undefined) validateSceneSampling(instance.sampling, `${label} scene3d.sampling`);
 }
 
 export function validateParameterOverrides(parameters, label) {

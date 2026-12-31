@@ -1,5 +1,13 @@
 // This function is serialized into the browser capture document; keep it self-contained.
-export function createScenePost(THREE, renderer, width, height, settings) {
+export function createScenePost(
+  THREE,
+  renderer,
+  width,
+  height,
+  settings,
+  logicalWidth = width,
+  logicalHeight = height,
+) {
   if (width * height > 16_000_000)
     throw new Error('SCENE_POST_TARGET_LIMIT: the post target exceeds 16 million pixels.');
   const gl = renderer.getContext();
@@ -29,7 +37,7 @@ export function createScenePost(THREE, renderer, width, height, settings) {
     const uniforms = {
       colorMap: { value: target.texture },
       depthMap: { value: target.depthTexture },
-      resolution: { value: new THREE.Vector2(width, height) },
+      resolution: { value: new THREE.Vector2(logicalWidth, logicalHeight) },
       nearPlane: { value: 0.1 },
       farPlane: { value: 1000 },
       focusDistance: { value: 4 },

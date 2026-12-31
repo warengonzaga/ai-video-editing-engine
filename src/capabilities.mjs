@@ -164,6 +164,26 @@ export function getEngineCapabilities(options = {}) {
           'RGBA8 target limits highlight precision and effect range',
         ],
       },
+      sceneSampling: {
+        available: true,
+        schemaVersion: 1,
+        operation: 'set-scene-sampling',
+        settings: {
+          temporalSamples: [1, 3, 5],
+          shutterDegrees: [0, 360],
+          spatialScale: [1, 2],
+          maxCuts: 64,
+          maxCombinedSamples: 12,
+          maxAttachmentBytes: 268435456,
+        },
+        timing: 'absolute project frame and rational project rate; source-time cuts are right-continuous',
+        eligible: 'authored renderAt must be deterministic for independent fractional source-time evaluation',
+        limitations: [
+          'motion blur is limited to the selected native scene occurrence, not the full composition',
+          'stateful simulation, temporal feedback, wall-clock animation, and undeclared internal cuts are unsupported',
+          'exposure narrows at occurrence and declared shot boundaries',
+        ],
+      },
       sceneMotionPlanning: {
         available: true,
         operation: 'timeline plan-motion',

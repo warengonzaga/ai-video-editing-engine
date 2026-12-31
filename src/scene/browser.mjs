@@ -8,14 +8,24 @@ export function registerScenes(
   sampleCameraPath,
   createBrowserRig,
   createScenePost,
+  createSceneSampling,
+  sceneSampleTimes,
 ) {
   const { modules, instances, width, height, threeRevision, models } = config;
   const runtime = window.__hyperframes;
   const THREE = window.AIVEE_THREE;
   const imports = new Map();
   const activePostInstances = instances.filter((instance) => instance.post);
-  if (activePostInstances.length * width * height > 16_000_000)
-    throw new Error('SCENE_POST_TARGET_LIMIT: combined post targets exceed 16 million capture pixels.');
+  const scaledPixels = (instance) => width * height * (instance.sampling?.spatialScale ?? 1) ** 2;
+  if (activePostInstances.reduce((total, instance) => total + scaledPixels(instance), 0) > 16_000_000)
+    throw new Error('SCENE_POST_TARGET_LIMIT: combined scaled post targets exceed 16 million pixels.');
+  const estimatedBytes = instances.reduce((total, instance) => {
+    const pixels = scaledPixels(instance);
+    const samples = instance.sampling ? instance.sampling.temporalSamples : 0;
+    return total + pixels * 8 * (samples + (instance.post ? 1 : 0));
+  }, 0);
+  if (estimatedBytes > 256 * 1024 * 1024)
+    throw new Error('SCENE_SAMPLING_MEMORY_LIMIT: scene sampling and post targets exceed 256 MiB.');
 
   function importScene(index) {
     if (!imports.has(index)) {
@@ -42,6 +52,7 @@ export function registerScenes(
     let controls;
     let browserRig;
     let post;
+    let sampling;
     let disposed = false;
     const blockerTransformState = new Map();
 
@@ -60,7 +71,18 @@ export function registerScenes(
         renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true });
         renderer.setClearColor(0, 0);
         renderer.setSize(width, height, false);
-        if (instance.post && createScenePost) post = createScenePost(THREE, renderer, width, height, instance.post);
+        const scale = instance.sampling?.spatialScale ?? 1;
+        if (instance.post && createScenePost)
+          post = createScenePost(THREE, renderer, width * scale, height * scale, instance.post, width, height);
+        if (instance.sampling && createSceneSampling)
+          sampling = createSceneSampling(
+            THREE,
+            renderer,
+            width,
+            height,
+            instance.sampling,
+            instance.sampling.temporalSamples,
+          );
         if (instance.bindings) {
           sceneModels = createBrowserModels(THREE, models, instance.bindings, instance.animations);
           await sceneModels.ready;
@@ -104,6 +126,7 @@ export function registerScenes(
           throw new TypeError('createScene must return renderAt and dispose functions.');
       } catch (error) {
         post?.dispose();
+        sampling?.dispose();
         sceneModels?.dispose();
         if (disposed) return;
         checkContext();
@@ -117,17 +140,34 @@ export function registerScenes(
       async render(sourceTime, signal) {
         checkContext();
         try {
-          controls.restore();
-          sceneModels?.seek(sourceTime);
-          await authored.renderAt(sourceTime, signal);
-          browserRig?.assertIntegrity(true);
+          const drawAt = async (time) => {
+            controls.restore();
+            sceneModels?.seek(time);
+            await authored.renderAt(time, signal);
+            browserRig?.assertIntegrity(true);
+            if (signal.aborted) return false;
+            checkContext();
+            controls.apply(time);
+            browserRig?.assertIntegrity();
+            if (post) post.render(scene, camera);
+            else renderer.render(scene, camera);
+            checkContext();
+            return true;
+          };
+          const times = instance.sampling
+            ? sceneSampleTimes(
+                sourceTime,
+                instance.timelineStart,
+                instance.animationSourceOffset,
+                instance.durationSeconds,
+                config.fps,
+                instance.sampling,
+                instance.cameraCuts,
+              )
+            : [sourceTime];
+          if (sampling) await sampling.render(times, (_index, time) => drawAt(time));
+          else await drawAt(sourceTime);
           if (signal.aborted) return;
-          checkContext();
-          controls.apply(sourceTime);
-          browserRig?.assertIntegrity();
-          if (post) post.render(scene, camera);
-          else renderer.render(scene, camera);
-          checkContext();
           const observation = config.sceneObservations?.[instance.id];
           if (observation) {
             scene.updateMatrixWorld(true);
@@ -267,6 +307,7 @@ export function registerScenes(
           authored?.dispose?.();
         } finally {
           post?.dispose();
+          sampling?.dispose();
           sceneModels?.dispose();
           scene?.clear();
           renderer?.dispose();
