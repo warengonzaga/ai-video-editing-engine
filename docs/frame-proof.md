@@ -238,10 +238,30 @@ the camera path or choose an explicitly justified move interval. Raising a
 limit solely to suppress a reported issue hides the evidence.
 
 Camera path authoring is documented in [native scene usage](usage.md#scene-controls-and-keyframes).
-`focusDistance` is captured as camera state for future use; it does not enable
-depth-of-field rendering. Motion diagnostics do not establish subject
+`focusDistance` is captured as camera state and drives depth of field only when
+the selected occurrence has explicit `scene3d.post.depthOfField` settings.
+Motion diagnostics do not establish subject
 visibility, composition quality or decoded-pixel framing, and do not include
 an automatic smoothing or collision solver.
+
+## Native scene post-processing
+
+An occurrence can opt in to one native Three.js color/depth target and a
+deterministic fullscreen pass with `scene3d.post`. It supports bounded depth
+of field, short-range screen-space contact shading, depth-aware bloom, and
+screen-space light shafts from an authored world point. With no active effect
+or with `post: null`, capture uses the existing direct `renderer.render`
+path. Camera `focusDistance` alone does not change the image.
+
+Use `set-scene-post` through `editTimeline` and inspect its revision-bound
+review plan before applying. Frame Proof can compare disabled and enabled
+renders with `sceneSubjects`; those measurements are decoded PNG evidence.
+Depth effects are strongest on opaque depth-writing geometry and authored
+cutouts. Glass, custom depth shaders, intersecting translucent layers and
+physical volumetric behavior are not established by this pass. Targets are
+RGBA8 with a 16-million-pixel ceiling per capture; Bloom and shafts are
+screen-space approximations. See [native scene usage](usage.md#scene-controls-and-keyframes)
+for the request example and setting bounds.
 
 The project duration must align to whole frames. Each revision is limited to
 300 frames and 250 million capture pixels. The command takes a local project

@@ -139,6 +139,22 @@ export function getEngineCapabilities(options = {}) {
         controls: 'existing object quaternion controls; non-root offsets and unit scales are fixed',
         limitations: ['no skinned GLB retargeting', 'no general inverse kinematics'],
       },
+      scenePost: {
+        available: true,
+        schemaVersion: 1,
+        operation: 'set-scene-post',
+        features: ['depth-of-field', 'contact-shading', 'depth-aware-bloom', 'screen-space-light-shafts'],
+        maxRadiusPx: 12,
+        maxTargetPixels: 16000000,
+        target: 'one reusable RGBA8 color/depth target and one deterministic fullscreen shader pass',
+        requirements: ['WebGL2', 'sampleable depth texture'],
+        limitations: [
+          'depth effects are most reliable on opaque depth-writing geometry and authored cutouts',
+          'transparent glass, custom depth shaders and intersecting translucent layers have limited depth coverage',
+          'screen-space contact shading and shafts are approximations, not physical lighting',
+          'RGBA8 target limits highlight precision and effect range',
+        ],
+      },
       sceneMotionPlanning: {
         available: true,
         operation: 'timeline plan-motion',
@@ -162,7 +178,7 @@ export function getEngineCapabilities(options = {}) {
         timing: 'absolute scene source seconds',
         interpolation: 'shot-local shape-preserving cubic Hermite; two-key segments are linear',
         cuts: 'explicit path key cut flag',
-        focusDistance: 'recorded on the native camera; no depth-of-field effect',
+        focusDistance: 'native camera focus used by opt-in scene3d.post.depthOfField',
       },
       assetIngest: {
         available: ffmpeg.available && ffprobe.available,
@@ -496,7 +512,7 @@ export function getEngineCapabilities(options = {}) {
           metrics: ['world speed', 'world acceleration', 'world jerk', 'angular speed'],
           cutHandling: 'explicit authored path cuts or proof annotations reset derivative history',
           limitations: [
-            'focus distance is recorded; depth-of-field rendering is not provided',
+            'depth-of-field requires explicit scene3d.post configuration; camera focus alone leaves rendering unchanged',
             'motion metrics do not infer artistic intent or camera subject framing',
             'authored scene code executes in the configured proof browser',
           ],

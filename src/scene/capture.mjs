@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import { probeWebgl, registerScenes } from './browser.mjs';
 import { createSceneControls } from './browser-controls.mjs';
 import { createBrowserModels } from './browser-models.mjs';
+import { createScenePost } from './browser-post.mjs';
 import { createBrowserRig } from './browser-rig.mjs';
 import { sampleCameraPath } from './camera-path.mjs';
 import { sampleSceneChannel } from './controls.mjs';
 import { readTimelineModels } from './model-bindings.mjs';
+import { scenePostEnabled } from './post.mjs';
 import { resolveSceneRig } from './rig.mjs';
 import { readTimelineScenes, resolveSceneParameters, sceneError, threeRuntime } from './sources.mjs';
 
@@ -34,6 +36,7 @@ const browserBootstrap = registerScenes.toString();
 const modelBootstrap = createBrowserModels.toString();
 const controlsBootstrap = createSceneControls.toString();
 const rigBootstrap = createBrowserRig.toString();
+const postBootstrap = createScenePost.toString();
 const samplerBootstrap = sampleSceneChannel.toString();
 const cameraPathSamplerBootstrap = sampleCameraPath.toString();
 const adapterSha256 = createHash('sha256')
@@ -41,6 +44,7 @@ const adapterSha256 = createHash('sha256')
   .update(probeWebgl.toString())
   .update(controlsBootstrap)
   .update(rigBootstrap)
+  .update(postBootstrap)
   .update(samplerBootstrap)
   .update(cameraPathSamplerBootstrap)
   .digest('hex');
@@ -118,7 +122,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
           inSeconds: wipeIn?.durationSeconds,
           outSeconds: wipeOut?.durationSeconds,
         };
-      const { assets, animations = [], keyframes } = clip.scene3d;
+      const { assets, animations = [], keyframes, post } = clip.scene3d;
       const { parameters, controls } = modules[module].descriptor;
       instances.push({
         id,
@@ -135,6 +139,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
           : undefined,
         controls,
         keyframes,
+        post: scenePostEnabled(post) ? post : undefined,
         ...(assets && Object.keys(assets).length
           ? {
               bindings: Object.fromEntries(
@@ -167,7 +172,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
         ...(sceneObservations ? { sceneObservations } : {}),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap},${rigBootstrap});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap},${rigBootstrap},${postBootstrap});</script>`;
     },
     write(html) {
       for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {

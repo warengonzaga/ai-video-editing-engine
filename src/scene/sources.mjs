@@ -5,6 +5,7 @@ import { join, posix, resolve } from 'node:path';
 import { isProjectRelativePath, resolveProjectSource } from '../project/composition-sources.mjs';
 import { validateSceneChannels, validateSceneControls, validateSceneKeyframes } from './controls.mjs';
 import { validateSceneModels } from './model-bindings.mjs';
+import { validateScenePost } from './post.mjs';
 import { resolveSceneRig, validateSceneRig } from './rig.mjs';
 
 const require = createRequire(import.meta.url);
@@ -90,7 +91,9 @@ export function validateScene3d(projectPath, id) {
 export function validateSceneInstance(instance, label) {
   if (
     !isRecord(instance) ||
-    Object.keys(instance).some((key) => !['source', 'parameters', 'assets', 'animations', 'keyframes'].includes(key))
+    Object.keys(instance).some(
+      (key) => !['source', 'parameters', 'assets', 'animations', 'keyframes', 'post'].includes(key),
+    )
   )
     throw new TypeError(
       `${label} scene3d must contain source and may define parameters, assets, animations, and keyframes.`,
@@ -100,6 +103,7 @@ export function validateSceneInstance(instance, label) {
   if (instance.parameters !== undefined) validateParameterOverrides(instance.parameters, label);
   validateSceneModels(instance, label);
   if (instance.keyframes !== undefined) validateSceneKeyframes(instance.keyframes, label);
+  if (instance.post !== undefined) validateScenePost(instance.post, `${label} scene3d.post`);
 }
 
 export function validateParameterOverrides(parameters, label) {

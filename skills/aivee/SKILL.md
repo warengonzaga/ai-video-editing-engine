@@ -322,8 +322,17 @@ poses, a first key at source time zero, and explicit `cut: true` keys for shot
 boundaries. Roll is continuous degrees around the local optical axis; 350 to
 370 degrees is a 20 degree turn. The shot-local shape-preserving cubic
 interpolator smooths velocity at ordinary knots, but not acceleration or jerk.
-`focusDistance` is recorded but does not enable depth-of-field. Inspect the
+`focusDistance` is recorded and can drive depth of field only when the scene
+occurrence explicitly enables `scene3d.post.depthOfField`. Inspect the
 evaluated `path` value at the exact source time before capture.
+
+Native scene post effects are occurrence-local `scene3d.post` settings edited
+with `set-scene-post`. Review and apply its revision-bound plan. Disabled or
+all-zero effects preserve direct rendering. The bounded deterministic pass
+supports depth of field, contact shading, depth-aware bloom, and authored
+screen-space shafts. Prefer opaque depth-writing geometry; glass and custom
+depth shaders have limited coverage. See the [Frame Proof guide](../../docs/frame-proof.md)
+for measured decoded-output comparisons and limits.
 
 For camera motion QA, add `sceneCamera` to the external Frame Proof options.
 Supply explicit limits for world speed, acceleration, jerk and angular speed;

@@ -332,10 +332,10 @@ function validateReviewPlan(plan) {
   if (
     (plan.baseSceneSha256 !== undefined ||
       plan.resultSceneSha256 !== undefined ||
-      plan.operations.some((operation) => operation?.type === 'set-scene-keyframes')) &&
+      plan.operations.some((operation) => ['set-scene-keyframes', 'set-scene-post'].includes(operation?.type))) &&
     ![plan.baseSceneSha256, plan.resultSceneSha256].every(
       (digest) => typeof digest === 'string' && /^[a-f0-9]{64}$/.test(digest),
     )
   )
-    throw new TypeError('A scene keyframe review plan requires base and result scene revision SHA-256 digests.');
+    throw new TypeError('A scene review plan requires base and result scene revision SHA-256 digests.');
 }
