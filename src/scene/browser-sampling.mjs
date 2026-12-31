@@ -51,7 +51,7 @@ export function createSceneSampling(THREE, renderer, width, height, settings, sa
         void main() {
           vec4 total = vec4(0.0);
           for (int y = 0; y < ${scale}; y++) for (int x = 0; x < ${scale}; x++) {
-            vec2 offset = ${scale === 2 ? '(vec2(float(x), float(y)) - vec2(0.5)) * 0.5 / sourceResolution' : 'vec2(0.0)'};
+            vec2 offset = ${scale === 2 ? '(vec2(float(x), float(y)) - vec2(0.5)) / sourceResolution' : 'vec2(0.0)'};
             vec2 uv = vUv + offset;
 ${average}
           }
