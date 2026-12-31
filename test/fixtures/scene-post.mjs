@@ -11,6 +11,7 @@ import {
   previewTimelineEdit,
 } from '../../src/index.mjs';
 import { frameToSeconds } from '../../src/media/frame-time.mjs';
+import { decodePngRgba } from '../../src/render/incremental-store.mjs';
 
 const sceneSource = `
 export function createScene({ THREE, scene }) {
@@ -179,5 +180,18 @@ export async function renderScenePostSmoke(root) {
     assert.ok(enabled.after.replay.every(({ matches }) => matches));
     assert.ok(enabled.after.contactSheet);
     assert.ok(enabled.passed);
+    const directPixels = decodePngRgba(
+      readFileSync(join(root, `scene-post-direct-${suffix}`, 'after-frame-000008.png')),
+    );
+    const enabledPixels = decodePngRgba(
+      readFileSync(join(root, `scene-post-enabled-${suffix}`, 'after-frame-000008.png')),
+    );
+    const corner = 0;
+    assert.ok(
+      Math.max(
+        ...[0, 1, 2].map((channel) => Math.abs(directPixels[corner + channel] - enabledPixels[corner + channel])),
+      ) <= 6,
+      `Expected effects to avoid broad tint at the far background corner at ${fps} fps.`,
+    );
   }
 }

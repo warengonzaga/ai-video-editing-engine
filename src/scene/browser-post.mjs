@@ -144,7 +144,8 @@ export function createScenePost(THREE, renderer, width, height, settings) {
             float expectedDepth = mix(centerDepth, shaftDepth, t);
             if (sampleDepth + max(0.02, expectedDepth * 0.01) >= expectedDepth) visibility += 1.0;
           }
-          color += shaftColor * shaftIntensity * (visibility / 8.0) * center.a;
+          float radialFalloff = exp(-distance(vUv, shaftSource) * 8.0);
+          color += shaftColor * shaftIntensity * (visibility / 8.0) * radialFalloff * center.a;
         }
         gl_FragColor = vec4(color, center.a);
         #include <tonemapping_fragment>
