@@ -46,13 +46,12 @@ export function createSceneSampling(THREE, renderer, width, height, settings, sa
         uniform vec2 sourceResolution;
         varying vec2 vUv;
         vec4 samplePixel(sampler2D image, vec2 uv) {
-          vec4 value = texture2D(image, clamp(uv, vec2(0.0), vec2(1.0)));
-          return vec4(value.rgb * value.a, value.a);
+          return texture2D(image, clamp(uv, vec2(0.0), vec2(1.0)));
         }
         void main() {
           vec4 total = vec4(0.0);
           for (int y = 0; y < ${scale}; y++) for (int x = 0; x < ${scale}; x++) {
-            vec2 offset = ${scale === 2 ? '(vec2(float(x), float(y)) - vec2(0.5)) / sourceResolution' : 'vec2(0.0)'};
+            vec2 offset = ${scale === 2 ? '(vec2(float(x), float(y)) - vec2(0.5)) * 0.5 / sourceResolution' : 'vec2(0.0)'};
             vec2 uv = vUv + offset;
 ${average}
           }
@@ -61,6 +60,7 @@ ${average}
           gl_FragColor = vec4(rgb, total.a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          gl_FragColor.rgb *= gl_FragColor.a;
         }
       `,
       depthTest: false,

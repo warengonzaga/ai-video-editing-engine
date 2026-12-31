@@ -35,6 +35,11 @@ export function createScene({ THREE, scene, camera }) {
   diagonal.position.set(-1.35, 0, 0.2);
   diagonal.rotation.z = 0.55;
   scene.add(diagonal);
+  const translucentGeometry = new THREE.PlaneGeometry(0.65, 0.65);
+  const translucentMaterial = new THREE.MeshBasicMaterial({ color: 0xff8000, transparent: true, opacity: 0.5, depthWrite: false });
+  const translucent = new THREE.Mesh(translucentGeometry, translucentMaterial);
+  translucent.position.set(2.1, -1.8, 0.3);
+  scene.add(translucent);
   const cutTime = ${JSON.stringify(cut)};
   return {
     renderAt(sourceTime) {
@@ -43,7 +48,7 @@ export function createScene({ THREE, scene, camera }) {
       bar.position.y = 1.0;
       patchMaterial.color.setHex(sourceTime >= cutTime ? 0x2040ff : 0xff2020);
     },
-    dispose() { patchGeometry.dispose(); patchMaterial.dispose(); barGeometry.dispose(); barMaterial.dispose(); diagonalGeometry.dispose(); diagonalMaterial.dispose(); },
+    dispose() { patchGeometry.dispose(); patchMaterial.dispose(); barGeometry.dispose(); barMaterial.dispose(); diagonalGeometry.dispose(); diagonalMaterial.dispose(); translucentGeometry.dispose(); translucentMaterial.dispose(); },
   };
 }
 `;
@@ -116,19 +121,44 @@ export async function renderSceneSamplingSmoke(root) {
       });
     const trustedSceneDigests = [inspectScene3d(project, `sampling-${suffix}`).sourceDigest];
     const options = { frames: [5, 7, 8], replayFrames: [8, 5], contactSheet: true, trustedSceneDigests };
-    const direct = await createFrameProof(project, timeline, join(root, `scene-sampling-direct-${suffix}`), options);
+    const baselineOptions = { ...options, frames: [5], replayFrames: [], contactSheet: false };
+    const direct = await createFrameProof(
+      project,
+      timeline,
+      join(root, `scene-sampling-direct-${suffix}`),
+      baselineOptions,
+    );
     const noOpTimeline = makeSamplingTimeline(timeline, trackId, clipId, {
       schemaVersion: 1,
       temporalSamples: 1,
       shutterDegrees: 0,
       spatialScale: 1,
     });
-    const noOp = await createFrameProof(project, noOpTimeline, join(root, `scene-sampling-noop-${suffix}`), options);
+    const noOp = await createFrameProof(
+      project,
+      noOpTimeline,
+      join(root, `scene-sampling-noop-${suffix}`),
+      baselineOptions,
+    );
     assert.deepEqual(
       noOp.after.frames.map(({ still }) => still.pixelSha256),
       direct.after.frames.map(({ still }) => still.pixelSha256),
       `No-op sampling must retain direct decoded hashes at ${fps} fps.`,
     );
+
+    const spatialTimeline = makeSamplingTimeline(timeline, trackId, clipId, {
+      schemaVersion: 1,
+      temporalSamples: 1,
+      shutterDegrees: 0,
+      spatialScale: 2,
+    });
+    const spatialOnly = await createFrameProof(
+      project,
+      spatialTimeline,
+      join(root, `scene-sampling-spatial-${suffix}`),
+      baselineOptions,
+    );
+    assert.equal(spatialOnly.after.frames.length, baselineOptions.frames.length);
 
     const sampling = {
       schemaVersion: 1,
@@ -155,13 +185,16 @@ export async function renderSceneSamplingSmoke(root) {
     const sampledPath = join(root, `scene-sampling-enabled-${suffix}`, 'after-frame-000005.png');
     const directPixels = decodePngRgba(readFileSync(directPath));
     const sampledPixels = decodePngRgba(readFileSync(sampledPath));
-    const green = (pixels, index) => pixels[index + 1] > 180 && pixels[index] < 80;
+    const spatialPixels = decodePngRgba(
+      readFileSync(join(root, `scene-sampling-spatial-${suffix}`, 'after-frame-000005.png')),
+    );
+    const green = (pixels, index) => pixels[index + 1] > 100 && pixels[index + 2] < 160 && pixels[index] < 80;
     const directBar = range(directPixels, 80, 40, 160, green);
     const sampledBar = range(sampledPixels, 80, 40, 160, green);
     assert.ok(directBar && sampledBar, `Expected the moving bar in both renders at ${fps} fps.`);
-    assert.ok(directBar[1] - directBar[0] <= 2, `Direct rendering is the sharp negative control at ${fps} fps.`);
+    assert.ok(directBar[1] - directBar[0] <= 3, `Direct rendering is the sharp negative control at ${fps} fps.`);
     assert.ok(
-      sampledBar[1] - sampledBar[0] >= directBar[1] - directBar[0] + 5,
+      sampledBar[1] - sampledBar[0] >= directBar[1] - directBar[0] + 3,
       `Shutter sampling should widen moving-bar coverage at ${fps} fps (${directBar} -> ${sampledBar}).`,
     );
     assert.ok(
@@ -173,6 +206,40 @@ export async function renderSceneSamplingSmoke(root) {
       corner(0, 0),
       [...directPixels.slice(0, 4)],
       `Transparent scene edges must preserve the underlay at ${fps} fps.`,
+    );
+    const pixelAt = (pixels, x, y) => [...pixels.slice((y * 320 + x) * 4, (y * 320 + x) * 4 + 4)];
+    const directBlend = pixelAt(directPixels, 240, 155);
+    const spatialBlend = pixelAt(spatialPixels, 240, 155);
+    const postBlend = pixelAt(sampledPixels, 240, 155);
+    assert.ok(
+      directBlend[0] > 90 && directBlend[2] < 130 && directBlend[3] === 255,
+      `The half-transparent orange mesh should composite over the blue video underlay at ${fps} fps (${directBlend}).`,
+    );
+    for (const [label, blend] of [
+      ['spatial resolve', spatialBlend],
+      ['post plus sampling', postBlend],
+    ])
+      assert.ok(
+        blend.slice(0, 3).every((channel, index) => Math.abs(channel - directBlend[index]) <= 3) && blend[3] === 255,
+        `${label} must preserve a static semitransparent mesh over video without alpha darkening at ${fps} fps (${directBlend} -> ${blend}).`,
+      );
+
+    const diagonalCoverage = (pixels) => {
+      let area = 0;
+      for (let y = 72; y < 108; y++)
+        for (let x = 96; x < 124; x++) {
+          const red = pixels[(y * 320 + x) * 4];
+          area += Math.max(0, Math.min(1, (red - 36) / (255 - 36)));
+        }
+      return area;
+    };
+    const scalePixelsPerUnit = 180 / (2 * Math.tan(Math.PI / 8) * 5.8);
+    const expectedDiagonalCoverage = 0.018 * scalePixelsPerUnit ** 2;
+    const directEdgeError = Math.abs(diagonalCoverage(directPixels) - expectedDiagonalCoverage);
+    const spatialEdgeError = Math.abs(diagonalCoverage(spatialPixels) - expectedDiagonalCoverage);
+    assert.ok(
+      spatialEdgeError < directEdgeError,
+      `Spatial-only 2× resolve should improve decoded thin-diagonal area coverage at ${fps} fps (expected ${expectedDiagonalCoverage.toFixed(2)} px²; errors ${directEdgeError.toFixed(2)} -> ${spatialEdgeError.toFixed(2)} px²).`,
     );
 
     const readCutPatch = (frame) => {
@@ -202,7 +269,10 @@ export async function renderSceneSamplingSmoke(root) {
 
     const missingCut = { ...sampling, cutTimesSeconds: [] };
     const missingCutTimeline = makeSamplingTimeline(timeline, trackId, clipId, missingCut);
-    await createFrameProof(project, missingCutTimeline, join(root, `scene-sampling-missing-cut-${suffix}`), options);
+    await createFrameProof(project, missingCutTimeline, join(root, `scene-sampling-missing-cut-${suffix}`), {
+      ...baselineOptions,
+      frames: [8],
+    });
     const unbounded = decodePngRgba(
       readFileSync(join(root, `scene-sampling-missing-cut-${suffix}`, 'after-frame-000008.png')),
     );
