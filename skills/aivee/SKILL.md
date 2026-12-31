@@ -470,6 +470,8 @@ The resolver maps a cue to the first visible project frame using a ceiling;
 for forward audio it accounts for source inpoint and constant playback rate.
 Reverse playback, speed ramps, nonzero stream start offsets, and out-of-trim
 word timings are unsupported. A supplied transcript is timing metadata, not
-proof that its words match the recording. Frame Proof verifies visual timing
-and decoded frame consistency but excludes audio. Inspect a mixed preview
+proof that its words match the recording. This workflow does not transcribe,
+force-align, or synthesize speech, and supplied timings do not establish that
+the recording contains those words. Frame Proof verifies visual timing and
+decoded frame consistency but excludes audio. Inspect a mixed preview
 separately for audible synchronization. See the [cue usage guide](../../docs/usage.md#semantic-shot-and-narration-cue-anchors).

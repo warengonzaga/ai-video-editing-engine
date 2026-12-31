@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   applyTimelineReviewPlan,
   createFrameProof,
@@ -18,6 +20,9 @@ import {
 import { frameToSeconds } from '../../src/media/frame-time.mjs';
 
 const pose = (x) => ({ position: [x, 0, 4], lookAt: [x, 0, 0], fov: 45, focusDistance: 4, rollDegrees: 0 });
+// Original offline libflite test speech. The three utterances were concatenated
+// at 48 kHz with 0.667 s pre-roll and 0.08 s word gaps. Transcript edges use
+// those exact PCM sample boundaries; this fixture checks cue timing, not ASR.
 const entry = `
 export function createScene({ THREE, scene, bindControl }) {
   const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.5), new THREE.MeshBasicMaterial({ color: 0x284c66 }));
@@ -48,37 +53,11 @@ export function createScene({ THREE, scene, bindControl }) {
 }
 `;
 
-function makePulseWav() {
-  const sampleRate = 48_000;
-  const durationSeconds = 1.5;
-  const samples = Math.round(sampleRate * durationSeconds);
-  const wav = Buffer.alloc(44 + samples * 2);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(36 + samples * 2, 4);
-  wav.write('WAVEfmt ', 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(sampleRate, 24);
-  wav.writeUInt32LE(sampleRate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write('data', 36);
-  wav.writeUInt32LE(samples * 2, 40);
-  for (let index = 0; index < samples; index++) {
-    const time = index / sampleRate;
-    const active = time >= 0.667 && time < 0.72;
-    const sample = active ? Math.sin(2 * Math.PI * 880 * (time - 0.667)) * 0.48 : 0;
-    wav.writeInt16LE(Math.round(sample * 32767), 44 + index * 2);
-  }
-  return wav;
-}
-
 function readTimeline(projectPath) {
   return JSON.parse(readFileSync(join(projectPath, 'timeline.json'), 'utf8'));
 }
 
-function decodedPulseStart(outputPath) {
+function decodedSpokenOnset(outputPath) {
   const decoded = spawnSync(
     'ffmpeg',
     [
@@ -101,9 +80,16 @@ function decodedPulseStart(outputPath) {
     { encoding: null, maxBuffer: 32 * 1024 * 1024 },
   );
   assert.equal(decoded.status, 0, decoded.stderr?.toString());
-  for (let index = 0; index < decoded.stdout.length / 4; index++)
-    if (Math.abs(decoded.stdout.readFloatLE(index * 4)) > 0.05) return index / 48_000;
-  throw new Error('Decoded mixed preview contained no audible pulse.');
+  const windowSamples = 480;
+  for (let start = 0; start + windowSamples <= decoded.stdout.length / 4; start += windowSamples) {
+    let energy = 0;
+    for (let offset = 0; offset < windowSamples; offset++) {
+      const sample = decoded.stdout.readFloatLE((start + offset) * 4);
+      energy += sample * sample;
+    }
+    if (Math.sqrt(energy / windowSamples) > 0.04) return start / 48_000;
+  }
+  throw new Error('Decoded mixed preview contained no audible spoken phrase.');
 }
 
 export async function renderTimelineCuesSmoke(root) {
@@ -115,11 +101,10 @@ export async function renderTimelineCuesSmoke(root) {
         width: 320,
         height: 180,
         fps,
-        durationSeconds: frameToSeconds(60, fps),
+        durationSeconds: frameToSeconds(90, fps),
       });
-      const pulsePath = join(workspace, 'original-local-pulse.wav');
-      writeFileSync(pulsePath, makePulseWav());
-      registerMediaAsset(projectPath, pulsePath, { id: 'pulse' });
+      const spokenPath = fileURLToPath(new URL('./assets/open-the-door-flite.wav', import.meta.url));
+      const audio = registerMediaAsset(projectPath, spokenPath, { id: 'spoken-cue' });
       const created = createScene3d(projectPath, 'doorway');
       const descriptor = {
         ...created.descriptor,
@@ -133,7 +118,7 @@ export async function renderTimelineCuesSmoke(root) {
       const sceneDigest = inspectScene3d(projectPath, 'doorway').sourceDigest;
       const timeline = createProjectTimeline(projectPath);
       const shotStart = frameToSeconds(2, fps);
-      const shotDuration = frameToSeconds(58, fps);
+      const shotDuration = frameToSeconds(88, fps);
       timeline.tracks
         .find(({ id }) => id === 'overlay-main')
         .clips.push({
@@ -162,37 +147,55 @@ export async function renderTimelineCuesSmoke(root) {
             },
           },
         });
-      const audio = timeline.assets.find(({ id }) => id === 'pulse');
       timeline.tracks
         .find(({ id }) => id === 'audio-main')
         .clips.push({
           id: 'narration',
           assetId: audio.id,
           sourceIn: 0,
-          sourceOut: 1.5,
+          sourceOut: 2.8,
           timelineStart: frameToSeconds(3, fps),
-          durationSeconds: 1.5,
+          durationSeconds: 2.8,
         });
       timeline.markers = [
         { id: 'reveal-in', timeSeconds: frameToSeconds(2, fps), label: 'Doorway approach' },
         { id: 'reveal-cut', timeSeconds: frameToSeconds(40, fps), label: 'Door reveal' },
-        { id: 'reveal-out', timeSeconds: frameToSeconds(58, fps), label: 'Reveal hold end' },
+        { id: 'reveal-out', timeSeconds: frameToSeconds(88, fps), label: 'Reveal hold end' },
       ];
+      const wordTimings = [
+        { text: 'Open', start: 0.667, end: 1.4093541666666667 },
+        { text: 'the', start: 1.4893541666666668, end: 1.9005833333333333 },
+        { text: 'door.', start: 1.9805833333333334, end: 2.6259375 },
+      ];
+      const transcript = {
+        schemaVersion: 1,
+        durationSeconds: audio.durationSeconds,
+        granularity: 'word',
+        words: wordTimings,
+      };
+      const transcriptPath = join(projectPath, 'cues', 'open-the-door.words.json');
+      mkdirSync(join(projectPath, 'cues'));
+      const transcriptBytes = `${JSON.stringify(transcript, null, 2)}\n`;
+      writeFileSync(transcriptPath, transcriptBytes);
+      const transcriptSha256 = createHash('sha256').update(transcriptBytes).digest('hex');
       const cueRequest = {
         schemaVersion: 1,
         shots: [{ id: 'approach', startMarkerId: 'reveal-in', endMarkerId: 'reveal-cut' }],
         cues: [
           {
-            id: 'audio-pulse-onset',
+            id: 'spoken-open-onset',
             source: {
-              kind: 'audio',
+              kind: 'transcript',
               trackId: 'audio-main',
               clipId: 'narration',
               assetId: audio.id,
               sourceSha256: audio.sha256,
               streamIndex: audio.audioStreams[0].streamIndex,
-              sourceSeconds: 0.667,
+              transcriptPath: 'cues/open-the-door.words.json',
+              transcriptSha256,
             },
+            phrase: ['open', 'the', 'door'],
+            edge: 'start',
           },
           { id: 'door-reveal', source: { kind: 'marker', markerId: 'reveal-cut' } },
         ],
@@ -203,7 +206,7 @@ export async function renderTimelineCuesSmoke(root) {
             target: 'camera',
             property: 'path',
             keyIndex: 1,
-            cueId: 'audio-pulse-onset',
+            cueId: 'spoken-open-onset',
           },
           {
             trackId: 'overlay-main',
@@ -211,16 +214,15 @@ export async function renderTimelineCuesSmoke(root) {
             target: 'hand',
             property: 'quaternion',
             keyIndex: 1,
-            cueId: 'audio-pulse-onset',
+            cueId: 'spoken-open-onset',
           },
         ],
       };
       const initial = resolveTimelineCues(timeline, cueRequest, { projectPath });
-      const initialCueFrame = initial.cues.find(({ id }) => id === 'audio-pulse-onset').projectFrame;
+      const initialCueFrame = initial.cues.find(({ id }) => id === 'spoken-open-onset').projectFrame;
       assert.equal(initialCueFrame, fps === 30 ? 24 : 23);
       cueRequest.bindings[0].expectedKeySha256 = initial.bindings[0].persistentKeySha256;
       cueRequest.bindings[1].expectedKeySha256 = initial.bindings[1].persistentKeySha256;
-      mkdirSync(join(projectPath, 'cues'));
       const cuePath = join(projectPath, 'cues', 'doorway.json');
       writeFileSync(cuePath, `${JSON.stringify(cueRequest, null, 2)}\n`);
       const initialPlan = planTimelineCues(timeline, cueRequest, { projectPath, requestPath: cuePath });
@@ -244,7 +246,7 @@ export async function renderTimelineCuesSmoke(root) {
       });
       const afterAudioMove = readTimeline(projectPath);
       const moved = resolveTimelineCues(afterAudioMove, cueRequest, { projectPath, requestPath: cuePath });
-      const movedCueFrame = moved.cues.find(({ id }) => id === 'audio-pulse-onset').projectFrame;
+      const movedCueFrame = moved.cues.find(({ id }) => id === 'spoken-open-onset').projectFrame;
       assert.equal(movedCueFrame, fps === 30 ? 27 : 26);
       const finalPlan = planTimelineCues(afterAudioMove, cueRequest, { projectPath, requestPath: cuePath });
       assert.equal(finalPlan.resolution.bindings[0].persistentKeySha256, initial.bindings[0].persistentKeySha256);
@@ -254,7 +256,7 @@ export async function renderTimelineCuesSmoke(root) {
       applyTimelineReviewPlan(timelinePath, finalPlan.preview.reviewPlan);
       const finalTimeline = readTimeline(projectPath);
       const finalCue = resolveTimelineCues(finalTimeline, cueRequest, { projectPath, requestPath: cuePath }).cues.find(
-        ({ id }) => id === 'audio-pulse-onset',
+        ({ id }) => id === 'spoken-open-onset',
       );
       assert.equal(finalCue.projectFrame, movedCueFrame);
 
@@ -299,21 +301,21 @@ export async function renderTimelineCuesSmoke(root) {
       assert.ok(Math.abs(onCut.cameraWorld[12] - 1.2) < 1e-5);
       assert.ok(proof.after.contactSheet);
 
-      const outputPath = join(workspace, 'doorway-pulse.mp4');
+      const outputPath = join(workspace, 'doorway-spoken-cue.mp4');
       await renderTimelineAsync(projectPath, finalTimeline, outputPath, 'draft', {
         trustedSceneDigests: [sceneDigest],
       });
-      const actualPulseSeconds = decodedPulseStart(outputPath);
-      const expectedPulseSeconds = movedStart + 0.667;
+      const actualSpokenSeconds = decodedSpokenOnset(outputPath);
+      const expectedSpokenSeconds = movedStart + wordTimings[0].start;
       assert.ok(
-        Math.abs(actualPulseSeconds - expectedPulseSeconds) <= frameToSeconds(1, fps),
-        `Decoded pulse at ${actualPulseSeconds}s differs from the mapped source onset ${expectedPulseSeconds}s at ${fps} fps.`,
+        Math.abs(actualSpokenSeconds - expectedSpokenSeconds) <= frameToSeconds(1, fps),
+        `Decoded spoken onset at ${actualSpokenSeconds}s differs from the mapped word timing ${expectedSpokenSeconds}s at ${fps} fps.`,
       );
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
   }
   console.log(
-    'Timeline cue smoke passed: rational frame mapping, key retiming, native camera cut, proof replay, and decoded local pulse timing. Pulse timing is not speech verification.',
+    'Timeline cue smoke passed: 48 kHz offline spoken-word timing, rational frame mapping, key retiming, native camera cut, proof replay, and decoded mixed speech onset at both clocks.',
   );
 }
