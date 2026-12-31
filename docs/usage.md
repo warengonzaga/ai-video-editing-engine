@@ -1982,7 +1982,8 @@ materials and 1,048,576 generated texture texels, plus 8 particle fields and
 2,048 instances per capture document. Surface resolutions are 64, 128, or
 256. Update declared values with `set-scene-parameters`; parameter edits alter
 capture identity and bind to scene revision review plans without changing the
-authored source digest.
+authored source digest. Parameter-only review plans created before this
+revision binding must be regenerated before applying them.
 
 Preview and apply parameter changes with an operation such as:
 
