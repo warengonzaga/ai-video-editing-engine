@@ -16,7 +16,7 @@ test('aivee guide prints the bundled versioned skill without changing it', () =>
   const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.ok(output.includes(`engine-version: ${packageJson.version}`));
   assert.ok(output.includes(`This manual matches AIVEE ${packageJson.version}.`));
-  assert.match(before, /^ {2}engine-version: 0\.1\.0$/m);
+  assert.ok(before.includes(`  engine-version: ${packageJson.version}`));
   assert.match(output, /does not install or register a skill/);
   assert.ok(
     output.includes(`This manual matches AIVEE ${packageJson.version}. Check \`aivee capabilities\` when a workflow`),
@@ -24,9 +24,17 @@ test('aivee guide prints the bundled versioned skill without changing it', () =>
   assert.equal(readFileSync(skillPath, 'utf8'), before);
 });
 
+test('bundled skill version stays aligned with the npm package', () => {
+  const manual = readFileSync(skillPath, 'utf8');
+  const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.ok(manual.includes(`  engine-version: ${packageJson.version}`));
+  assert.ok(manual.includes(`This manual matches AIVEE ${packageJson.version}.`));
+});
+
 test('npm package allowlist includes the offline-discovered skill', () => {
   const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.ok(packageJson.files.includes('skills/'));
+  assert.ok(packageJson.files.includes('docs/getting-started.md'));
   assert.ok(readFileSync(skillPath, 'utf8').length > 0);
 });
 

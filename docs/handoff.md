@@ -1,3 +1,7 @@
+---
+navTitle: Platform notes
+order: 90
+---
 # AIVEE — Project Handoff
 
 The phased implementation plan and acceptance criteria are in
@@ -1541,7 +1545,7 @@ smoke render alone.
   captions. HyperFrames lint reports 0 errors and 0 warnings; ffprobe confirms
   640×360 H.264 at 30 fps with stereo 48 kHz AAC. The rendered still was
   visually inspected in contain, cover, and fill modes; cover used a patterned
-  16:9 source in a narrower clip viewport to confirm cropping. This is
+  `16:9` source in a narrower clip viewport to confirm cropping. This is
   synthetic local integration evidence, not the deferred automated suite or
   real-media quality review.
 - Async `renderProjectAsync`, `renderTimelineAsync`, and
@@ -1828,7 +1832,7 @@ smoke render alone.
   the Engine timeline. The 1080×1920/30 fps H.264 output includes the source's
   48 kHz stereo audio, is exactly 10 seconds, and rendered in about 36 seconds.
   `ffprobe` confirms both streams; FFmpeg audio scan reports -28.9 dB mean and
-  -6.1 dB peak. The contact sheet confirms the camera framing fills the 9:16
+  -6.1 dB peak. The contact sheet confirms the camera framing fills the `9:16`
   canvas. The render and user recording stay local and are not versioned.
   Automated tests remain deferred; human listening and review of the full
   audiovisual output remain open.

@@ -1,3 +1,7 @@
+---
+navTitle: Integration boundaries
+order: 92
+---
 # Explainer Studio and AIVEE Ownership
 
 ## Product boundary

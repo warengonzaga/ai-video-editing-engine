@@ -1,3 +1,7 @@
+---
+navTitle: Release guide
+order: 6
+---
 # Releasing AIVEE
 
 The `Build Flow` workflow validates pull requests targeting `dev` or `main` and
@@ -14,10 +18,19 @@ still sets up Node.js and npm for the OIDC upload, packs with `bun pm pack` when
 the package manager is Bun, and publishes the GitHub Packages copy with Bun.
 `release-package-manager` is `bun`.
 
-`build-flow-action` v1.0.3 uses `package-build-flow-action` v2.3.1, which does
-not run tests during packaging. The validate job is the only test run. Do not
-remove the `test` script; local development and the manual platform workflow
-use that script.
+Build Flow Action v1.1.0 also validates the MDD documentation source on pull
+requests and `dev` pushes, then publishes GitHub Pages from an eligible `main`
+push. The site builds directly from the existing `docs/` directory through the
+MDD `paths.contents` setting in `mdd/config.json`, so that Markdown remains the
+canonical source. The reusable workflow call
+grants `actions: write`, `pages: write`, and `id-token: write` for the Pages
+artifact and deployment; existing release permissions remain for package
+publishing. CodeQL and Gitleaks are disabled in this repository workflow, so
+those scans are not part of its release evidence.
+
+Build Flow's package step does not replace the validate job. Keep `bun test`
+and `bun run check` as the CI gates, and use the real Chromium render-smoke
+workflow for browser coverage.
 
 ## One-time setup
 
