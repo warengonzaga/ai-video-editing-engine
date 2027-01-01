@@ -1,3 +1,7 @@
+---
+navTitle: Canvas presets
+order: 5
+---
 # Social Video Aspect-Ratio Presets
 
 This document defines the platform-informed aspect-ratio presets exposed by
@@ -8,10 +12,10 @@ convenience defaults, and callers can continue to use arbitrary dimensions.
 
 | Preset | Ratio | Default dimensions | Common destinations |
 | --- | --- | --- | --- |
-| `vertical` | 9:16 | 1080 × 1920 | TikTok, Instagram/Facebook Reels and Stories, YouTube Shorts |
-| `portrait-feed` | 4:5 | 1080 × 1350 | Instagram feed, LinkedIn vertical feed video |
-| `square` | 1:1 | 1080 × 1080 | TikTok, Instagram/LinkedIn feed placements |
-| `landscape` | 16:9 | 1920 × 1080 | YouTube standard video, LinkedIn landscape feed video |
+| `vertical` | `9:16` | 1080 × 1920 | TikTok, Instagram/Facebook Reels and Stories, YouTube Shorts |
+| `portrait-feed` | `4:5` | 1080 × 1350 | Instagram feed, LinkedIn vertical feed video |
+| `square` | `1:1` | 1080 × 1080 | TikTok, Instagram/LinkedIn feed placements |
+| `landscape` | `16:9` | 1920 × 1080 | YouTube standard video, LinkedIn landscape feed video |
 
 The ratio is the platform-oriented choice; the pixel dimensions are practical
 HD defaults, not a promise that every platform requires those exact pixels.
@@ -29,17 +33,17 @@ remains supported.
 ## Selection guidance
 
 - Recommend `vertical` for full-screen short-form video. YouTube identifies
-  Shorts as vertical; TikTok recommends 9:16 and lists 16:9 and 1:1 as other
+  Shorts as vertical; TikTok recommends `9:16` and lists `16:9` and `1:1` as other
   supported ad shapes.
-- Recommend `portrait-feed` for tall feed placements where a full-screen 9:16
-  canvas is not wanted. LinkedIn explicitly recommends 4:5 vertical video and
+- Recommend `portrait-feed` for tall feed placements where a full-screen `9:16`
+  canvas is not wanted. LinkedIn explicitly recommends `4:5` vertical video and
   allows up to 1080 × 1350 pixels.
 - Recommend `square` for flexible feed distribution. TikTok and LinkedIn list
-  1:1 as a supported video shape.
+  `1:1` as a supported video shape.
 - Recommend `landscape` for conventional long-form video and landscape feeds.
-  YouTube's standard desktop player ratio is 16:9, with 1920 × 1080 listed as
+  YouTube's standard desktop player ratio is `16:9`, with 1920 × 1080 listed as
   its 1080p resolution.
-- Keep 4:3 and other ratios available through custom width/height settings;
+- Keep `4:3` and other ratios available through custom width/height settings;
   this initial preset list does not restrict the renderer.
 
 ## Rendering behavior

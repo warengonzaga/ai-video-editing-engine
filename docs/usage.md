@@ -1,3 +1,7 @@
+---
+navTitle: Editing and rendering
+order: 2
+---
 # Video Editing Usage Guide
 
 For an agent-led editing pass, inspect the affected clip or frame window,
@@ -49,8 +53,8 @@ bun src/cli.mjs presets list
 ```
 
 The default canvas is 1920×1080 at 30 fps for 10 seconds. Named presets are
-`vertical` (9:16), `portrait-feed` (4:5), `square` (1:1), and `landscape`
-(16:9). Use `presets list` to inspect their default dimensions and destinations.
+`vertical` (`9:16`), `portrait-feed` (`4:5`), `square` (`1:1`), and `landscape`
+(`16:9`). Use `presets list` to inspect their default dimensions and destinations.
 Custom dimensions remain available with `WIDTHxHEIGHT`. A preset is recorded as
 `canvasPreset` in project metadata. See
 [`docs/aspect-ratio-presets.md`](aspect-ratio-presets.md) for the baseline
@@ -93,7 +97,7 @@ files before saving.
 
 Packages use a versioned ZIP manifest and SHA-256 hashes for included files.
 Version 1 supports files up to 2 GiB each and 8 GiB total, and rejects entries
-with a compression ratio above 1000:1. It supports at most 10,000 files, and
+with a compression ratio above `1000:1`. It supports at most 10,000 files, and
 project metadata and timelines are limited to 16 MiB each. A Studio's opaque
 project data is copied as regular project files and is not interpreted by AIVEE.
 Studios such as Explainer Studio continue to own their workflow data and
@@ -1627,8 +1631,8 @@ timeline.audioMix = {
 are active. This timing-based option compiles with track/clip gain and fades to
 one automation envelope. `sidechain` instead listens to the source track's
 rendered signal and applies FFmpeg sidechain compression to target clips. Its
-defaults are -24 dB threshold, 4:1 ratio, 10 ms attack, and 250 ms release.
-Threshold is limited to -60–0 dB, ratio to 1:1–20:1, attack to 0.01–2000 ms,
+defaults are -24 dB threshold, `4:1` ratio, 10 ms attack, and 250 ms release.
+Threshold is limited to -60–0 dB, ratio to `1:1–20:1`, attack to 0.01–2000 ms,
 and release to 0.01–9000 ms. The detector stem uses source track/clip gain and
 fades; output track/clip gain and fades remain applied by the timeline renderer.
 This is broadband compression, not speech recognition or phoneme-aware audio
@@ -1843,7 +1847,7 @@ Safe-zone options:
 | `fps` | timeline or boxes document | Frame rate used for boxes that have no timeline |
 
 `vertical-social` is a generic tall-frame margin (`left` 0.06, `top` 0.14,
-`right` 0.06, `bottom` 0.2) for a frame near 9:16. It is not a platform
+`right` 0.06, `bottom` 0.2) for a frame near `9:16`. It is not a platform
 specification. Any preset or explicit safe zone replaces it. The report names
 the preset only when an explicit `safeZone` was not passed.
 

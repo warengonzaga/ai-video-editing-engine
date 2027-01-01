@@ -1,6 +1,6 @@
 {
   "name": "aivee",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "MIT",
   "author": "Waren Gonzaga",
   "repository": {
@@ -24,6 +24,7 @@
     "README.md",
     "LICENSE",
     "docs/architecture.md",
+    "docs/getting-started.md",
     "docs/usage.md",
     "docs/frame-proof.md",
     "docs/releasing.md",
