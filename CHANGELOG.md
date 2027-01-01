@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.8.2] - 2027-01-01
+
+### Changed
+
+- add minimal AIVEE landing
+
+### Fixed
+
+- align manual with v0.8.1
+
 ## [0.8.1] - 2027-01-01
 
 ### Changed
