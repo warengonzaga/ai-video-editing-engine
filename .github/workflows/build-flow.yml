@@ -18,7 +18,7 @@ jobs:
       id-token: write
       pages: write
       packages: write
-    uses: wgtechlabs/build-flow-action/.github/workflows/app.yml@0bedc908dc82a13017b1d1435c71ecaecd35b43a # v1.1.0
+    uses: wgtechlabs/build-flow-action/.github/workflows/app.yml@v1.1.0
     with:
       ci-profile: node-bun
       ci-runtime-version: '22'
