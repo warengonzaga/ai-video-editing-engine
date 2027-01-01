@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07141a">
+  <meta name="description" content="A local-first video editing engine for AI workflows.">
+  <title>AIVEE — Local-first video editing engine</title>
+  <link rel="icon" href="./assets/brand/aivee-icon-cyan.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/brand/tokens.css">
+  <link rel="stylesheet" href="./landing.css">
+</head>
+<body>
+  <main class="landing" aria-labelledby="project-name">
+    <img class="mark" src="./assets/brand/aivee-icon-cyan.svg" width="72" height="72" alt="">
+    <h1 id="project-name">AIVEE</h1>
+    <p class="description">Local-first video editing engine for AI workflows.</p>
+
+    <nav class="links" aria-label="Project links">
+      <a href="./docs/">Docs</a>
+      <a href="https://www.npmjs.com/package/aivee">npm</a>
+      <a href="https://github.com/warengonzaga/ai-video-editing-engine">GitHub</a>
+      <a href="https://github.com/sponsors/warengonzaga">Sponsor</a>
+    </nav>
+
+    <section class="install" aria-label="Install AIVEE">
+      <code id="install-command">npm install --global aivee</code>
+      <button class="copy-button" type="button" aria-label="Copy npm install command">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+          <rect x="6.5" y="6.5" width="9" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5" />
+          <path d="M13.5 6V4.5A1.5 1.5 0 0 0 12 3H5A1.5 1.5 0 0 0 3.5 4.5v8A1.5 1.5 0 0 0 5 14h1" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <span>Copy</span>
+      </button>
+      <span class="copy-status" aria-live="polite"></span>
+    </section>
+
+    <p class="license">MIT licensed</p>
+  </main>
+  <script>
+    const copyButton = document.querySelector(".copy-button");
+    const command = document.querySelector("#install-command").textContent;
+    const status = document.querySelector(".copy-status");
+
+    async function copyCommand() {
+      try {
+        let copied = false;
+        if (navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(command);
+            copied = true;
+          } catch {
+            // Fall through to the user-gesture copy path below.
+          }
+        }
+
+        if (!copied) {
+          const field = document.createElement("textarea");
+          field.value = command;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.append(field);
+          field.select();
+          copied = document.execCommand("copy");
+          field.remove();
+          if (!copied) throw new Error("Copy command was unavailable");
+        }
+
+        copyButton.querySelector("span").textContent = "Copied";
+        status.textContent = "Install command copied to clipboard.";
+        window.setTimeout(() => {
+          copyButton.querySelector("span").textContent = "Copy";
+          status.textContent = "";
+        }, 1800);
+      } catch {
+        status.textContent = "Copy unavailable. Select the command to copy it manually.";
+      }
+    }
+
+    copyButton.addEventListener("click", copyCommand);
+  </script>
+</body>
+</html>
