@@ -1,8 +1,9 @@
 # AIVEE
 
 <p align="center">
-  <img src="assets/brand/aivee-readme-banner.svg" alt="AIVEE — local-first video editing engine for AI agents and apps" width="100%">
+  <img src="https://ghrb.waren.build/render/banner?header=%21%5Bicon+src%3D%22https%3A%2F%2Fraw.githubusercontent.com%2Fwarengonzaga%2Fai-video-editing-engine%2F4291cc297fa88268308a7214f9d10b3ba1643e23%2Fassets%2Fbrand%2Faivee-icon-cyan-256.png%22+w%3D%22125%25%22%5D+AIVEE&amp;subheader=Local-first+video+editing+engine+for+AI+agents+and+apps&amp;bg=07141A-0D252E&amp;color=EFFDFF&amp;subheadercolor=A4C2C8&amp;headerfont=Inter&amp;subheaderfont=Inter" alt="AIVEE — local-first video editing engine for AI agents and apps" width="100%">
 </p>
+<!-- Created with GitHub Repo Banner by Waren Gonzaga: https://ghrb.waren.build -->
 
 **A local-first video editing engine for AI agents and applications.**
 Inspect and edit a structured timeline through the CLI or JavaScript API, then
