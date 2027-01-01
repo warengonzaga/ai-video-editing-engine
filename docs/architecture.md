@@ -1,38 +1,14 @@
+---
+navTitle: Architecture
+order: 4
+---
 # Architecture
 
-## What to carry forward
-
-Herk Edit Kit demonstrates a useful editing sequence: preserve source media,
-transcribe into word-level timestamps, propose cuts, review decisions, retime
-the transcript, compose visuals, then lint, preview, and inspect a draft before
-rendering the final output. Its local HyperFrames and GSAP workflow also gives
-this project a concrete renderer to build around.
-
-We will implement the workflow independently. No source files, skills, card
-library, brand assets, footage, or examples are copied into this repository.
-If a future change ports or adapts upstream material, review its license and
-third-party notices first and preserve the required attribution.
-
-## Improvement targets
-
-1. **Provider-neutral transcription:** one normalized transcript contract, with
-   provider-specific adapters and a local option.
-2. **Traceable edits:** every cut keeps original source times and a reason; all
-   derived media and transcript timings identify the EDL used to produce them.
-3. **Safer defaults:** never overwrite source media; require an explicit review
-   artifact before applying proposed content cuts; keep credentials and personal
-   media out of version control.
-4. **Smaller reusable core:** separate media operations and validation from
-   assistant instructions, creative styles, and project examples.
-5. **Verifiable output:** make machine checks catch structural and timing errors,
-   while keeping rendered audio and visual review as a human step.
-6. **Agent-readable state:** expose a deterministic read-only summary of the
-   project, media, tracks, and clip timing before an editing agent proposes
-   changes.
-
-These targets define this repository's engine scope. Consumer products, plugins,
-image editing, asset-generation marketplaces, and large bundled style libraries
-belong elsewhere.
+This reference describes the current engine boundaries and implementation.
+AIVEE exposes the same versioned timeline operations through its CLI and
+JavaScript API. Its guides cover [editing and rendering](usage.md),
+[frame proof](frame-proof.md), and the bundled offline agent manual printed by
+`aivee guide`. Consumer-specific creative workflows remain outside the engine.
 
 ## Warm preview sessions
 
@@ -342,7 +318,7 @@ lints/previews/renders HyperFrames compositions. The generated starter
 composition is intentionally small; editing intelligence and user approval
 stay outside the renderer.
 
-Named social-video canvas presets are 9:16, 4:5, 1:1, and 16:9, with arbitrary
+Named social-video canvas presets are `9:16`, `4:5`, `1:1`, and `16:9`, with arbitrary
 dimensions remaining supported. The registry is exposed through the JavaScript
 API and CLI; project metadata records the selected preset id and resolved canvas
 dimensions. Their platform mapping and default pixel dimensions are documented

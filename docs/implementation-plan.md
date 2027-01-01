@@ -1,3 +1,7 @@
+---
+navTitle: Implementation history
+order: 91
+---
 # AIVEE Implementation Plan
 
 This plan guides development of AIVEE as an independent,
@@ -381,7 +385,7 @@ optional talking-avatar scene; inspect animation and listen to the actual audio.
 - [x] Provide preview and MP4, WebM, MOV, GIF, and PNG image-sequence export
   operations with configurable dimensions, integer or rational frame rate, and
   draft, standard, or high quality.
-- [x] Implement named 9:16, 4:5, 1:1, and 16:9 presets through the JavaScript
+- [x] Implement named `9:16`, `4:5`, `1:1`, and `16:9` presets through the JavaScript
   API and CLI using the platform-informed baseline in
   `docs/aspect-ratio-presets.md`; preserve arbitrary dimensions. Crop/fit
   behavior is implemented as a separate explicit policy.
