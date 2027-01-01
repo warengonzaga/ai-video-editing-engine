@@ -2,12 +2,12 @@
 name: aivee
 description: Use AIVEE's generic video editing engine for local media registration, editable timeline inspection and edits, validation, template composition, and rendering.
 metadata:
-  engine-version: 0.8.1
+  engine-version: 0.8.2
 ---
 
 # AIVEE Engine
 
-This manual matches AIVEE 0.8.1. Check `aivee capabilities` when a workflow
+This manual matches AIVEE 0.8.2. Check `aivee capabilities` when a workflow
 depends on optional tools or render features. Run `aivee guide` to print this
 file offline. Discovery is read-only: it does not install or register a skill,
 or edit existing agent or Studio instructions.
