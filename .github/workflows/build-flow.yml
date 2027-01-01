@@ -8,16 +8,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  actions: write
+  contents: write
+  id-token: write
+  pages: write
+  packages: write
 
 jobs:
   build-flow:
-    permissions:
-      actions: write
-      contents: write
-      id-token: write
-      pages: write
-      packages: write
     uses: wgtechlabs/build-flow-action/.github/workflows/app.yml@v1.1.0
     with:
       ci-profile: node-bun
