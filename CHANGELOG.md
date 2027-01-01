@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.8.1] - 2027-01-01
+
+### Changed
+
+- scope Pages permissions at workflow level
+- use Build Flow v1.1.0 tag
+- add MDD Light documentation site
+
+### Fixed
+
+- restore reusable workflow permissions
+
 ## [0.8.0] - 2027-01-01
 
 ### Added
