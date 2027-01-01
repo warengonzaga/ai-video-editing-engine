@@ -8,6 +8,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- add semantic scene cue anchors
+- add deterministic procedural effects (#123)
+- add deterministic temporal sampling (#122)
+- add opt-in depth-aware post effects
+- verify decoded scene subject renders (#120)
+- compile deterministic rig motion plans
+- add reusable articulated rig contracts
+- add camera paths and motion proof (#117)
+- add scene contact proof diagnostics
+- add constrained articulated reach planning
+- add process-local warm frame preview sessions
+- add incremental PNG rendering and recovery
+- capture reproducible local frame proof (#98)
+- inspect visual layout and motion at project frames (#97)
+
+### Changed
+
+- verify spoken semantic cue timing (#125)
+- summarize qualified preview and QA tools
+- clarify incremental capture support
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
