@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "scope": "Private test-only approved-final compatibility qualification for the synthetic Studio fixture. No user or EP18 material; no public media payload.",
+  "fixture": {
+    "storyboardSha256BeforeStudioApproval": "7e29dbddc419935e484c90cbdd7c464c7dd96e75938aee43b92d29ccc9e6f4a9",
+    "previewSha256": "f27440e6cc90a5203ae0dbb4b0c28653e214b3eba889641b3d1d98aa840f1fb7",
+    "scriptSha256": "2b199cd39c73e01edb0cd3573a04e875cabef7fcc95dfd6bf4d02fb475fa3b8f",
+    "narrationSha256": "ad963bab4564e104e5afe16212213864ea89319b0e4d760eb4520c1395021f05",
+    "normalStudioApprovalCommand": "passed; approval_hash 03a14380cb2c2b095928cb841ff451509d93fc74ede063ceb03dc9f2340ccb98"
+  },
+  "toolVersions": {
+    "studio": "0.8.0",
+    "aivee": "0.7.0",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "finalRender": {
+    "entrypoint": "Explainer Studio render <project> --sfx --duck-under-speech --output <private-test-output> (preview=false)",
+    "sha256": "276b494e63256e82a3616e81fdce4bfc3f359d33abfe333ad953c38971730a10",
+    "bytes": 1315299,
+    "decodedWithoutErrors": true,
+    "streams": [
+      {
+        "index": 0,
+        "type": "video",
+        "codec": "h264",
+        "start": "0.000000",
+        "duration": "19.100000",
+        "sampleRate": null,
+        "channels": null,
+        "width": 1080,
+        "height": 1920
+      },
+      {
+        "index": 1,
+        "type": "audio",
+        "codec": "aac",
+        "start": "0.000000",
+        "duration": "19.100000",
+        "sampleRate": "48000",
+        "channels": 2,
+        "width": null,
+        "height": null
+      }
+    ],
+    "videoFrameCount": 573,
+    "firstVideoPtsSeconds": 0.0,
+    "lastVideoPtsSeconds": 19.066667,
+    "videoIntervalMaxErrorSeconds": 6.666666701946045e-07,
+    "aacTrimmedDecodedSampleCount": 916800,
+    "aacTrimmedDecodedDurationSeconds": 19.1,
+    "aacTrimmedPcmSha256": "bba22e30aaa246b10f701be48f093947abea9c9a3d19a5ec8c50652df773a2c2",
+    "aacNote": "MP4 audio stream duration is 19.1s; trimming decoded AAC at that stream boundary yields exactly 916800 stereo samples (48 kHz). Raw decoder output includes 704 trailing AAC padding samples beyond the MP4 stream boundary."
+  },
+  "timelineAudio": {
+    "trackOrderValidation": "AIVEE timeline validate passed; separate audio/video order domains, no within-kind duplicate orders",
+    "trackOrder": [
+      {
+        "id": "studio-visuals",
+        "kind": "video",
+        "order": 1
+      },
+      {
+        "id": "studio-brand",
+        "kind": "overlay",
+        "order": 2
+      },
+      {
+        "id": "studio-scene-headings",
+        "kind": "overlay",
+        "order": 3
+      },
+      {
+        "id": "studio-avatar",
+        "kind": "video",
+        "order": 4
+      },
+      {
+        "id": "captions",
+        "kind": "overlay",
+        "order": 5
+      },
+      {
+        "id": "studio-voice",
+        "kind": "audio",
+        "order": 6
+      },
+      {
+        "id": "studio-sfx",
+        "kind": "audio",
+        "order": 8
+      }
+    ],
+    "sidechainRule": {
+      "sourceTrackId": "studio-voice",
+      "targetTrackId": "studio-sfx",
+      "thresholdDb": -34,
+      "ratio": 5,
+      "attackSeconds": 0.02,
+      "releaseSeconds": 0.4
+    },
+    "sfxEvents": [
+      {
+        "at": 4.93,
+        "gainDb": -12
+      },
+      {
+        "at": 12.09,
+        "gainDb": -12
+      }
+    ],
+    "audioMasteringTargets": {
+      "integratedLoudnessLUFS": -16,
+      "truePeakDBTP": -1.5,
+      "loudnessRangeLU": 11
+    },
+    "studioAudioMeasurements": {
+      "integratedLoudnessLUFS": -16.02,
+      "truePeakDBTP": -1.78,
+      "loudnessRangeLU": 2.1,
+      "violations": []
+    }
+  },
+  "studioChecks": {
+    "tinyModel": {
+      "status": "pass",
+      "matchedWords": 46,
+      "sourceWords": 47,
+      "medianOffsetSeconds": -0.03,
+      "p95AbsoluteOffsetSeconds": 0.1
+    },
+    "smallModel": {
+      "status": "fail",
+      "matchedWords": 47,
+      "sourceWords": 47,
+      "medianOffsetSeconds": -0.2,
+      "p95AbsoluteOffsetSeconds": 0.28
+    },
+    "flicker": {
+      "framesScanned": 573,
+      "findings": 0,
+      "pass": true
+    },
+    "safeZone": {
+      "applicable": false,
+      "pass": true
+    },
+    "regionQa": {
+      "preset": "vertical-social",
+      "pass": true
+    }
+  },
+  "portableProject": {
+    "saveRoundtripVerified": true,
+    "reopenedAssetVerification": "all assets verified",
+    "reopenedAiveeLint": "0 errors, 0 warnings"
+  },
+  "lintFix": {
+    "before": "AIVEE lint reported missing temporary sidechain WAV paths in rendered index.html after cleanup and after .aivee reopen.",
+    "after": "Sidechain full renders now restore original project HTML before temporary asset cleanup; project and reopened .aivee lint both report 0 errors and 0 warnings."
+  },
+  "templateValidation": "not applicable: this synthetic Studio project has no AIVEE template attached; AIVEE project lint was run on both project and reopened package.",
+  "tests": {
+    "timelineAndSidechainUnit": "49 passed, 0 failed",
+    "rangeAudioRenderIntegration": "timed out at its existing 120s test deadline locally; no timeout increase. It exercised full render and additional range renders; remote exact-head CI pending."
+  },
+  "qualificationBoundary": "This verifies Studio approved-final compatibility for the exact synthetic fixture with the PNG Phase 3 candidate package. MP4 picture remains on continuous rendering; this is not incremental MP4 parity. Studio sync result is model-sensitive: tiny passes and the default small model fails."
+}

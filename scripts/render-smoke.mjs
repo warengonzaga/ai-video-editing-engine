@@ -33,7 +33,16 @@ import { makeComposedMixFixture, makeCompositionFixture, readTimeline } from '..
 import { renderControlledSceneSmoke } from '../test/fixtures/controlled-scene.mjs';
 import { renderMixedSceneSmoke } from '../test/fixtures/mixed-scene.mjs';
 import { renderModelSmoke } from '../test/fixtures/model-render.mjs';
+import { renderSceneCameraSmoke } from '../test/fixtures/scene-camera.mjs';
+import { renderSceneContactsSmoke } from '../test/fixtures/scene-contacts.mjs';
 import { renderSceneLifecycleSmoke } from '../test/fixtures/scene-lifecycle.mjs';
+import { renderSceneMotionSmoke } from '../test/fixtures/scene-motion.mjs';
+import { renderScenePostSmoke } from '../test/fixtures/scene-post.mjs';
+import { renderSceneProceduralSmoke } from '../test/fixtures/scene-procedural.mjs';
+import { renderSceneRigSmoke } from '../test/fixtures/scene-rig.mjs';
+import { renderSceneSamplingSmoke } from '../test/fixtures/scene-sampling.mjs';
+import { renderSceneSubjectsSmoke } from '../test/fixtures/scene-subjects.mjs';
+import { renderTimelineCuesSmoke } from '../test/fixtures/timeline-cues.mjs';
 
 async function renderSavedTimelineAsync(projectPath, timeline, outputPath, quality = 'draft', options = {}) {
   writeFileSync(join(projectPath, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`);
@@ -86,8 +95,17 @@ const visualCueFrame = Math.round(audioCueTimelineSeconds * 24);
 try {
   await renderMixedSceneSmoke(root);
   await renderSceneLifecycleSmoke(root);
+  for (const fps of [30, '30000/1001']) await renderSceneRigSmoke(root, fps);
+  for (const fps of [30, '30000/1001']) await renderSceneMotionSmoke(root, fps);
   await renderModelSmoke(root);
   await renderControlledSceneSmoke(root);
+  await renderSceneContactsSmoke(root);
+  await renderSceneCameraSmoke(root);
+  await renderSceneSubjectsSmoke(root);
+  await renderTimelineCuesSmoke(root);
+  await renderScenePostSmoke(root);
+  await renderSceneSamplingSmoke(root);
+  await renderSceneProceduralSmoke(root);
   runFfmpeg([
     '-f',
     'lavfi',

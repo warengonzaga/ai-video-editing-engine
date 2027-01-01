@@ -34,6 +34,25 @@ These targets define this repository's engine scope. Consumer products, plugins,
 image editing, asset-generation marketplaces, and large bundled style libraries
 belong elsewhere.
 
+## Warm preview sessions
+
+`createPreviewSession` is an opt-in, process-local API over the same static
+capture planner and HyperFrames renderer used by incremental PNG rendering. It
+binds a cloned timeline revision, validates the capture runtime and project
+dependencies, verifies the copied project inputs against source manifests before
+and after capture, then retains only decoded-verified representative PNG buffers.
+Frame lookup maps a zero-based frame to a half-open certified static run; it
+does not invoke the renderer or write a project cache. Text edits go through
+`editTimeline`, preserve buffers for unchanged state keys, capture missing
+representatives, and publish the new revision only after verification. A
+failed update leaves the prior buffers and revision usable. Sessions enforce
+four states, 1800 frames and 64 MiB, serialize reads and edits, reject stale
+expected revisions, and remove scratch data on close or idle expiry. Audio,
+video, effects, masks, transitions, unverified fonts and other unsupported
+inputs stay on the cold continuous preview path. Each text edit uses a bounded
+private transaction directory that is removed whether capture succeeds or
+fails; the default 60-second idle timer pauses while an operation runs.
+
 New projects include a validated empty timeline initialized from project
 dimensions, frame rate, duration, source-fit policy, and registered asset
 metadata. Existing projects can create the same timeline through the CLI or
@@ -286,6 +305,19 @@ the final stage. Checkpoints are content-fingerprinted, SHA-256 verified,
 bounded by per-capture size and expiration, and removed after success. An
 interrupted browser capture starts over; this is stage-level recovery, not
 frame-level continuation. PNG sequences and synchronous rendering are excluded.
+The opt-in incremental timeline path uses a separate project-local interval
+cache and leaves checkpoint v1 unchanged. Its certified profile is a
+single-worker draft PNG sequence containing only certified static Engine text
+with verified local fonts. Static image assets fall back to continuous
+rendering until animated image formats are ruled out. The profile requires
+whole-frame timing, an opaque SDR background, and a canvas no larger than four
+million pixels. It plans exact rational frame intervals, groups identical
+visible text states, captures a representative per state in an isolated scratch
+composition, validates PNG files and decoded RGBA hashes, and expands verified
+frames into the full ordered sequence. A private cache lease serializes
+writers. Continuous rendering stays the default and handles unsupported
+profiles. Audio, MP4, effects, proxies, and 3D have not passed their separate
+parity gates and are not certified for reuse.
 The core validator does not require FFmpeg or a
 browser. Schema changes require a version increment or an explicit
 backward-compatible migration.
@@ -436,3 +468,95 @@ embedded blob data, and waits for the loaded model before running scene setup.
 Each model binding has its own scene objects and animation mixer. HyperFrames
 supplies source time through the same frame-source path used by other
 `scene3d` overlays.
+
+The reusable reach planner lives in `src/scene/reach.mjs`. It constrains
+planning to a user-agreed two-link authored rig: distinct object controls with
+quaternion channels, a root pivot, a child lower pivot, local `+X` links, and a
+fixed unit-scale parent frame. It samples the project's rational frame rate
+and waypoint boundaries, emits the existing scene-keyframe edit operations,
+and asks the existing preview planner for a revision-bound review plan. It
+cross-checks declared rig parentage and offsets when a `.rig.json` definition
+is present, and guards the generated hierarchy during browser capture. Without
+a rig definition, authored hierarchy agreement remains an explicit user
+assumption. It is not a physics or general inverse-kinematics engine.
+
+An optional native camera `path` channel is sampled from absolute scene source
+time by the same browser control adapter used for legacy scene channels. Its
+pure shot-local interpolator is serialized into the capture document and
+included in the adapter revision hash. Explicit path cuts hold the preceding
+shot and reset camera-motion derivatives. `sceneCamera` proof reuses the scene
+browser sampler and records measured camera world pose, lens state, and
+frame-based motion metrics alongside the existing decoded frame proof. It
+does not alter the renderer or add a second capture pipeline.
+
+`sceneSubjects` extends that same proof pass with named landmark projections
+and bounded measurements of selected final decoded PNGs. Explicit color masks
+measure connected foreground bounds; regions can also compare linear-sRGB
+luminance. The report binds selected PNG hashes and native camera observations
+to the scene and timeline revision. It does not perform semantic segmentation,
+infer arbitrary occlusion, or claim physically correct lighting.
+
+Optional occurrence-local `scene3d.post` settings route an enabled scene
+through one reusable RGBA8 color target with a sampleable depth texture and a
+single deterministic fullscreen pass. Scenes with no active effect retain the
+direct native renderer path. The pass provides bounded depth of field,
+screen-space contact shading, depth-aware bloom, and authored-source light
+shafts. It shares the capture adapter used by rendering and scene sampling;
+target, shader, and source are included in adapter revision identity. WebGL2
+target allocation is limited to 16 million pixels per capture. Transparent
+materials, custom depth shaders, and intersecting translucent geometry have
+limited depth coverage.
+
+Optional occurrence-local `scene3d.sampling` adds deterministic temporal
+exposure and 2× spatial resolve inside the same frame source. It evaluates
+authored scene time at absolute rational-frame sample positions, clamps the
+exposure to the occurrence and declared/camera-path cut boundaries, then
+resolves premultiplied linear RGBA once. The no-op configuration retains the
+legacy single draw. Sampled geometry checks remain at nominal frame time while
+decoded PNG proof observes the resolved result. This requires fractional-time
+deterministic `renderAt` behavior; stateful animation, temporal feedback,
+wall-clock effects and full-composition motion blur are unsupported. Combined
+sample and post attachments are bounded at 256 MiB per capture document.
+
+`src/scene/motion.mjs` compiles bounded absolute-frame idle, alternating walk
+and run, root-turn, two-link reach/hold, pose, and gesture requests into ordinary scene keyframe
+operations. It uses shared analytic two-link math, derives lengths from rig
+offsets, rejects unreachable samples, and binds a preview review plan to the
+base timeline fingerprint. The generated `sceneContacts` request can check
+planted landmarks after native rendering; analytic forward-kinematics
+diagnostics remain separate from rendered proof. The current contract is
+limited to positive-X two-link chains under a fixed non-root hierarchy. Reach
+and hold require an explicit fixed world-space target pose and a named target
+object for Frame Proof; animated target transforms are not sampled by the
+planner. It does not provide terrain adaptation, balance physics, or finger
+solving.
+
+An optional project-local rig definition is validated with its scene source
+and contributes its bytes to the trusted source digest. Capture builds a fresh
+Three.js pivot hierarchy for each occurrence, binds joint quaternion controls
+through the existing scene-control adapter, and exposes attachment,
+appearance, and expression helpers to authored scene code. The browser checks
+that non-root parentage, offsets, and unit scale remain fixed. Appearance
+selection remains an occurrence parameter; presets contain material values
+only and do not replace authored geometry or animation.
+
+Native scene modules can also use a setup-only `procedural` helper. It creates
+deterministic tiled color and roughness textures plus bounded dust or snow
+`InstancedMesh` fields. Particle transforms are recomputed from absolute scene
+source time rather than accumulated simulation. Helper resources belong to
+their scene occurrence; the helper implementation is part of capture adapter
+identity. Seeds remain editable scene parameters, so parameter edits change
+the scene revision while keeping source approval stable. These are generic
+surface variations and simple particles, not physically accurate materials,
+weather, collision, fluid, or volumetric simulation.
+
+Timeline cue resolution is a read-only editorial layer in
+`src/timeline/cues.mjs`. It maps existing marker IDs, explicit caption word
+timings, supplied word transcripts, and source-media timestamps to visible
+project frames, then can compile selected bindings into existing
+`set-scene-keyframes` operations and the ordinary review-plan format. It does
+not add a timeline schema, execute scene code, infer speech, or modify audio.
+Cue plans bind to the timeline fingerprint and hashes of project-local cue,
+transcript, and audio inputs; `applyTimelineReviewPlan` rechecks those input
+hashes while holding the project history lock. Frame Proof remains a separate
+visual verification path and does not measure audible synchronization.

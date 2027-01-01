@@ -5,6 +5,9 @@ import { join, posix, resolve } from 'node:path';
 import { isProjectRelativePath, resolveProjectSource } from '../project/composition-sources.mjs';
 import { validateSceneChannels, validateSceneControls, validateSceneKeyframes } from './controls.mjs';
 import { validateSceneModels } from './model-bindings.mjs';
+import { validateScenePost } from './post.mjs';
+import { resolveSceneRig, validateSceneRig } from './rig.mjs';
+import { validateSceneSampling } from './sampling.mjs';
 
 const require = createRequire(import.meta.url);
 export const threeRuntime = require('./vendor/three-r180.json');
@@ -89,16 +92,20 @@ export function validateScene3d(projectPath, id) {
 export function validateSceneInstance(instance, label) {
   if (
     !isRecord(instance) ||
-    Object.keys(instance).some((key) => !['source', 'parameters', 'assets', 'animations', 'keyframes'].includes(key))
+    Object.keys(instance).some(
+      (key) => !['source', 'parameters', 'assets', 'animations', 'keyframes', 'post', 'sampling'].includes(key),
+    )
   )
     throw new TypeError(
-      `${label} scene3d must contain source and may define parameters, assets, animations, and keyframes.`,
+      `${label} scene3d must contain source and may define parameters, assets, animations, keyframes, post, and sampling.`,
     );
   if (!isLocalScenePath(instance.source) || !instance.source.endsWith('.json'))
     throw new TypeError(`${label} scene3d source must be a project-relative JSON path.`);
   if (instance.parameters !== undefined) validateParameterOverrides(instance.parameters, label);
   validateSceneModels(instance, label);
   if (instance.keyframes !== undefined) validateSceneKeyframes(instance.keyframes, label);
+  if (instance.post !== undefined) validateScenePost(instance.post, `${label} scene3d.post`);
+  if (instance.sampling !== undefined) validateSceneSampling(instance.sampling, `${label} scene3d.sampling`);
 }
 
 export function validateParameterOverrides(parameters, label) {
@@ -192,7 +199,7 @@ export function readScene3d(projectPath, source, included) {
     !isRecord(descriptor) ||
     descriptor.schemaVersion !== 1 ||
     Object.keys(descriptor).some(
-      (key) => !['schemaVersion', 'threeRevision', 'entry', 'parameters', 'controls'].includes(key),
+      (key) => !['schemaVersion', 'threeRevision', 'entry', 'parameters', 'controls', 'rig'].includes(key),
     ) ||
     !isRecord(descriptor.parameters) ||
     !Object.entries(descriptor.parameters).every(([key, spec]) => validDeclaration(key, spec))
@@ -216,8 +223,62 @@ export function readScene3d(projectPath, source, included) {
   checkSingleModule(entry, bytes);
   const descriptorSha256 = sha256(descriptorBytes);
   const entrySha256 = sha256(bytes);
-  const sourceDigest = sha256(`aivee-scene-v1\0${descriptorSha256}\0${entrySha256}\0${threeRuntime.sha256}`);
-  return { source, entry, descriptor, sourceDigest, descriptorSha256, entrySha256, bytes };
+  let rig;
+  let rigSha256;
+  if (descriptor.rig !== undefined) {
+    if (!isLocalScenePath(descriptor.rig) || !descriptor.rig.endsWith('.rig.json'))
+      throw sceneError('SCENE_RIG_INVALID_PATH', `${source} rig must be a project-relative .rig.json path.`);
+    const rigPath = posix.join(posix.dirname(source), descriptor.rig);
+    try {
+      const rigBytes = readSource(root, rigPath, included, 64 * 1024);
+      rig = validateSceneRig(JSON.parse(rigBytes.toString('utf8')), rigPath);
+      rigSha256 = sha256(rigBytes);
+    } catch (error) {
+      throw sceneError('SCENE_RIG_INVALID', `${rigPath}: ${error.message}`, error);
+    }
+    for (const joint of rig.joints) {
+      const control = descriptor.controls?.find(({ id }) => id === joint.id);
+      const controlQuaternion = control?.defaults.quaternion;
+      const quaternionMatches =
+        Array.isArray(controlQuaternion) &&
+        controlQuaternion.length === 4 &&
+        controlQuaternion.every(Number.isFinite) &&
+        Math.abs(
+          Math.abs(controlQuaternion.reduce((sum, value, index) => sum + value * joint.restQuaternion[index], 0)) - 1,
+        ) <= 1e-5;
+      if (
+        control?.kind !== 'object' ||
+        !quaternionMatches ||
+        'scale' in control.defaults ||
+        (joint.parent !== null && 'position' in control.defaults)
+      )
+        throw sceneError(
+          'SCENE_RIG_CONTROL_MISMATCH',
+          `${source} rig joint ${joint.id} needs a matching object quaternion control; non-root pivots cannot declare position or scale.`,
+        );
+    }
+  }
+  const sourceDigest = sha256(
+    rigSha256
+      ? `aivee-scene-v1\0${descriptorSha256}\0${entrySha256}\0${rigSha256}\0${threeRuntime.sha256}`
+      : `aivee-scene-v1\0${descriptorSha256}\0${entrySha256}\0${threeRuntime.sha256}`,
+  );
+  return {
+    source,
+    entry,
+    descriptor,
+    ...(rig
+      ? {
+          rig,
+          rigSha256,
+          resolvedRig: resolveSceneRig(rig, descriptor, resolveSceneParameters(descriptor.parameters, {})),
+        }
+      : {}),
+    sourceDigest,
+    descriptorSha256,
+    entrySha256,
+    bytes,
+  };
 }
 
 function checkSingleModule(entry, bytes) {
@@ -256,7 +317,8 @@ export function readTimelineScenes(projectPath, timeline, includedPaths, { inclu
         scene = includeBytes ? { ...info, bytes } : info;
         sources.set(scene3d.source, scene);
       }
-      resolveSceneParameters(scene.descriptor.parameters, scene3d.parameters);
+      const parameters = resolveSceneParameters(scene.descriptor.parameters, scene3d.parameters);
+      if (scene.rig) resolveSceneRig(scene.rig, scene.descriptor, parameters);
       if (scene3d.keyframes !== undefined)
         validateSceneChannels(scene.descriptor.controls ?? [], scene3d.keyframes, `${track.id}/${id}`);
     }

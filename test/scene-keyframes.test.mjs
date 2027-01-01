@@ -17,13 +17,16 @@ import {
   frameToSeconds,
   inspectScene3d,
   inspectTimeline,
+  openProjectPackage,
   previewTimelineEdit,
   redoTimelineFile,
   registerMediaAsset,
+  saveProjectPackage,
   undoTimelineFile,
 } from '../src/index.mjs';
 import { createSceneControls } from '../src/scene/browser-controls.mjs';
-import { sampleSceneChannel } from '../src/scene/controls.mjs';
+import { sampleCameraPath } from '../src/scene/camera-path.mjs';
+import { sampleSceneChannel, validateSceneChannels } from '../src/scene/controls.mjs';
 import { fixtureGlb, modelScene } from './fixtures/model-glb.mjs';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
@@ -243,6 +246,66 @@ test('invalid scene declarations, paths and keyframe values fail at the data bou
     writeJson(descriptorPath, { ...descriptor, controls });
     assert.throws(() => inspectScene3d(project, source), { code: 'SCENE_DESCRIPTOR_INVALID' });
   }
+});
+
+test('camera path edits remain occurrence-local and inspection samples the rendered pose', async (context) => {
+  const { root, project, options, timeline, descriptor, descriptorPath } = fixture(context);
+  const pathCamera = {
+    id: 'camera',
+    kind: 'camera',
+    defaults: {
+      path: { position: [0, 1, 6], lookAt: [0, 1, 0], fov: 45, focusDistance: 6, rollDegrees: 350 },
+    },
+  };
+  writeJson(descriptorPath, { ...descriptor, controls: [pathCamera, light, actor] });
+  const keyframes = [
+    { time: 0, value: { position: [0, 1, 6], lookAt: [0, 1, 0], fov: 45, focusDistance: 6, rollDegrees: 350 } },
+    { time: 1, value: { position: [1, 1, 5], lookAt: [1, 1, 0], fov: 42, focusDistance: 5, rollDegrees: 370 } },
+    {
+      time: 2,
+      value: { position: [-3, 2, 4], lookAt: [2, 1, 0], fov: 50, focusDistance: 6.4, rollDegrees: 0 },
+      cut: true,
+    },
+  ];
+  const timelinePath = writeJson(join(project, 'timeline.json'), timeline);
+  const operation = { ...edit, property: 'path', keyframes };
+  const applied = editTimeline(timeline, operation, options);
+  assert.deepEqual(applied.tracks[2].clips[0].scene3d.keyframes.camera.path, keyframes);
+  assert.equal(applied.tracks[3].clips[0].scene3d.keyframes, undefined);
+  const result = inspectTimeline(applied, { ...selection, sourceTimeSeconds: 1.5 }, options);
+  const channel = result.matches[0].controls.find(({ id }) => id === 'camera').channels.path;
+  assert.deepEqual(channel.effectiveValue, sampleCameraPath(pathCamera.defaults.path, keyframes, 1.5));
+  assert.equal(channel.shotStartKeyTime, 0);
+  assert.equal(channel.nextCutKeyTime, 2);
+  assert.equal(channel.keyCount, 3);
+  const review = previewTimelineEdit(timeline, operation, { ...options, includePlan: true });
+  assert.match(review.reviewPlan.baseSceneSha256, /^[a-f0-9]{64}$/);
+  assert.match(review.reviewPlan.resultSceneSha256, /^[a-f0-9]{64}$/);
+  applyTimelineReviewPlan(timelinePath, review.reviewPlan);
+  assert.deepEqual(readJson(timelinePath), applied);
+  undoTimelineFile(timelinePath);
+  assert.equal(readJson(timelinePath).tracks[2].clips[0].scene3d.keyframes, undefined);
+  redoTimelineFile(timelinePath);
+  assert.deepEqual(readJson(timelinePath), applied);
+  const archive = join(root, 'camera-path.aivee');
+  await saveProjectPackage(project, archive);
+  const reopened = await openProjectPackage(archive, 'camera-path-reopened', { projectsDirectory: root });
+  const reopenedTimeline = readJson(join(reopened.projectPath, 'timeline.json'));
+  assert.deepEqual(reopenedTimeline.tracks[2].clips[0].scene3d.keyframes.camera.path, keyframes);
+  assert.equal(
+    editTimeline(applied, { ...operation, keyframes: [] }, options).tracks[2].clips[0].scene3d.keyframes,
+    undefined,
+  );
+  assert.throws(
+    () => editTimeline(applied, { ...operation, property: 'fov', keyframes: [{ time: 0, value: 50 }] }, options),
+    /no declared scene channel camera\.fov/,
+  );
+  assert.throws(
+    () =>
+      validateSceneChannels([pathCamera], { camera: { path: keyframes, fov: [{ time: 0, value: 50 }] } }, 'fixture'),
+    /no declared scene channel|cannot mix camera path/,
+  );
+  assert.deepEqual(readJson(timelinePath), applied);
 });
 
 test('capture restores defaults and applies projection, shortest-path rotation, color and visibility on each seek', () => {

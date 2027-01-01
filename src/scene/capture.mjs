@@ -1,11 +1,20 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { normalizeFrameRate } from '../media/frame-rate.mjs';
 import { probeWebgl, registerScenes } from './browser.mjs';
 import { createSceneControls } from './browser-controls.mjs';
 import { createBrowserModels } from './browser-models.mjs';
+import { createScenePost } from './browser-post.mjs';
+import { createSceneProcedural } from './browser-procedural.mjs';
+import { createBrowserRig } from './browser-rig.mjs';
+import { createSceneSampling } from './browser-sampling.mjs';
+import { sampleCameraPath } from './camera-path.mjs';
 import { sampleSceneChannel } from './controls.mjs';
 import { readTimelineModels } from './model-bindings.mjs';
+import { scenePostEnabled } from './post.mjs';
+import { resolveSceneRig } from './rig.mjs';
+import { sceneSampleTimes, sceneSamplingEnabled } from './sampling.mjs';
 import { readTimelineScenes, resolveSceneParameters, sceneError, threeRuntime } from './sources.mjs';
 
 export function readTrustedScenes(root, timeline, trustedSceneDigests) {
@@ -30,12 +39,24 @@ export function readTrustedScenes(root, timeline, trustedSceneDigests) {
 const browserBootstrap = registerScenes.toString();
 const modelBootstrap = createBrowserModels.toString();
 const controlsBootstrap = createSceneControls.toString();
+const rigBootstrap = createBrowserRig.toString();
+const postBootstrap = createScenePost.toString();
+const samplingBootstrap = createSceneSampling.toString();
+const sampleTimesBootstrap = sceneSampleTimes.toString();
+const proceduralBootstrap = createSceneProcedural.toString();
 const samplerBootstrap = sampleSceneChannel.toString();
+const cameraPathSamplerBootstrap = sampleCameraPath.toString();
 const adapterSha256 = createHash('sha256')
   .update(browserBootstrap)
   .update(probeWebgl.toString())
   .update(controlsBootstrap)
+  .update(rigBootstrap)
+  .update(postBootstrap)
+  .update(samplingBootstrap)
+  .update(sampleTimesBootstrap)
+  .update(proceduralBootstrap)
   .update(samplerBootstrap)
+  .update(cameraPathSamplerBootstrap)
   .digest('hex');
 const loaderSha256 = threeRuntime.gltfLoader.sha256;
 
@@ -111,7 +132,7 @@ export function createSceneCapture(root, scenes, models = new Map()) {
           inSeconds: wipeIn?.durationSeconds,
           outSeconds: wipeOut?.durationSeconds,
         };
-      const { assets, animations = [], keyframes } = clip.scene3d;
+      const { assets, animations = [], keyframes, post, sampling } = clip.scene3d;
       const { parameters, controls } = modules[module].descriptor;
       instances.push({
         id,
@@ -119,8 +140,18 @@ export function createSceneCapture(root, scenes, models = new Map()) {
         clipId: clip.id,
         module,
         parameters: resolveSceneParameters(parameters, clip.scene3d.parameters),
+        rig: modules[module].rig
+          ? resolveSceneRig(
+              modules[module].rig,
+              modules[module].descriptor,
+              resolveSceneParameters(parameters, clip.scene3d.parameters),
+            )
+          : undefined,
         controls,
         keyframes,
+        post: scenePostEnabled(post) ? post : undefined,
+        sampling: sceneSamplingEnabled(sampling) ? sampling : undefined,
+        cameraCuts: (keyframes?.camera?.path ?? []).filter(({ cut }) => cut === true).map(({ time }) => time),
         ...(assets && Object.keys(assets).length
           ? {
               bindings: Object.fromEntries(
@@ -139,20 +170,26 @@ export function createSceneCapture(root, scenes, models = new Map()) {
           : {}),
         transitions,
         durationSeconds: original.durationSeconds,
+        timelineStart: original.timelineStart,
         animationSourceOffset: original.compositionTimeOffsetSeconds ?? 0,
       });
       return { id, wipe: wipeIn ?? wipeOut };
     },
-    script(width, height) {
+    script(width, height, sceneObservations, fps) {
+      const rateValue = normalizeFrameRate(fps ?? 30);
+      const [numerator, denominator = '1'] =
+        typeof rateValue === 'number' ? [String(rateValue), '1'] : rateValue.split('/');
       const config = JSON.stringify({
         width,
         height,
+        fps: { numerator: Number(numerator), denominator: Number(denominator) },
         threeRevision: threeRuntime.revision,
         modules: modules.map(({ bytes }) => bytes.toString('base64')),
         instances,
         models: [...models.values()].map(({ bytes }) => bytes.toString('base64')),
+        ...(sceneObservations ? { sceneObservations } : {}),
       }).replace(/</g, '\\u003c');
-      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap});</script>`;
+      return `<script>(${browserBootstrap})(${config},${probeWebgl.toString()},${loader ? modelBootstrap : 'undefined'},${controlsBootstrap},${samplerBootstrap},${cameraPathSamplerBootstrap},${rigBootstrap},${postBootstrap},${samplingBootstrap},${sampleTimesBootstrap},${proceduralBootstrap});</script>`;
     },
     write(html) {
       for (const [file, content] of [[bundlePath, bundle], ...(loader ? [[loaderPath, loader]] : []), [entry, html]]) {

@@ -1,0 +1,37 @@
+[
+  {
+    "schemaVersion": 1,
+    "matrixVersion": "static-state-paired-v1",
+    "sample": 1,
+    "seed": "41eeb60e2477a697592e944533056d99",
+    "profile": {
+      "width": 1080,
+      "height": 1920,
+      "frames": 1800,
+      "fps": 30,
+      "durationSeconds": 60,
+      "quality": "draft",
+      "workers": 1,
+      "titleFrameStarts": [
+        180,
+        720,
+        1260
+      ]
+    },
+    "environment": {
+      "browser": "Chromium system executable (absolute path omitted)",
+      "hyperframesVersion": "0.10.63",
+      "availableParallelism": 2,
+      "captureMode": "software via --no-browser-gpu",
+      "memoryScope": "sampled RSS sum of benchmark runner and recursive child processes using /proc parent IDs every 100ms"
+    },
+    "pairOrder": [
+      "continuous",
+      "incremental"
+    ],
+    "measurements": [],
+    "pairs": {},
+    "completed": false,
+    "failure": "Render exceeded the configured timeout of 240 seconds."
+  }
+]

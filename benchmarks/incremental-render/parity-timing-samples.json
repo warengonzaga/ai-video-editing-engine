@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "head": "local",
+  "testTimeoutMs": 180000,
+  "childTimeoutMs": 90000,
+  "environment": {
+    "browser": "/usr/bin/chromium",
+    "hyperframesVersion": "0.10.63",
+    "platform": "linux",
+    "release": "node",
+    "availableParallelism": 2,
+    "logicalCpus": 3,
+    "totalMemoryBytes": 10452434944,
+    "cachePath": "/tmp/aive-incremental-parity-vu6PhX/.hyperframes-cache"
+  },
+  "startedAt": "2026-12-29T17:43:53.104Z",
+  "stages": [
+    {
+      "stage": "project-setup",
+      "label": "30fps",
+      "elapsedMs": 8.696750000000009
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps absolute frame 0",
+      "elapsedMs": 54.592451000004075
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps absolute frame 4",
+      "elapsedMs": 20.576519000009284
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps absolute frame 8",
+      "elapsedMs": 12.234517999997479
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps window frame 2",
+      "elapsedMs": 7.8637000000017
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps window frame 3",
+      "elapsedMs": 14.460673000008683
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps window frame 4",
+      "elapsedMs": 9.952944999997271
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps window frame 5",
+      "elapsedMs": 14.528004000007058
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "30fps window frame 6",
+      "elapsedMs": 8.72631499999261
+    },
+    {
+      "stage": "project-setup",
+      "label": "ntsc",
+      "elapsedMs": 2.395504999993136
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "ntsc absolute frame 0",
+      "elapsedMs": 16.778301000013016
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "ntsc absolute frame 4",
+      "elapsedMs": 14.804077000007965
+    },
+    {
+      "stage": "png-byte-rgba-compare",
+      "label": "ntsc absolute frame 8",
+      "elapsedMs": 9.73110900001484
+    },
+    {
+      "stage": "fixture-cleanup",
+      "elapsedMs": 10.291201999993064
+    }
+  ],
+  "renders": [
+    {
+      "label": "30fps",
+      "action": "render",
+      "elapsedMs": 18563.007946,
+      "rendererReportedSeconds": 12.2,
+      "cliStartupAndShutdownMs": 6363.0079460000015,
+      "rendererStagesSeconds": {
+        "compile": 0.6,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 6.6,
+        "capture": 4.9,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/30fps-full"
+    },
+    {
+      "label": "30fps",
+      "action": "render-range",
+      "absoluteStartSeconds": 0,
+      "absoluteEndSeconds": 0.03333333333333333,
+      "elapsedMs": 24992.197783000003,
+      "rendererReportedSeconds": 18.4,
+      "cliStartupAndShutdownMs": 6592.197783000003,
+      "rendererStagesSeconds": {
+        "compile": 0.3,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 6.5,
+        "capture": 11.4,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/30fps-single-0"
+    },
+    {
+      "label": "30fps",
+      "action": "render-range",
+      "absoluteStartSeconds": 0.13333333333333333,
+      "absoluteEndSeconds": 0.16666666666666666,
+      "elapsedMs": 21994.723643000005,
+      "rendererReportedSeconds": 14.9,
+      "cliStartupAndShutdownMs": 7094.723643000005,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.4,
+        "capture": 9.1,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/30fps-single-4"
+    },
+    {
+      "label": "30fps",
+      "action": "render-range",
+      "absoluteStartSeconds": 0.26666666666666666,
+      "absoluteEndSeconds": 0.3,
+      "elapsedMs": 16187.87217799999,
+      "rendererReportedSeconds": 10.1,
+      "cliStartupAndShutdownMs": 6087.8721779999905,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.8,
+        "capture": 3.8,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/30fps-single-8"
+    },
+    {
+      "label": "30fps",
+      "action": "render-range",
+      "absoluteStartSeconds": 0.06666666666666667,
+      "absoluteEndSeconds": 0.23333333333333334,
+      "elapsedMs": 17732.07594299999,
+      "rendererReportedSeconds": 11,
+      "cliStartupAndShutdownMs": 6732.075942999989,
+      "rendererStagesSeconds": {
+        "compile": 0.3,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 6,
+        "capture": 4.5,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/30fps-middle-window"
+    },
+    {
+      "label": "ntsc",
+      "action": "render",
+      "elapsedMs": 17014.42773699999,
+      "rendererReportedSeconds": 10.7,
+      "cliStartupAndShutdownMs": 6314.427736999991,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.8,
+        "capture": 4.5,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/ntsc-full"
+    },
+    {
+      "label": "ntsc",
+      "action": "render-range",
+      "absoluteStartSeconds": 0,
+      "absoluteEndSeconds": 0.03336666666666667,
+      "elapsedMs": 16461.534260999993,
+      "rendererReportedSeconds": 9.8,
+      "cliStartupAndShutdownMs": 6661.534260999993,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.5,
+        "capture": 3.8,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/ntsc-single-0"
+    },
+    {
+      "label": "ntsc",
+      "action": "render-range",
+      "absoluteStartSeconds": 0.13346666666666668,
+      "absoluteEndSeconds": 0.16683333333333333,
+      "elapsedMs": 15876.559596000006,
+      "rendererReportedSeconds": 10,
+      "cliStartupAndShutdownMs": 5876.559596000006,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.4,
+        "capture": 4.1,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/ntsc-single-4"
+    },
+    {
+      "label": "ntsc",
+      "action": "render-range",
+      "absoluteStartSeconds": 0.26693333333333336,
+      "absoluteEndSeconds": 0.3003,
+      "elapsedMs": 16737.26091099999,
+      "rendererReportedSeconds": 10.3,
+      "cliStartupAndShutdownMs": 6437.26091099999,
+      "rendererStagesSeconds": {
+        "compile": 0.2,
+        "extract": 0,
+        "audio": 0,
+        "probe": 0,
+        "setup": 5.8,
+        "capture": 4,
+        "encode": 0
+      },
+      "browserRoute": "software-gpu",
+      "output": "/tmp/aive-incremental-parity-vu6PhX/ntsc-single-8"
+    },
+    {
+      "label": "ntsc",
+      "action": "render-range",
+      "elapsedMs": 12481.59938,
+      "failure": "aggregate-timeout",
+      "error": "The complete ten-render parity gate exceeded its unchanged 180-second budget."
+    }
+  ],
+  "outcome": "aggregate-timeout",
+  "completedAt": "2026-12-29T17:46:51.383Z",
+  "elapsedMs": 178041.259378,
+  "failure": "The final NTSC middle-window child was aborted before its own 90-second deadline when the overall test reached 178.3 seconds. Nine child renders and all comparisons completed before cancellation passed; the original 180-second aggregate gate failed.",
+  "aggregateElapsedMs": 178309,
+  "aggregateAbortGuardMsBeforeTestTimeout": 5000
+}

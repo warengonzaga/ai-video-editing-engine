@@ -1,0 +1,31 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "duration": "19.100000",
+            "nb_frames": "573"
+        },
+        {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "duration": "19.100000",
+            "nb_frames": "897"
+        }
+    ],
+    "format": {
+        "duration": "19.100000",
+        "size": "914126"
+    }
+}

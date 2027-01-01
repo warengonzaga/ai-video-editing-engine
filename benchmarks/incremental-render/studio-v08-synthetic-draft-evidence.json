@@ -1,0 +1,78 @@
+{
+  "fixture_scope": "synthetic test-only draft; not user-approved or production content",
+  "studio_version": "0.8.0",
+  "studio_commit": "990cd3e179bd9eb4d53f8147aef7dd4e5aaf14b7",
+  "fixture_audio_note": "locally generated 440 Hz tone, not spoken narration; supplied test words are synthetic captions and are not claimed to match speech",
+  "approval_command": "not run; no creator authorization supplied",
+  "unapproved_final_gate": "render returned storyboard is not approved; requested MP4 absent",
+  "draft_command": "explainer render <project> --preview --sfx --duck-under-speech --output <local-draft-preview.mp4> --json",
+  "draft_output_sha256": "2260409402471ef472c945319e732184e6a111e54e89ab6874dadb2f007463e2",
+  "source_hashes": {
+    "synthetic_tone": "6b34507570027d102e80c61a3059e5f4643cd8047adcf36cf1708fa26adbe7b7",
+    "script": "4129d2719ce39eaf402a52bd1875ecd7a4df882cccf12d686d864c78909c59ba",
+    "word_timings": "84348f828d11ef1be886183541f3975d20a045a8b42a1ef7f2fc608783a7aeec",
+    "storyboard": "979c10db97fd781495c4f431a58b63a08a4a4e133a5c6a9f42b2d46efdaabeef",
+    "sfx_cues": "2a0f23dbab960aaa1644e6988d9385dcf0961afbf91f7b72212ab5a847d867bd",
+    "timeline": "9fdd36aea901f97c03691602be1f788823cdb607430f69de2d9388705e4e1f47"
+  },
+  "track_order_8": {
+    "audio": [
+      "studio-sfx"
+    ],
+    "visual": [
+      "studio-draft"
+    ],
+    "validation": "Timeline valid."
+  },
+  "encoded_probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2
+      }
+    ],
+    "format": {
+      "duration": "3.000000"
+    }
+  },
+  "review_artifacts": {
+    "note": "Legacy tone-only scratch paths omitted; superseded for narration by studio-spoken-draft-evidence.json."
+  },
+  "draft_audio_qa": {
+    "schemaVersion": 1,
+    "kind": "audio-quality",
+    "status": "measured",
+    "state": "measured",
+    "passed": null,
+    "audioStream": {
+      "ordinal": 0,
+      "streamIndex": 1,
+      "codec": "aac",
+      "channels": 2,
+      "sampleRate": 48000,
+      "startSeconds": 0,
+      "durationSeconds": 3
+    },
+    "streamDeltas": {
+      "startSeconds": 0,
+      "endSeconds": 0
+    },
+    "measurements": {
+      "integratedLoudnessLUFS": -15.95,
+      "truePeakDBTP": -12.61,
+      "loudnessRangeLU": 0
+    },
+    "targets": null,
+    "violations": [],
+    "diagnostics": []
+  },
+  "draft_audio_qa_note": "Technical decoded-file QA of the test-only tone preview; not evidence of human review, spoken narration alignment, mix equivalence, or an approved final export."
+}

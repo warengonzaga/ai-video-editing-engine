@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "scope": "local bounded stage replay; test-only; production incremental MP4 remains disabled",
+  "hyperframesVersion": "0.10.63",
+  "profile": {
+    "width": 320,
+    "height": 180,
+    "frames": 9,
+    "quality": "draft",
+    "workers": 1,
+    "capture": "HyperFrames screenshot, disk diagnostic verified against untouched streaming reference",
+    "audio": "single synthetic 440 Hz voice track only; no SFX or ducking"
+  },
+  "settings": {
+    "fps30": {
+      "preset": "ultrafast",
+      "crf": 28,
+      "codec": "libx264",
+      "threads": 2,
+      "filterThreads": 2,
+      "pixelFormat": "yuv420p",
+      "trackTimescale": 90000
+    },
+    "sdrFilter": "scale=in_color_matrix=bt601:in_range=pc:flags=neighbor+accurate_rnd,format=gbrp,scale=out_color_matrix=bt709:out_range=tv:flags=neighbor,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
+  },
+  "rates": {
+    "30": {
+      "diskDiagnosticEqualsContinuous": {
+        "decodedRGBA": true,
+        "decodedPCM": true,
+        "pts": true,
+        "frames": 9
+      },
+      "originalJPEGReplay": {
+        "decodedPictureExact": true,
+        "ptsExact": true,
+        "firstMismatch": null
+      },
+      "PNGReplayWithPinnedEncoder": {
+        "decodedPictureExact": false,
+        "ptsExact": true,
+        "firstMismatch": {
+          "frame": 0,
+          "byteOffset": 2,
+          "pixel": 0,
+          "channel": "B",
+          "continuousValue": 58,
+          "pngReplayValue": 60
+        }
+      },
+      "singleNativeJPEGRepresentativeRepeated": {
+        "decodedPictureExact": true,
+        "ptsExact": true,
+        "sourceJPEGDistinctHashes": 1,
+        "sourcePNGDistinctHashes": 1
+      },
+      "artifactDirectory": "supplemental scratch artifacts not bundled; numerical results are preserved in this JSON"
+    },
+    "ntsc": {
+      "diskDiagnosticEqualsContinuous": {
+        "decodedRGBA": true,
+        "decodedPCM": true,
+        "pts": true,
+        "frames": 9
+      },
+      "originalJPEGReplay": {
+        "decodedPictureExact": true,
+        "ptsExact": true,
+        "firstMismatch": null
+      },
+      "PNGReplayWithPinnedEncoder": {
+        "decodedPictureExact": false,
+        "ptsExact": true,
+        "firstMismatch": {
+          "frame": 0,
+          "byteOffset": 2,
+          "pixel": 0,
+          "channel": "B",
+          "continuousValue": 58,
+          "pngReplayValue": 60
+        }
+      },
+      "singleNativeJPEGRepresentativeRepeated": {
+        "decodedPictureExact": true,
+        "ptsExact": true,
+        "sourceJPEGDistinctHashes": 1,
+        "sourcePNGDistinctHashes": 1
+      },
+      "artifactDirectory": "supplemental scratch artifacts not bundled; numerical results are preserved in this JSON"
+    }
+  },
+  "finding": "The verified JPEG replay exactly reproduces the untouched continuous render at both rates. PNG input through the exact same pinned filter and encoder does not: at each rate the first decoded-output mismatch is frame 0, pixel 0, blue, continuous 58 versus PNG replay 60; capture-input comparison first differs at frame 0, pixel 0, red, JPEG 19 versus PNG 20. A single actual JPEG representative repeated for all nine static frames reproduces continuous pixels and PTS at both rates. Native-JPEG representative caching is a viable narrow experiment for invariant static states but is not implemented or qualified generally.",
+  "checkedAt": "2026-12-29",
+  "engineVersion": "0.7.0",
+  "engineCommit": "e8ea39db162afd6a457addb59f6276e34e46b87c"
+}

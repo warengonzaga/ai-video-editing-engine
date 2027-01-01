@@ -16,6 +16,24 @@ test('reports versioned runtime, tools, encoder and filter capabilities', () => 
   assert.equal(capabilities.requiredToolsReady, true);
   assert.equal(typeof capabilities.media.sfxMix.available, 'boolean');
   assert.equal(capabilities.media.sfxMix.outputs.includes('wav'), true);
+  assert.equal(capabilities.media.scenePost.operation, 'set-scene-post');
+  assert.equal(capabilities.media.sceneSampling.operation, 'set-scene-sampling');
+  assert.equal(capabilities.media.sceneProcedural.available, true);
+  assert.deepEqual(capabilities.media.timelineCues.sources, [
+    'marker',
+    'caption-word-timings',
+    'registered-audio-transcript',
+    'audio-source-time',
+  ]);
+  assert.deepEqual(capabilities.media.sceneProcedural.particles.presets, ['dust', 'snow']);
+  assert.equal(capabilities.media.scenePost.maxTargetPixels, 16_000_000);
+  assert.deepEqual(capabilities.media.scenePost.limits.bloom.intensity, [0, 0.5]);
+  assert.deepEqual(capabilities.media.scenePost.limits.shafts.intensity, [0, 0.3]);
+  assert.ok(capabilities.media.scenePost.features.includes('depth-of-field'));
+  assert.equal(capabilities.render.incremental.schemaVersion, 1);
+  assert.deepEqual(capabilities.render.incremental.formats, ['png-sequence']);
+  assert.equal(capabilities.render.incremental.continuousRenderRemainsDefault, true);
+  assert.equal(capabilities.render.incremental.runtime.checked, false);
   assert.equal(Object.hasOwn(capabilities, 'avatar'), false);
   assert.equal(Object.hasOwn(capabilities.tools, 'rhubarb'), false);
 });
@@ -31,6 +49,7 @@ test('reports absent external tools without throwing', () => {
   assert.equal(capabilities.render.videoEncoders.h264, false);
   assert.equal(capabilities.requiredToolsReady, false);
   assert.equal(capabilities.media.sfxMix.available, false);
+  assert.equal(capabilities.render.incremental.available, false);
 });
 
 test('rejects unsupported capability query options', () => {
@@ -46,4 +65,5 @@ test('prints the same capability contract through the CLI', () => {
   const capabilities = JSON.parse(result.stdout);
   assert.equal(capabilities.schemaVersion, 1);
   assert.equal(Object.hasOwn(capabilities.tools, 'rhubarb'), false);
+  assert.equal(capabilities.render.incremental.available, true);
 });

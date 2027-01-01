@@ -61,6 +61,7 @@ export {
 } from './project/templates.mjs';
 export { inspectAudioQuality } from './qa/audio-quality.mjs';
 export { inspectCanvasLayout } from './qa/canvas-layout.mjs';
+export { createFrameProof } from './qa/frame-proof.mjs';
 export { listSafeZonePresets, SAFE_ZONE_PRESETS } from './qa/frame-rect.mjs';
 export { inspectRegionFlicker } from './qa/region-flicker.mjs';
 export { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
@@ -81,7 +82,18 @@ export {
   renderProjectAsync,
   transcribeProject,
 } from './render/hyperframes.mjs';
+export { createPreviewSession } from './render/preview-session.mjs';
 export { probeSceneWebgl } from './scene/doctor.mjs';
+export { planSceneMotion } from './scene/motion.mjs';
+export { SCENE_POST_LIMITS, scenePostEnabled, validateScenePost } from './scene/post.mjs';
+export { planSceneReach } from './scene/reach.mjs';
+export { resolveSceneRig, validateSceneRig } from './scene/rig.mjs';
+export {
+  SCENE_SAMPLING_LIMITS,
+  sceneSampleTimes,
+  sceneSamplingEnabled,
+  validateSceneSampling,
+} from './scene/sampling.mjs';
 export { createScene3d, inspectScene3d, validateScene3d } from './scene/sources.mjs';
 export { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 export { assembleEditedTimeline, renderEditedProject, renderEditedProjectAsync } from './timeline/assemble.mjs';
@@ -92,6 +104,7 @@ export {
   resolveCaptionLayoutPreset,
 } from './timeline/caption-layouts.mjs';
 export { createCaptionTrack } from './timeline/captions.mjs';
+export { planTimelineCues, resolveTimelineCues, TIMELINE_CUE_LIMITS } from './timeline/cues.mjs';
 export {
   addTimelineClip,
   addTimelineTrack,

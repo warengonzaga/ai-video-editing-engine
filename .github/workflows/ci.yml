@@ -66,6 +66,20 @@ jobs:
       - name: Install HyperFrames browser
         run: bun node_modules/hyperframes/bin/hyperframes.mjs browser ensure
 
+      - name: Export canonical HyperFrames browser and record runner
+        run: |
+          browser="$(bun node_modules/hyperframes/bin/hyperframes.mjs browser path | tail -n 1)"
+          browser="$(realpath -e "$browser")"
+          test -x "$browser"
+          echo "HYPERFRAMES_BROWSER_PATH=$browser" >> "$GITHUB_ENV"
+          echo "HyperFrames browser: $browser"
+          "$browser" --version
+          echo "CPU count: $(nproc)"
+          free -h
+          echo "Memory cgroup current/max: $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo unavailable) / $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unavailable)"
+          echo "PIDs cgroup current/max: $(cat /sys/fs/cgroup/pids.current 2>/dev/null || echo unavailable) / $(cat /sys/fs/cgroup/pids.max 2>/dev/null || echo unavailable)"
+          df -h /dev/shm
+
       - name: Check formatting and lint
         run: bun run check
 
@@ -83,6 +97,15 @@ jobs:
           path: ${{ runner.temp }}/aive-render-smoke-*/video-projects
           if-no-files-found: ignore
           retention-days: 3
+
+      - name: Record browser process and resource state after failure
+        if: failure()
+        run: |
+          ps -eo pid,ppid,rss,stat,comm,args --forest | grep -E 'PID|chrome|chromium|bun|hyperframes' || true
+          free -h
+          echo "Memory cgroup current/max: $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo unavailable) / $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unavailable)"
+          echo "PIDs cgroup current/max: $(cat /sys/fs/cgroup/pids.current 2>/dev/null || echo unavailable) / $(cat /sys/fs/cgroup/pids.max 2>/dev/null || echo unavailable)"
+          df -h /dev/shm
 
       - name: Audit production dependencies
         run: bun audit --omit=dev

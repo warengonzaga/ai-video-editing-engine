@@ -111,8 +111,26 @@ For video or still clips, use `set-color-grade` to apply an SDR grade or a
 preset from `set-color-grade-presets`. Keep `.cube` LUT files inside the
 project and declare the LUT color space as `srgb` or `linear-srgb`. Use
 `aivee qa layout <timeline.json> <options.json>` to check selected canvas
-alignment, spacing, or snapping rules. Layout checks leave rendered pixels
-and the timeline unchanged.
+alignment, equal spacing, or grid snapping with `align`, `distribution`,
+or `grid`. Set a constraint's `projectFrames` for simultaneous placement
+at zero-based project frames, or `sampleTimes` for independent clip-local
+samples. Use only one clock per constraint.
+
+Project frames also support `bounds` for overflow and edge padding,
+`overlap` and `spacing` for an explicitly named clip pair, `short-lived`
+for visible runs that start on a sampled frame, and `motion` for placement
+jumps from the previous frame. Set `minPixels` for padding or minimum
+spacing, `minFrames` (2–120) for short runs, or `maxPixelsPerFrame` for
+motion. Use `severity: "warning"` for advisory findings. Set
+`expectedCuts` to exempt exact motion frames and `intentionalOverlap: true`
+to exempt one overlap pair.
+
+Use at most 18,000 project frames per constraint and 18,000 combined
+clip-frame samples for the preflight rules. Opaque compositions and 3D
+scenes have unsupported placement coverage. An incomplete check without
+an error reports `passed: null` and exits 1. These read-only checks measure
+placement geometry. Use rendered evidence for masks, fades, pixel clipping,
+and visual quality.
 
 ## Templates, composition, and rendering
 
@@ -243,12 +261,123 @@ Both render APIs accept an optional options object. Async rendering accepts an
 accept an options JSON path after quality. Render output paths must be new.
 `aivee doctor` reports local render prerequisites.
 
+`timeline render` and `renderTimelineAsync` support opt-in incremental PNG
+capture with `{"format":"png-sequence","workers":1,"incremental":"auto"}`.
+This is limited to draft, whole-frame, opaque SDR projects containing certified
+static Engine text with an explicit installed font. Image assets and other
+unsupported content use continuous rendering. `"incremental":"refresh"`
+recaptures eligible intervals; omitted or `"off"` keeps the continuous path.
+The current profile does not certify audio or MP4 output. Check
+`render.incremental` from `aivee capabilities` for the exact runtime limits.
+
+For repeated random frame reads while editing a certified static composition,
+use the opt-in `createPreviewSession(projectPath, timeline)` API. It keeps
+representative PNGs in process memory, supports 1800 frames and four visual
+states, and allows only `set-overlay` edits of `properties.text`. Pass the
+returned revision as `expectedRevision` to reject stale operations. Always
+`await session.close()` in a `finally` block. Unsupported compositions need a
+cold `previewTimelineAsync` call.
+
 For timed captions, the range uses the full caption layout and the selected
 portion of its word highlights. Read `rangeDiagnostics` for skipped audio
 rules, range-local sidechain context, or mastering reanalysis. Use
 `aivee qa audio <path-to-final-media> [targets.json]` to check delivery loudness
 and true peak after rendering. With `resumeCheckpoint: true` in async render
 options, repeating an interrupted render can reuse completed browser capture.
+
+## Inspect exact rendered frames
+
+Run `aivee qa proof <project> <timeline.json> <new-output-dir> <options.json> [before-timeline.json]`
+for local visual evidence. Set `HYPERFRAMES_BROWSER_PATH` to a Chromium
+executable and check `render.frameProof` in `aivee capabilities`. Choose
+1–16 unique, zero-based indexes in `frames`. Add an integer pixel `crop`,
+`contactSheet: true`, or up to 24 ordered `replayFrames` from the selected
+frames per revision. The optional before timeline uses the same project
+inputs, canvas, and frame rate.
+
+The command saves silent PNG evidence and a versioned `manifest.json` with
+frame times, input and runtime identity, and file and decoded pixel hashes.
+A replay mismatch exits 1 and keeps the evidence. Pixel comparison describes
+the recorded environment. Use a new output directory outside the project.
+
+Each revision must align to whole frames and fit both limits, 300 frames
+and 250 million capture pixels. For example, a 1080×1920 timeline at 30 fps
+can cover up to 120 frames (4 seconds). Use a short, frame-aligned project
+or separately prepared excerpt for longer material. See the
+[frame proof guide](../../docs/frame-proof.md) for input and replay details.
+
+For authored contact QA, add `sceneContacts` to the same external options JSON.
+Name one scene occurrence, exact unique `Object3D.name` landmarks and local
+points, then declare held plant or target-relative grip intervals with explicit
+world, pixel and optional orientation thresholds. The proof samples actual
+world transforms and camera matrices after each draw across every interval
+frame. Review `passed`, coverage, reason codes and worst-frame evidence; the
+command exits 1 on measured failure or incomplete required coverage. This is
+not decoded-pixel visibility, general collision detection or general IK.
+
+For camera path authoring, declare `camera.defaults.path` as the camera's
+only property and edit `scene3d.keyframes.camera.path` with
+`set-scene-keyframes`. Use complete world-space position/look-at and lens
+poses, a first key at source time zero, and explicit `cut: true` keys for shot
+boundaries. Roll is continuous degrees around the local optical axis; 350 to
+370 degrees is a 20 degree turn. The shot-local shape-preserving cubic
+interpolator smooths velocity at ordinary knots, but not acceleration or jerk.
+`focusDistance` is recorded and can drive depth of field only when the scene
+occurrence explicitly enables `scene3d.post.depthOfField`. Inspect the
+evaluated `path` value at the exact source time before capture.
+
+Native scene post effects are occurrence-local `scene3d.post` settings edited
+with `set-scene-post`. Review and apply its revision-bound plan. Disabled or
+all-zero effects preserve direct rendering. The bounded deterministic pass
+supports depth of field, contact shading, depth-aware bloom, and authored
+screen-space shafts. Prefer opaque depth-writing geometry; glass and custom
+depth shaders have limited coverage. See the [Frame Proof guide](../../docs/frame-proof.md)
+for measured decoded-output comparisons and limits.
+
+An occurrence may also use `scene3d.sampling` with `set-scene-sampling` for
+deterministic shutter exposure and a 2× spatial resolve. Keep the no-op form
+(`temporalSamples: 1`, `shutterDegrees: 0`, `spatialScale: 1`) for the original
+single-draw path. Fractional scene seeks must be deterministic; declare
+source-time cuts, including authored cuts not represented by camera-path keys.
+Exposure narrows at cut and occurrence boundaries. Scene geometry observations
+remain nominal-time measurements; decoded proof stills measure the resolved
+image. Stateful or wall-clock animation, temporal feedback, and full-composition
+motion blur are unsupported. Review sampled and direct frames together. See
+[native scene usage](../../docs/usage.md#scene-post-processing-and-temporal-sampling)
+and the [Frame Proof guide](../../docs/frame-proof.md).
+
+Native scene modules can use setup-only `procedural.surface()` and
+`procedural.particles()` helpers. Surface seeds create tiled color and
+roughness variation; dust and snow instance transforms are recomputed from
+absolute source time on each seek. Use declared scene parameters for seeds,
+counts, and other editable values. AIVEE owns and disposes generated materials,
+textures, particle geometry, and instances per occurrence. The capture bounds
+are 16 surfaces, 1,048,576 generated texture texels, 8 particle fields, and
+2,048 instances. These helpers provide generic visual effects, not material
+synthesis, weather, collision, fluid, or volumetric simulation. See the
+[native scene usage guide](../../docs/usage.md#deterministic-procedural-surfaces-and-particles).
+
+For camera motion QA, add `sceneCamera` to the external Frame Proof options.
+Supply explicit limits for world speed, acceleration, jerk and angular speed;
+give intentional fast moves explicit replacement limits and a reason. The
+proof samples each requested frame and at most three preceding frames for
+derivative context, then reports violations by ending project frame. Authored
+path cuts are authoritative; legacy camera cuts may be annotated as
+`cutFrames`. Review measured values and suggested frames, and keep geometric
+seek repeats distinct from decoded PNG range replays. `focusDistance` does
+not produce blur, and camera motion QA does not assess subject visibility or
+composition quality. See the [Frame Proof guide](../../docs/frame-proof.md)
+for complete request examples and limits.
+
+For final decoded-output subject checks, add `sceneSubjects` to those same
+Frame Proof options. Name native scene landmarks, choose pixel regions, and
+declare explicit inclusive RGB byte masks for foreground visibility, shape,
+and framing checks. Luminance comparisons use linearized sRGB from the actual
+selected PNG. Review the output contact sheet, check coverage, replay hashes,
+and the revision-bound evidence digest. This measures the authored regions;
+it does not identify arbitrary subjects, distinguish all same-colored
+occluders, or establish physically correct lighting. See the Frame Proof
+guide for the complete request shape and limits.
 
 ## Render native 3D scenes
 
@@ -267,6 +396,30 @@ Use `set-scene-binding` for model and embedded animation bindings, and
 to sample one scene occurrence. Keyframes use scene source time. See the
 [native scene usage guide](../../docs/usage.md#native-threejs-scenes)
 for schemas, formats, and capture limits.
+
+Scenes may declare a project-local `.rig.json` file for a reusable joint
+hierarchy, landmarks, material slots, and material-only appearance presets.
+Provide an object quaternion control for each joint with a matching rest
+quaternion; non-root pivots cannot animate position or scale. Each occurrence
+gets fresh pivots. Authored modules can attach distinct Three.js objects with
+`rig.attach(jointId, object)` and read the selected `rig.materials` and
+`rig.expressions`. The rig bytes are part of the source digest. This does not
+retarget skinned GLB hierarchies.
+
+For an explicitly agreed two-link arm, call `timeline plan-reach` with a
+schemaVersion 1 JSON request and inspect its diagnostics and review plan. First
+verify that the authored upper pivot is at the requested root, the lower pivot
+is its child at the upper link length, both links extend along local `+X`, and
+the parent frame has unit scale. The descriptor cannot prove this hierarchy.
+Apply only through the returned revision-bound plan. This planner does not
+provide general physics or collision checks.
+
+For a declared positive-X rig, `timeline plan-motion` compiles bounded idle,
+walk, run, turn, two-link reach/hold, pose, and gesture requests into editable
+scene keyframes. Inspect the revision-bound review plan before applying it. Its
+`sceneContacts` request separately measures planted feet and held palms in the
+actual native render. Reach and hold use a static authored target pose. The
+planner does not adapt to terrain or simulate balance.
 
 ## Source-first animation and voiceover QA
 
@@ -302,3 +455,23 @@ workflow, creative decisions, brand/avatar rules, and review gates in the
 Studio's existing instructions. Studios may reference `aivee guide` for
 Engine commands; discovery only prints this manual and never writes into a
 Studio workspace or changes its guidance.
+
+## Resolve semantic shot and narration cues
+
+Use `timeline resolve-cues` for read-only mapping of existing markers, caption
+word timings, supplied word transcripts, or source-media timestamps. Use
+`timeline plan-cues` to compile selected anchors into existing scene keyframe
+operations, inspect the returned review plan, and apply it through
+`timeline apply-plan`. Re-resolve after moving narration or changing a
+transcript, marker, or source. Cue plans recheck project-local input hashes at
+apply time. Repeated phrases require an explicit one-based occurrence.
+
+The resolver maps a cue to the first visible project frame using a ceiling;
+for forward audio it accounts for source inpoint and constant playback rate.
+Reverse playback, speed ramps, nonzero stream start offsets, and out-of-trim
+word timings are unsupported. A supplied transcript is timing metadata, not
+proof that its words match the recording. This workflow does not transcribe,
+force-align, or synthesize speech, and supplied timings do not establish that
+the recording contains those words. Frame Proof verifies visual timing and
+decoded frame consistency but excludes audio. Inspect a mixed preview
+separately for audible synchronization. See the [cue usage guide](../../docs/usage.md#semantic-shot-and-narration-cue-anchors).

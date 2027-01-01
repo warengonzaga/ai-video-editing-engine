@@ -42,6 +42,7 @@ import {
 } from './project/templates.mjs';
 import { inspectAudioQuality } from './qa/audio-quality.mjs';
 import { inspectCanvasLayout } from './qa/canvas-layout.mjs';
+import { createFrameProof } from './qa/frame-proof.mjs';
 import { inspectRegionFlicker } from './qa/region-flicker.mjs';
 import { inspectRegionSafeZone } from './qa/region-safe-zone.mjs';
 import {
@@ -53,10 +54,13 @@ import {
 } from './render/hyperframes.mjs';
 import { probeSceneWebgl } from './scene/doctor.mjs';
 import { readTimelineModels } from './scene/model-bindings.mjs';
+import { planSceneMotion } from './scene/motion.mjs';
+import { planSceneReach } from './scene/reach.mjs';
 import { createScene3d, inspectScene3d, readTimelineScenes, validateScene3d } from './scene/sources.mjs';
 import { createStudioProject, setupStudioWorkspace } from './studio/workspaces.mjs';
 import { renderEditedProjectAsync } from './timeline/assemble.mjs';
 import { createCaptionTrack } from './timeline/captions.mjs';
+import { planTimelineCues, resolveTimelineCues } from './timeline/cues.mjs';
 import { editTimeline, editTimelineBatch, previewTimelineEdit } from './timeline/edit.mjs';
 import { timelineFromEdl } from './timeline/from-edl.mjs';
 import {
@@ -403,6 +407,45 @@ async function main(args) {
       writeNewFile(resolve(outputPath), plan);
       console.log(`Wrote ${resolve(outputPath)} (review required)`);
     } else console.log(JSON.stringify(plan, null, 2));
+    return;
+  }
+  if (command === 'timeline' && commandArgs[0] === 'plan-reach' && [3, 4].includes(commandArgs.length)) {
+    const [, timelinePath, requestPath, project = dirname(resolve(timelinePath))] = commandArgs;
+    console.log(
+      JSON.stringify(
+        planSceneReach(readJson(resolve(timelinePath)), readJson(resolve(requestPath)), {
+          projectPath: resolve(project),
+        }),
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  if (command === 'timeline' && commandArgs[0] === 'plan-motion' && commandArgs.length === 4) {
+    const [, timelinePath, requestPath, project] = commandArgs;
+    console.log(
+      JSON.stringify(
+        planSceneMotion(readJson(resolve(timelinePath)), readJson(resolve(requestPath)), {
+          projectPath: resolve(project),
+        }),
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  if (command === 'timeline' && ['resolve-cues', 'plan-cues'].includes(commandArgs[0]) && commandArgs.length === 4) {
+    const [action, timelinePath, requestPath, project] = commandArgs;
+    const projectPath = resolve(project);
+    const resolvedRequestPath = isAbsolute(requestPath) ? resolve(requestPath) : resolve(projectPath, requestPath);
+    const requestRelativePath = relative(projectPath, resolvedRequestPath);
+    const result = (action === 'resolve-cues' ? resolveTimelineCues : planTimelineCues)(
+      readJson(resolve(timelinePath)),
+      readJson(resolvedRequestPath),
+      { projectPath, requestPath: requestRelativePath },
+    );
+    console.log(JSON.stringify(result, null, 2));
     return;
   }
   if (command === 'timeline' && commandArgs[0] === 'apply-plan' && commandArgs.length === 3) {
@@ -967,6 +1010,20 @@ async function main(args) {
     if (!report.passed) process.exitCode = 1;
     return;
   }
+  if (command === 'qa' && commandArgs[0] === 'proof' && commandArgs.length >= 5 && commandArgs.length <= 6) {
+    const [, projectPath, timelinePath, outputPath, optionsPath, beforePath] = commandArgs;
+    const report = await runWithInterrupt(
+      (signal) =>
+        createFrameProof(projectPath, readJson(resolve(timelinePath)), outputPath, readJson(resolve(optionsPath)), {
+          ...(beforePath ? { before: readJson(resolve(beforePath)) } : {}),
+          signal,
+        }),
+      'Frame proof',
+    );
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.passed) process.exitCode = 1;
+    return;
+  }
   if (command === 'qa' && commandArgs[0] === 'audio' && commandArgs.length >= 2 && commandArgs.length <= 3) {
     const [, mediaPath, targetsPath] = commandArgs;
     const report = await runWithInterrupt(
@@ -1001,7 +1058,7 @@ async function main(args) {
   asset relink <project> <assetId> <replacement-media>
   asset proxy create <project> <assetId> [maxDimension] [crf] [frameRate]
   edit <project> <assetId> <transcript.json> <approved-edl.json> [output.mp4] [draft|standard|high]
-  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json [project]] | timeline preview-edit <timeline.json> <operation.json> [--plan] [project] | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json> [project]
+  timeline create <project> [output.json|durationSeconds] [durationSeconds] | timeline validate <timeline.json> [project] | timeline inspect <timeline.json> [query.json [project]] | timeline preview-edit <timeline.json> <operation.json> [--plan] [project] | timeline resolve-cues|plan-cues <timeline.json> <cues.json> <project> | timeline plan-broll <timeline.json> <scene-review.json> <asset-id> <video-track-id> <placements.json> [new-plan.json] | timeline plan-reach <timeline.json> <request.json> [project] | timeline plan-motion <timeline.json> <request.json> <project> | timeline apply-plan <timeline.json> <review-plan.json> | timeline edit <timeline.json> <operation.json> <new-timeline.json> [project]
   timeline project-edit <timeline.json> <operation.json> [history-limit] | timeline undo|redo <timeline.json> | timeline history <timeline.json> [show|reset [limit]]
   timeline export-otio <project> <timeline.json> <new-output.otio>
   timeline import-otio <project> <input.otio> <new-timeline.json>
@@ -1014,6 +1071,7 @@ async function main(args) {
   analyze <media> <provider-module.mjs> <new-analysis.json> [provider-options.json]
   detect-scenes <media> <new-analysis.json> [options.json]
   scene-review <media> <new-output-directory> [options.json]
+  qa proof <project> <timeline.json> <output-directory> <options.json> [before-timeline.json]
   qa flicker <media> [options.json] | qa safe-zone <timeline.json|boxes.json> [options.json] | qa layout <timeline.json> <options.json> | qa audio <media> [targets.json]
   analysis-to-edl <analysis.json> <review-required-edl.json> [options.json]
   approve-edl <reviewed-edl.json> <new-approved-edl.json>

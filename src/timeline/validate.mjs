@@ -99,7 +99,7 @@ export function validateTimeline(timeline) {
   }
 
   const trackIds = new Set();
-  const trackOrders = new Set();
+  const trackOrders = new Map();
   for (const track of timeline.tracks) {
     if (!track || !/^[a-z][a-z0-9-]*$/.test(track.id ?? '') || trackIds.has(track.id))
       throw new TypeError('Timeline track ids must be unique kebab-case ids.');
@@ -110,8 +110,10 @@ export function validateTimeline(timeline) {
       !Array.isArray(track.clips)
     )
       throw new TypeError(`Track ${track.id} has invalid kind, order, or clips.`);
-    if (trackOrders.has(track.order))
-      throw new TypeError(`Timeline track order ${track.order} is used more than once.`);
+    const orderGroup = track.kind === 'audio' ? 'audio' : 'visual';
+    const ordersForGroup = trackOrders.get(orderGroup) ?? new Set();
+    if (ordersForGroup.has(track.order))
+      throw new TypeError(`Timeline ${orderGroup} track order ${track.order} is used more than once.`);
     if (track.muted !== undefined && (track.kind !== 'audio' || typeof track.muted !== 'boolean'))
       throw new TypeError(`Track ${track.id} muted must be a boolean on an audio track.`);
     if (track.solo !== undefined && (track.kind !== 'audio' || typeof track.solo !== 'boolean'))
@@ -137,7 +139,8 @@ export function validateTimeline(timeline) {
     }
     validateAudioTrackVolumeKeyframes(track.volumeKeyframes, track, project.durationSeconds);
     trackIds.add(track.id);
-    trackOrders.add(track.order);
+    ordersForGroup.add(track.order);
+    trackOrders.set(orderGroup, ordersForGroup);
     const clipIds = new Set();
     const clips = [...track.clips].sort((a, b) => a.timelineStart - b.timelineStart);
     let previousEnd = 0;

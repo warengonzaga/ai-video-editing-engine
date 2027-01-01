@@ -1,0 +1,237 @@
+[
+  {
+    "text": "Every",
+    "start": 0,
+    "end": 0.4
+  },
+  {
+    "text": "rendered",
+    "start": 0.4,
+    "end": 0.82
+  },
+  {
+    "text": "frame",
+    "start": 0.82,
+    "end": 1.18
+  },
+  {
+    "text": "costs",
+    "start": 1.18,
+    "end": 1.58
+  },
+  {
+    "text": "time,",
+    "start": 1.58,
+    "end": 2.32
+  },
+  {
+    "text": "even",
+    "start": 2.42,
+    "end": 2.7
+  },
+  {
+    "text": "when",
+    "start": 2.7,
+    "end": 2.94
+  },
+  {
+    "text": "a",
+    "start": 2.94,
+    "end": 3.08
+  },
+  {
+    "text": "title",
+    "start": 3.08,
+    "end": 3.42
+  },
+  {
+    "text": "stays",
+    "start": 3.42,
+    "end": 3.92
+  },
+  {
+    "text": "unchanged.",
+    "start": 3.92,
+    "end": 4.6
+  },
+  {
+    "text": "A",
+    "start": 5.26,
+    "end": 5.32
+  },
+  {
+    "text": "static",
+    "start": 5.32,
+    "end": 5.68
+  },
+  {
+    "text": "state",
+    "start": 5.68,
+    "end": 6.02
+  },
+  {
+    "text": "cache",
+    "start": 6.02,
+    "end": 6.36
+  },
+  {
+    "text": "stores",
+    "start": 6.36,
+    "end": 6.76
+  },
+  {
+    "text": "one",
+    "start": 6.76,
+    "end": 7.02
+  },
+  {
+    "text": "verified",
+    "start": 7.02,
+    "end": 7.46
+  },
+  {
+    "text": "image",
+    "start": 7.46,
+    "end": 7.88
+  },
+  {
+    "text": "for",
+    "start": 7.88,
+    "end": 8.18
+  },
+  {
+    "text": "each",
+    "start": 8.18,
+    "end": 8.5
+  },
+  {
+    "text": "stable",
+    "start": 8.5,
+    "end": 8.86
+  },
+  {
+    "text": "visual",
+    "start": 8.86,
+    "end": 9.32
+  },
+  {
+    "text": "state",
+    "start": 9.32,
+    "end": 9.78
+  },
+  {
+    "text": "and",
+    "start": 9.78,
+    "end": 10.02
+  },
+  {
+    "text": "expands",
+    "start": 10.02,
+    "end": 10.56
+  },
+  {
+    "text": "it",
+    "start": 10.56,
+    "end": 10.82
+  },
+  {
+    "text": "across",
+    "start": 10.82,
+    "end": 11.18
+  },
+  {
+    "text": "the",
+    "start": 11.18,
+    "end": 11.52
+  },
+  {
+    "text": "timeline.",
+    "start": 11.52,
+    "end": 11.84
+  },
+  {
+    "text": "We",
+    "start": 12.34,
+    "end": 12.46
+  },
+  {
+    "text": "compare",
+    "start": 12.46,
+    "end": 12.78
+  },
+  {
+    "text": "every",
+    "start": 12.78,
+    "end": 13.28
+  },
+  {
+    "text": "output",
+    "start": 13.28,
+    "end": 13.52
+  },
+  {
+    "text": "frame",
+    "start": 13.52,
+    "end": 14.02
+  },
+  {
+    "text": "with",
+    "start": 14.02,
+    "end": 14.38
+  },
+  {
+    "text": "continuous",
+    "start": 14.38,
+    "end": 14.78
+  },
+  {
+    "text": "rendering,",
+    "start": 14.78,
+    "end": 15.4
+  },
+  {
+    "text": "then",
+    "start": 16.1,
+    "end": 16.16
+  },
+  {
+    "text": "fall",
+    "start": 16.16,
+    "end": 16.42
+  },
+  {
+    "text": "back",
+    "start": 16.42,
+    "end": 16.94
+  },
+  {
+    "text": "whenever",
+    "start": 16.94,
+    "end": 17.42
+  },
+  {
+    "text": "a",
+    "start": 17.42,
+    "end": 17.74
+  },
+  {
+    "text": "scene",
+    "start": 17.74,
+    "end": 17.92
+  },
+  {
+    "text": "depends",
+    "start": 17.92,
+    "end": 18.34
+  },
+  {
+    "text": "on",
+    "start": 18.34,
+    "end": 18.68
+  },
+  {
+    "text": "time.",
+    "start": 18.68,
+    "end": 19.02
+  }
+]
