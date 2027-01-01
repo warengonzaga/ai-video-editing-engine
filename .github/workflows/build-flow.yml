@@ -33,8 +33,12 @@ jobs:
       enable-gitleaks: false
       enable-codeql: false
       enable-docs: true
-      docs-mode: standalone
+      docs-mode: merge
       docs-source-dir: mdd
+      docs-path: docs
+      docs-base-path: /ai-video-editing-engine/docs
+      docs-site-build-command: mkdir -p site/assets/brand && cp assets/brand/aivee-icon-cyan.svg assets/brand/tokens.css site/assets/brand/ && test -f site/index.html
+      docs-site-output-dir: site
       docs-mdd-version: '0.3.3'
       package-registry: both
       package-npm-auth-method: oidc

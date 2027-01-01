@@ -10,3 +10,4 @@ video-projects/
 *.mov
 *.wav
 *.mp3
+/site/docs/

@@ -1,0 +1,16 @@
+/* AIVEE landing tokens. The MDD docs keep their default theme. */
+:root {
+  --aivee-ink: #07141a;
+  --aivee-surface: #0d252e;
+  --aivee-paper: #effdff;
+  --aivee-cyan: #22ddeb;
+  --aivee-cyan-dark: #087987;
+  --aivee-copy: #d3edf1;
+  --aivee-copy-light: #344e54;
+  --aivee-copy-on-paper: #40545a;
+  --aivee-muted: #a4c2c8;
+  --aivee-accent-soft: #c7f6fa;
+  --aivee-line: #28505a;
+  --aivee-line-light: #b4cfd4;
+  --aivee-cyan-ink: #07141a;
+}

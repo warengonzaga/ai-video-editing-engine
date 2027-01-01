@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07141a">
+  <title>Page not found · AIVEE</title>
+  <script>
+    const projectBase = "/ai-video-editing-engine/";
+    const oldPath = location.pathname.startsWith(projectBase)
+      ? location.pathname.slice(projectBase.length)
+      : "";
+    const legacyPages = new Set([
+      "architecture",
+      "aspect-ratio-presets",
+      "frame-proof",
+      "getting-started",
+      "handoff",
+      "implementation-plan",
+      "releasing",
+      "studio-engine-handoff",
+      "usage",
+    ]);
+
+    if (legacyPages.has(oldPath.split("/")[0])) {
+      location.replace(`${projectBase}docs/${oldPath}${location.search}${location.hash}`);
+    }
+  </script>
+  <link rel="stylesheet" href="/ai-video-editing-engine/assets/brand/tokens.css">
+  <link rel="stylesheet" href="/ai-video-editing-engine/landing.css">
+</head>
+<body>
+  <main class="landing" aria-labelledby="not-found-title">
+    <img class="mark" src="/ai-video-editing-engine/assets/brand/aivee-icon-cyan.svg" width="72" height="72" alt="">
+    <h1 id="not-found-title">Page not found</h1>
+    <p class="description">That AIVEE page is not here.</p>
+    <nav class="links" aria-label="Project links">
+      <a href="/ai-video-editing-engine/docs/">Open the documentation</a>
+      <a href="/ai-video-editing-engine/">AIVEE home</a>
+    </nav>
+  </main>
+</body>
+</html>

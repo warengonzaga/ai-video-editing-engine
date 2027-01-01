@@ -17,7 +17,7 @@ aivee guide
 
 The bundled guide prints offline and does not install a skill or change agent
 instructions. For repository development, use Bun 1.4.4. See the
-[AIVEE documentation](https://warengonzaga.github.io/ai-video-editing-engine/)
+[AIVEE documentation](https://waren.build/ai-video-editing-engine/docs/)
 for installation, editing, preview, rendering, animation, the CLI and API.
 
 ## What it does
