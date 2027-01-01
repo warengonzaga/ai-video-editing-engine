@@ -1,5 +1,9 @@
 # AIVEE
 
+<p align="center">
+  <img src="assets/brand/aivee-readme-banner.svg" alt="AIVEE — local-first video editing engine for AI agents and apps" width="100%">
+</p>
+
 **A local-first video editing engine for AI agents and applications.**
 Inspect and edit a structured timeline through the CLI or JavaScript API, then
 preview and render with the native engine.
